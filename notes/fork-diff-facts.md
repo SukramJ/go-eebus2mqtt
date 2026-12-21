@@ -298,3 +298,15 @@ SukramJ/ship-go branch `eebus2mqtt` = v0.7.0 + a copy-on-write fix
 (`82e4727`) with a `-race` regression test; tag `v0.7.0-sukramj.1`; the
 upstream suite passes under `-race`. ship-go is now forked like spine-go;
 the verdict "ship-go unforked" above is superseded.
+
+## Reported upstream (owner, 2026-12-21)
+
+| Finding | Report |
+| --- | --- |
+| ship-go mDNS entry race | enbility/ship-go#250, fix PR #251 (same patch as the fork) |
+| spine-go notify data shared with async handlers | enbility/spine-go#190 (reproduced against unpatched v0.8.0, 4 of 4 `-race` runs) |
+| eebus-go `RemoteEntitiesScenarios()` returns its internal slice | enbility/eebus-go#401, fix PR #402 (`slices.Clone`, reduced test) |
+| eebus-go: no `DataUpdateLimit` for a value-less write | not reported: the value-less write itself was discussed and declined in enbility/eebus-go#255; the bridge keeps `limitWatcher` |
+| spine-go: delete filter dropped in the notify after a partial write | not reported (owner: accept, as evcc) |
+
+When #251 is released, the ship-go `replace` can go.
