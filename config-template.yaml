@@ -1,0 +1,94 @@
+# go-eebus2mqtt configuration
+# Every key can be overridden by an environment variable EEBUS_<KEY>,
+# e.g. EEBUS_MQTT_PASSWORD. Durations are Go duration strings with a
+# unit ("2h", "4s", "15m"); power values are in W.
+
+# MQTT settings
+MQTT_SERVER: localhost # MQTT server
+MQTT_PORT: 1883 # MQTT server port (default when omitted: 1883 plain, 8883 when MQTT_TLS is true)
+MQTT_LOGIN: "" # MQTT Login (override: env EEBUS_MQTT_LOGIN)
+MQTT_PASSWORD: "" # MQTT Password (override: env EEBUS_MQTT_PASSWORD)
+MQTT_TOPIC: eebus # Instance name, the first level of every topic (default: eebus).
+#                   The ONLY thing that keeps two instances on one broker apart.
+# MQTT_MAINTENANCE: true     # mqtt-smarthome maintenance topics (<name>/maintenance/...).
+#                            # Anyone who may publish on the broker can use them;
+#                            # secure the broker with ACLs or set false.
+# MQTT_STATS_INTERVAL: 60    # Seconds between <name>/maintenance/stats; 0 = off
+# MQTT_TLS: false            # Connect via TLS (tls://) instead of plain TCP
+# MQTT_TLS_CA: ""            # PEM CA bundle to verify the broker against
+#                            # (replaces the system roots)
+# MQTT_TLS_INSECURE: false   # DANGEROUS: skip broker certificate verification;
+#                            # only takes effect when MQTT_TLS is true. Prefer
+#                            # MQTT_TLS_CA; not together with MQTT_TLS_CA.
+
+# Home Assistant support
+HASS_ENABLE: false # Enable Home Assistant MQTT discovery
+HASS_BASE_TOPIC: homeassistant # Discovery prefix of Home Assistant
+# Where Home Assistant announces itself (its MQTT birth message). Unset means
+# the library default. Set it only if you changed the birth topic in the MQTT
+# integration's options.
+# HASS_BIRTH_TOPIC: homeassistant/status
+HASS_BIRTH_GRACETIME: 15 # Seconds to give HASS after its birth message (0 = no wait)
+
+# Web UI (optional status / health dashboard), off by default
+WEB_ENABLE: false # Enable the embedded web UI
+WEB_BIND: 127.0.0.1:8080 # Listen address host:port (use 0.0.0.0:8080 for LAN access)
+WEB_USER: "" # HTTP Basic auth user (leave empty + WEB_PASSWORD empty to disable auth)
+WEB_PASSWORD: "" # HTTP Basic auth password (override: env EEBUS_WEB_PASSWORD)
+
+# Localisation: 'en' (default) or 'de'
+LANGUAGE: en
+
+# General
+DEBUG: false # Verbose debug messages
+
+# evcc (https://evcc.io) profile, off by default
+# EVCC_ENABLE: false
+
+# SHIP / mDNS
+SHIP_PORT: 4712 # SHIP/WebSocket listen port (1..65535)
+SHIP_ID: "" # SHIP identifier; empty = generated once and persisted
+# SHIP_INTERFACES:           # Network interfaces for mDNS and listening;
+#   - eth0                   # empty = all. Env: comma-separated, e.g.
+#                            # EEBUS_SHIP_INTERFACES=eth0,wlan0
+MDNS_PROVIDER: auto # auto (default), avahi or zeroconf
+
+# Files
+DATA_DIR: ./data # Certificate, key, trust store, limitation log, traces
+CERT_FILE: "" # Certificate path; empty = <DATA_DIR>/cert.pem
+KEY_FILE: "" # Private key path; empty = <DATA_DIR>/key.pem
+
+# Remote device
+REMOTE_SKI: "" # SKI to trust by configuration: empty or 40 hex digits
+#               (spaces, colons and dashes are ignored). Quote the value.
+REMOTE_IP: "" # Optional IP address of the remote device, used besides mDNS
+PAIRING_SERVICE: true # SHIP Pairing Service listener
+
+# Device identity
+DEVICE_VENDOR: SukramJ # Vendor
+DEVICE_BRAND: go-eebus2mqtt # Brand; must not be empty
+DEVICE_MODEL: HEMS # Model; must not be empty
+DEVICE_SERIAL: "" # Serial; empty = the SHIP id
+
+# Power values (W); NaN, infinite and negative values are refused
+# REQUIRED: the grid connection's contractual maximum consumption, > 0.
+# PLACEHOLDER: replace 10000 with your own value.
+CONTRACTUAL_CONSUMPTION_NOMINAL_MAX: 10000
+# REQUIRED: the failsafe consumption limit, > 0.
+# PLACEHOLDER: replace 5000 with your own value.
+FAILSAFE_CONSUMPTION_ACTIVE_POWER_LIMIT: 5000
+PRODUCTION_NOMINAL_MAX: 0 # Installed generator power; 0 (default) = active LPP limits are declined
+# FAILSAFE_PRODUCTION_ACTIVE_POWER_LIMIT: 0 # Failsafe production limit, >= 0; unset (default) = none
+
+# Failsafe / timing
+FAILSAFE_DURATION_MINIMUM: 2h # Failsafe duration minimum, 2h..24h
+FAILSAFE_EXIT_AFTER_DURATION: false # Plan decision D4
+HEARTBEAT_TIMEOUT: 4s # Local heartbeat timeout, > 2s and <= 60s
+STATE_INTERVAL: 10s # State-machine tick, > 0
+TEST_LIMIT_TTL: 15m # Plan decision D8, > 0
+LIMIT_LOG_RETENTION: 26280h # Limitation log retention (3 years), >= 17520h (2 years)
+
+# SHIP/SPINE trace
+TRACE_ENABLE: false # Write the trace file from start
+TRACE_MAX_SIZE: 50 # MB per trace file before rotation, > 0
+TRACE_MAX_FILES: 5 # Rotated trace files kept, > 0

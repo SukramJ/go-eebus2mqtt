@@ -29,7 +29,61 @@ services:
   - mqtt:want
 
 options:
+  mqtt_server: ""
+  mqtt_port: 1883
+  mqtt_login: ""
+  mqtt_password: ""
+  mqtt_tls: false
+  mqtt_tls_insecure: false
+  mqtt_tls_ca: ""
+  mqtt_topic: eebus
+  mqtt_maintenance: true
+  mqtt_stats_interval: 60
+  hass_enable: true
+  hass_birth_topic: ""
+  evcc_enable: false
+  ship_port: 4712
+  ship_interfaces: []
+  remote_ski: ""
+  remote_ip: ""
+  pairing_service: true
+  failsafe_duration_minimum_hours: 2
+  failsafe_exit_after_duration: false
+  heartbeat_timeout_seconds: 4
+  trace_enable: false
+  language: en
   debug: false
 
+# contractual_consumption_nominal_max and failsafe_consumption_active_power_limit
+# (W) are required and deliberately have no default: the daemon refuses to
+# start until both are set.
 schema:
+  mqtt_server: "str?"
+  mqtt_port: int(1,65535)
+  mqtt_login: "str?"
+  mqtt_password: "password?"
+  mqtt_tls: bool
+  mqtt_tls_insecure: bool
+  mqtt_tls_ca: "str?"
+  mqtt_topic: str
+  mqtt_maintenance: bool
+  mqtt_stats_interval: int(0,86400)
+  hass_enable: bool
+  hass_birth_topic: "str?"
+  evcc_enable: "bool?"
+  ship_port: int(1,65535)
+  ship_interfaces:
+    - "str?"
+  remote_ski: "str?"
+  remote_ip: "str?"
+  pairing_service: bool
+  contractual_consumption_nominal_max: "float(1,)?"
+  failsafe_consumption_active_power_limit: "float(1,)?"
+  production_nominal_max: "float(0,)?"
+  failsafe_production_active_power_limit: "float(0,)?"
+  failsafe_duration_minimum_hours: int(2,24)
+  failsafe_exit_after_duration: bool
+  heartbeat_timeout_seconds: int(3,60)
+  trace_enable: bool
+  language: "list(en|de)"
   debug: bool
