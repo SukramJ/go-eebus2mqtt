@@ -76,11 +76,6 @@ if bashio::config.has_value 'hass_birth_topic'; then
   export EEBUS_HASS_BIRTH_TOPIC
 fi
 
-# --- evcc profile ---
-if bashio::config.true 'evcc_enable'; then
-  export EEBUS_EVCC_ENABLE=true
-fi
-
 # --- eeBUS / §14a ---
 # Certificate, key, SHIP id, trust store, failsafe values and the limitation
 # log live on the add-on's /data volume, which survives restarts and updates

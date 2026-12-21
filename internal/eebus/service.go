@@ -19,6 +19,7 @@ import (
 	shipapi "github.com/enbility/ship-go/api"
 	"github.com/enbility/ship-go/cert"
 	"github.com/enbility/ship-go/mdns"
+	spineapi "github.com/enbility/spine-go/api"
 	"github.com/enbility/spine-go/model"
 )
 
@@ -26,9 +27,10 @@ import (
 // (evcc f8b532c8a: server/eebus/eebus.go:185-187, cmd/setup.go:82-84).
 const DefaultPort = 4712
 
-// HeartbeatTimeout is the local device's heartbeat timeout, the value evcc
-// configures for its EMS device (evcc f8b532c8a: server/eebus/eebus.go:216);
-// decision D5 of notes/2026-12-21-plan.md.
+// HeartbeatTimeout is the default of the local device's heartbeat timeout,
+// the value evcc configures for its EMS device (evcc f8b532c8a:
+// server/eebus/eebus.go:216); decision D5 of notes/2026-12-21-plan.md.
+// Options.HeartbeatTimeout (config HEARTBEAT_TIMEOUT) overrides it.
 const HeartbeatTimeout = 4 * time.Second
 
 // Identity is what the local device announces about itself.
@@ -48,6 +50,12 @@ type Options struct {
 	// Mdns selects the mDNS provider; the zero value is
 	// mdns.MdnsProviderSelectionAll (avahi if available, else zeroconf).
 	Mdns mdns.MdnsProviderSelection
+	// HeartbeatTimeout is the local heartbeat timeout; 0 means
+	// HeartbeatTimeout.
+	HeartbeatTimeout time.Duration
+	// ShipID is the SHIP identifier announced by mDNS; empty leaves the
+	// library's default (evcc sets it, server/eebus/eebus.go:228).
+	ShipID string
 }
 
 // Service is the bridge's eeBUS service.
@@ -66,6 +74,9 @@ func New(opts Options, reader eebusapi.ServiceReaderInterface) (*Service, error)
 	if opts.Port == 0 {
 		opts.Port = DefaultPort
 	}
+	if opts.HeartbeatTimeout == 0 {
+		opts.HeartbeatTimeout = HeartbeatTimeout
+	}
 	ski, err := SKI(opts.Certificate)
 	if err != nil {
 		return nil, err
@@ -76,7 +87,7 @@ func New(opts Options, reader eebusapi.ServiceReaderInterface) (*Service, error)
 		[]shipapi.DeviceCategoryType{shipapi.DeviceCategoryTypeEnergyManagementSystem},
 		model.DeviceTypeTypeEnergyManagementSystem,
 		[]model.EntityTypeType{model.EntityTypeTypeCEM},
-		opts.Port, opts.Certificate, HeartbeatTimeout,
+		opts.Port, opts.Certificate, opts.HeartbeatTimeout,
 		nil, nil,
 	)
 	if err != nil {
@@ -85,6 +96,9 @@ func New(opts Options, reader eebusapi.ServiceReaderInterface) (*Service, error)
 	cfg.SetMdnsProviderSelection(opts.Mdns)
 	if len(opts.Interfaces) > 0 {
 		cfg.SetInterfaces(opts.Interfaces)
+	}
+	if opts.ShipID != "" {
+		cfg.SetAlternateIdentifier(opts.ShipID)
 	}
 
 	svc := service.NewService(cfg, reader)
@@ -102,6 +116,29 @@ func (s *Service) Start() error { return s.svc.Start() }
 
 // Shutdown stops the service.
 func (s *Service) Shutdown() { s.svc.Shutdown() }
+
+// LocalDevice is the local SPINE device. Outside this package it is meant
+// for internal/eebus/eebustest only, which links devices without SHIP.
+func (s *Service) LocalDevice() spineapi.DeviceLocalInterface { return s.svc.LocalDevice() }
+
+// Entity is the CEM entity the use cases live on (pattern of evcc
+// f8b532c8a: server/eebus/test/controlbox.go:85).
+func (s *Service) Entity() spineapi.EntityLocalInterface {
+	return s.svc.LocalDevice().EntityForType(model.EntityTypeTypeCEM)
+}
+
+// AddUseCase adds a use case to the service.
+func (s *Service) AddUseCase(uc eebusapi.UseCaseInterface) error { return s.svc.AddUseCase(uc) }
+
+// RegisterRemote trusts the control box with the given SKI; a non-empty
+// ipv4 is attached to its identity (evcc f8b532c8a: server/eebus/eebus.go:517-521).
+func (s *Service) RegisterRemote(ski, ipv4 string) {
+	identity := shipapi.NewServiceIdentity(ski, "", "")
+	if ipv4 != "" {
+		identity.IPv4 = ipv4
+	}
+	s.svc.RegisterRemoteService(identity)
+}
 
 // SKI derives the Subject Key Identifier from a certificate's leaf.
 func SKI(c tls.Certificate) (string, error) {

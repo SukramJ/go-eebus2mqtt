@@ -6,7 +6,9 @@ require (
 	github.com/enbility/eebus-go v0.8.0
 	github.com/enbility/ship-go v0.7.0
 	github.com/enbility/spine-go v0.8.0
+	golang.org/x/sync v0.25.0
 	gopkg.in/yaml.v3 v3.0.1
+	sukramj.dev/go-hamqtt v0.45.0
 	sukramj.dev/go-mqtt v1.9.1
 )
 
@@ -23,6 +25,7 @@ require (
 	gitlab.com/c0b/go-ordered-json v0.0.0-20201030195603-febf46534d5a // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
+	sukramj.dev/go-ha-catalog v0.6.1 // indirect
 )
 
 replace github.com/enbility/spine-go => github.com/SukramJ/spine-go v0.8.0-sukramj.1

@@ -9,7 +9,7 @@
 // daemon reads from.
 //
 // The key set follows notes/2026-12-21-plan.md §7: the family keys
-// (MQTT_*, HASS_*, WEB_*, LANGUAGE, DEBUG, EVCC_ENABLE) as in
+// (MQTT_*, HASS_*, WEB_*, LANGUAGE, DEBUG) as in
 // go-mtec2mqtt, plus the eeBUS keys of that table.
 package config
 
@@ -99,10 +99,6 @@ type Config struct {
 	// Language selects the UI / Home Assistant display language: "en"
 	// (default) or "de".
 	Language string `yaml:"LANGUAGE"`
-
-	// --- evcc ---
-	// EVCCEnable publishes the shared evcc profile. Off by default.
-	EVCCEnable bool `yaml:"EVCC_ENABLE"`
 
 	// --- Misc ---
 	Debug bool `yaml:"DEBUG"`

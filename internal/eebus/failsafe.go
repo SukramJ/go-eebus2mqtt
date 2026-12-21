@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: MIT
+// Copyright (C) 2026 SukramJ
+
+package eebus
+
+import (
+	"math"
+	"time"
+
+	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
+	"github.com/SukramJ/go-eebus2mqtt/internal/failsafe"
+)
+
+type failsafeKey int
+
+const (
+	failsafeConsumption failsafeKey = iota
+	failsafeProduction
+	failsafeDuration
+)
+
+// takeOverFailsafe takes a failsafe value the box wrote: read the getter
+// (eebus-go: usecases/cs/lpc/public.go:166, :215; cs/lpp/public.go:168),
+// drop an invalid value (evcc f8b532c8a: hems/eebus/events.go:363-423),
+// persist it (plan C3) and hand the machine all three values in force.
+func (c *Controller) takeOverFailsafe(key failsafeKey) {
+	c.fsMu.Lock()
+	defer c.fsMu.Unlock()
+
+	switch key {
+	case failsafeConsumption:
+		v, _, err := c.lpc.FailsafeConsumptionActivePowerLimit()
+		if err != nil || invalidWatts(v) {
+			c.log.Error("eebus: failsafe consumption limit dropped", "value", v, "error", err)
+			return
+		}
+		c.written.ConsumptionLimit = &v
+		c.values.ConsumptionLimit = v
+	case failsafeProduction:
+		v, _, err := c.lpp.FailsafeProductionActivePowerLimit()
+		if err != nil || invalidWatts(v) {
+			c.log.Error("eebus: failsafe production limit dropped", "value", v, "error", err)
+			return
+		}
+		c.written.ProductionLimit = &v
+		p := v
+		c.values.ProductionLimit = &p
+	case failsafeDuration:
+		d, _, err := c.lpc.FailsafeDurationMinimum()
+		if err != nil || d < failsafe.MinDuration || d > failsafe.MaxDuration {
+			c.log.Error("eebus: failsafe duration minimum dropped", "value", d, "error", err)
+			return
+		}
+		s := int64(d / time.Second)
+		c.written.DurationMinimum = &s
+		c.values.DurationMinimum = d
+	}
+
+	now := c.now()
+	c.written.Updated = now.UTC()
+	if err := c.store.Save(c.written); err != nil {
+		c.log.Error("eebus: persisting the failsafe values failed", "error", err)
+	}
+	if !c.m.SetFailsafe(c.values.ConsumptionLimit, c.values.ProductionLimit, c.values.DurationMinimum, now) {
+		c.log.Error("eebus: failsafe values refused by the state machine",
+			"consumption", c.values.ConsumptionLimit, "duration", c.values.DurationMinimum)
+	}
+}
+
+// clampDuration sets the failsafe duration minimum to its maximum on both
+// use cases and takes it over.
+func (c *Controller) clampDuration() {
+	for name, set := range map[string]func(time.Duration, bool) error{
+		"LPC": c.lpc.SetFailsafeDurationMinimum,
+		"LPP": c.lpp.SetFailsafeDurationMinimum,
+	} {
+		if err := set(cs.MaxFailsafeDuration, true); err != nil {
+			c.log.Error("eebus: SetFailsafeDurationMinimum", "use_case", name, "error", err)
+		}
+	}
+	c.takeOverFailsafe(failsafeDuration)
+}
+
+func invalidWatts(v float64) bool { return math.IsNaN(v) || math.IsInf(v, 0) || v < 0 }

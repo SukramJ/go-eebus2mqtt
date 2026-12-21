@@ -67,7 +67,6 @@ func TestLoadAppliesDefaultsWhenAbsent(t *testing.T) {
 		{"HASS_BIRTH_GRACETIME", c.HASSBirthGracetime, DefaultHASSBirthGracetime},
 		{"WEB_BIND", c.WebBind, DefaultWebBind},
 		{"LANGUAGE", c.Language, DefaultLanguage},
-		{"EVCC_ENABLE", c.EVCCEnable, false},
 		{"SHIP_PORT", c.ShipPort, 4712},
 		{"SHIP_ID", c.ShipID, ""},
 		{"SHIP_INTERFACES", len(c.ShipInterfaces), 0},

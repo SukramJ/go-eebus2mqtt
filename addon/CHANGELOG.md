@@ -27,6 +27,11 @@
 - **Failsafe values** (`internal/failsafe`): the values the control box
   writes are stored in `DATA_DIR` and win over the configured presets
   after a restart.
+- **Controllable System adapter** (`internal/eebus`): CS LPC and LPP feed
+  the §14a state machine, answer limit and failsafe writes with its
+  verdicts, persist failsafe values the box writes and state deactivated
+  limits back. Tested against a fake control box over a SHIP-less link,
+  including the 17 limit-write shapes of HL-LPC §6.11.4.
 - **Add-on**: options for the eeBUS keys; data in `/data`.
 - **§14a state machine** (`internal/cs`): LPC and LPP as Controllable
   System — init, limited, unlimited/controlled, failsafe,
@@ -35,4 +40,12 @@
   their deadline. Without heartbeat, failsafe is held at least for the
   failsafe duration minimum and, by default, until the heartbeat returns;
   with the heartbeat back but no limit it is released after 120 s, as
-  evcc does. Not wired to eeBUS yet.
+  evcc does.
+- **MQTT and evcc** (`internal/coordinator`, `docs/evcc.md`): state of
+  both use cases as retained status objects, the evcc `hems` topics from the
+  first start (always on, no `EVCC_ENABLE`), one guard connection per evcc
+  topic whose Last Will writes the failsafe value, and the commands
+  `cs/test_limit`, `cs/test_limit_lpp` and `cs/trace`.
+- **Daemon wiring**: the daemon loads or creates its identity (a lost key
+  stops it before eeBUS and the broker), starts the eeBUS service, trusts
+  `REMOTE_SKI` and runs the controller under the MQTT coordinator.

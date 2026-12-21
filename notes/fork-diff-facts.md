@@ -273,3 +273,15 @@ drop the `replace` and keep the behaviour test.
 - The OHPCF commit `5215bb9e3` was located by exclusion only (§2).
 - The tree of `evcc-io/spine-go` / `evcc-io/eebus-go` was not diffed; only
   their pull-request lists and branch names were read.
+
+## Upstream findings from S5 (2026-12-21)
+
+Candidates to report upstream; details and test names in
+`notes/s5-s6-guard-spec.md` §7. eebus-go: value-less LoadControl writes raise
+no `DataUpdateLimit` (worked around in the adapter). spine-go: notify after a
+partial write drops the delete filter; unfiltered notify data shared with
+async handlers (data race). None of them changes the fork verdict above;
+the race is a candidate for a fork patch if the bridge side proves affected. eebus-go: `RemoteEntitiesScenarios()` returns its internal slice, which
+the other use case's handler rewrites on a disconnect (data race, caught in
+CI on PR #8); the adapter reads the box from spine-go's locked
+`RemoteDevices()` instead (race 1 in 30 `-race` runs before, 0 in 60 after).

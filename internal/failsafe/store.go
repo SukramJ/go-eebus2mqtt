@@ -17,8 +17,6 @@ import (
 	"os"
 	"path/filepath"
 	"time"
-
-	"github.com/SukramJ/go-eebus2mqtt/internal/identity"
 )
 
 // File is the store's file name inside the data directory.
@@ -109,7 +107,7 @@ func (s *Store) Save(w Written) error {
 	if err != nil {
 		return err
 	}
-	if err := identity.WriteFileAtomic(s.path, append(b, '\n'), 0o600); err != nil {
+	if err := writeFileAtomic(s.path, append(b, '\n'), 0o600); err != nil {
 		return fmt.Errorf("failsafe: write %s: %w", s.path, err)
 	}
 	return nil
@@ -131,4 +129,36 @@ func (w Written) validate() error {
 		}
 	}
 	return nil
+}
+
+// writeFileAtomic writes data to a temporary file in path's directory and
+// renames it over path, so a crash leaves the old or the new file, never a
+// torn one. The same steps as identity.WriteFileAtomic; a copy, because
+// identity imports internal/eebus, which imports this package.
+func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	defer func() { _ = os.Remove(name) }()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Chmod(name, perm); err != nil {
+		return err
+	}
+	return os.Rename(name, path)
 }
