@@ -261,13 +261,19 @@ func (c *Controller) updateBox() {
 // isEnergyGuard reports whether a remote device announces LPC or LPP in the
 // Energy Guard role, the counterpart of the bridge's CS use cases.
 func isEnergyGuard(ucs []model.UseCaseInformationDataType) bool {
+	return announces(ucs, model.UseCaseActorTypeEnergyGuard,
+		model.UseCaseNameTypeLimitationOfPowerConsumption, model.UseCaseNameTypeLimitationOfPowerProduction)
+}
+
+// announces reports whether a remote device states one of the use cases in
+// the given role.
+func announces(ucs []model.UseCaseInformationDataType, actor model.UseCaseActorType, names ...model.UseCaseNameType) bool {
 	for _, uc := range ucs {
-		if uc.Actor == nil || *uc.Actor != model.UseCaseActorTypeEnergyGuard {
+		if uc.Actor == nil || *uc.Actor != actor {
 			continue
 		}
 		for _, s := range uc.UseCaseSupport {
-			if s.UseCaseName != nil && (*s.UseCaseName == model.UseCaseNameTypeLimitationOfPowerConsumption ||
-				*s.UseCaseName == model.UseCaseNameTypeLimitationOfPowerProduction) {
+			if s.UseCaseName != nil && slices.Contains(names, *s.UseCaseName) {
 				return true
 			}
 		}

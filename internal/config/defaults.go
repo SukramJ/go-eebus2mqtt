@@ -56,6 +56,9 @@ const (
 	DefaultFailsafeExitAfterDuration = false
 	DefaultHeartbeatTimeout          = 4 * time.Second
 	DefaultStateInterval             = 10 * time.Second
+	DefaultGridTimeout               = 90 * time.Second // evcc f8b532c8a: cmd/setup.go:1099, 3 × 30 s
+	DefaultGridUpdateInterval        = 10 * time.Second
+	DefaultGridEnergyUnit            = "kWh"
 	DefaultTestLimitTTL              = 15 * time.Minute
 	DefaultLimitLogRetention         = 26280 * time.Hour // 3 years of 365 days
 
@@ -193,6 +196,8 @@ func applyDefaults(c *Config, raw map[string]any) {
 		{"FAILSAFE_DURATION_MINIMUM", &c.FailsafeDurationMinimum, DefaultFailsafeDurationMinimum},
 		{"HEARTBEAT_TIMEOUT", &c.HeartbeatTimeout, DefaultHeartbeatTimeout},
 		{"STATE_INTERVAL", &c.StateInterval, DefaultStateInterval},
+		{"GRID_TIMEOUT", &c.GridTimeout, DefaultGridTimeout},
+		{"GRID_UPDATE_INTERVAL", &c.GridUpdateInterval, DefaultGridUpdateInterval},
 		{"TEST_LIMIT_TTL", &c.TestLimitTTL, DefaultTestLimitTTL},
 		{"LIMIT_LOG_RETENTION", &c.LimitLogRetention, DefaultLimitLogRetention},
 	}
@@ -200,6 +205,19 @@ func applyDefaults(c *Config, raw map[string]any) {
 		if !rawHasKey(raw, d.key) {
 			*d.dst = d.def
 		}
+	}
+
+	// --- Grid meter ---
+	for _, t := range []*string{
+		&c.GridPowerTopic, &c.GridEnergyTopic, &c.GridReturnEnergyTopic,
+		&c.GridCurrentL1Topic, &c.GridCurrentL2Topic, &c.GridCurrentL3Topic,
+		&c.GridVoltageL1Topic, &c.GridVoltageL2Topic, &c.GridVoltageL3Topic,
+	} {
+		*t = strings.TrimSpace(*t)
+	}
+	c.GridEnergyUnit = strings.TrimSpace(c.GridEnergyUnit)
+	if c.GridEnergyUnit == "" {
+		c.GridEnergyUnit = DefaultGridEnergyUnit
 	}
 
 	// --- Trace ---

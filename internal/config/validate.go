@@ -182,6 +182,47 @@ func Validate(c *Config) error {
 		add("LIMIT_LOG_RETENTION must be >= %s (2 years), got %s", minLimitLogRetention, c.LimitLogRetention)
 	}
 
+	// --- Grid meter ---
+	gridKeys := map[string]string{}
+	for _, t := range c.GridTopics() {
+		if t.Topic == "" {
+			continue
+		}
+		if !c.GridServing() {
+			add("%s needs GRID_POWER_TOPIC", t.Key)
+		}
+		if err := protocol.ValidateTopicName(t.Topic); err != nil {
+			add("%s %q is not a valid MQTT topic name: %v", t.Key, t.Topic, err)
+		}
+		// evcc/grid/* would hand the box its own values back
+		if t.Topic == c.MQTTTopic || strings.HasPrefix(t.Topic, c.MQTTTopic+"/") {
+			add("%s %q must not be one of this bridge's own topics (below MQTT_TOPIC)", t.Key, t.Topic)
+		}
+		if other, ok := gridKeys[t.Topic]; ok {
+			add("%s and %s must not name the same topic", other, t.Key)
+		}
+		gridKeys[t.Topic] = t.Key
+	}
+	if c.GridServing() {
+		if c.GridEnergyTopic == "" {
+			add("GRID_ENERGY_TOPIC is required with GRID_POWER_TOPIC")
+		}
+		if c.GridReturnEnergyTopic == "" {
+			add("GRID_RETURN_ENERGY_TOPIC is required with GRID_POWER_TOPIC")
+		}
+	}
+	if c.GridEnergyUnit != "kWh" && c.GridEnergyUnit != "Wh" {
+		add("GRID_ENERGY_UNIT must be kWh or Wh, got %q", c.GridEnergyUnit)
+	}
+	switch {
+	case c.GridTimeout <= 0:
+		add("GRID_TIMEOUT must be > 0, got %s", c.GridTimeout)
+	case c.GridUpdateInterval <= 0:
+		add("GRID_UPDATE_INTERVAL must be > 0, got %s", c.GridUpdateInterval)
+	case c.GridUpdateInterval >= c.GridTimeout:
+		add("GRID_UPDATE_INTERVAL must be < GRID_TIMEOUT, got %s and %s", c.GridUpdateInterval, c.GridTimeout)
+	}
+
 	// --- Trace ---
 	if c.TraceMaxSize <= 0 {
 		add("TRACE_MAX_SIZE must be > 0 MB, got %d", c.TraceMaxSize)

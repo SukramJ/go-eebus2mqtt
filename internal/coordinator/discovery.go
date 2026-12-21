@@ -54,6 +54,7 @@ func (c *Coordinator) bridgeInfo() hass.BridgeInfo {
 		Serial: serial, SW: version.Version,
 		ConsumptionNominalMax: cfg.ContractualConsumptionNominalMax,
 		ProductionNominalMax:  cfg.ProductionNominalMax,
+		GridServing:           cfg.GridServing(),
 	}
 }
 

@@ -103,6 +103,8 @@ type BridgeInfo struct {
 	// lpp_curtailed_percent (coordinator/publish.go: evcc.Derive).
 	ConsumptionNominalMax float64
 	ProductionNominalMax  float64
+	// GridServing adds the two entities of the served grid meter.
+	GridServing bool
 }
 
 // BoxInfo is what is known about the box.
@@ -282,6 +284,10 @@ func States() []string {
 	}
 }
 
+// gridServeStates are the options of the grid meter's state sensor
+// (internal/eebus/gridserve.go GridServeStates; a test compares them).
+func gridServeStates() []string { return []string{"waiting", "live", "stale"} }
+
 // EnumValueTemplate maps the wire token to the option Home Assistant
 // lists and renders None (unknown) for anything else (go-keba2mqtt:
 // hass.go:310-322).
@@ -392,6 +398,12 @@ func BridgeEntities(info BridgeInfo) []hamodel.Entity {
 	}
 	if info.ProductionNominalMax > 0 {
 		rows = append(rows, spec{group: GroupLPP, key: KeyCurtailedPercent, platform: platformSensor, unit: unitPercent, state: stateMeasurement, en: "Curtailed percent", de: "Abregelung"})
+	}
+	if info.GridServing {
+		rows = append(rows,
+			spec{group: GroupGCP, key: KeyState, platform: platformSensor, class: classEnum, options: gridServeStates(), category: categoryDiagnostic, en: "Grid meter for the box", de: "Netzzähler für die Box"},
+			spec{group: GroupGCP, key: KeyReader, platform: platformBinarySensor, category: categoryDiagnostic, en: "Box reads the grid meter", de: "Box liest den Netzzähler"},
+		)
 	}
 	out := make([]hamodel.Entity, 0, len(rows))
 	for i := range rows {

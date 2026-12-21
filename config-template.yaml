@@ -85,6 +85,24 @@ STATE_INTERVAL: 10s # State-machine tick, > 0
 TEST_LIMIT_TTL: 15m # Plan decision D8, > 0
 LIMIT_LOG_RETENTION: 26280h # Limitation log retention (3 years), >= 17520h (2 years)
 
+# Grid meter for the control box (optional). The control box may ask the home
+# for the power at the grid connection point; these topics feed it. Off while
+# GRID_POWER_TOPIC is empty. Payload: a plain number or {"val": n}. The topics
+# must not be below MQTT_TOPIC.
+GRID_POWER_TOPIC: "" # Total active power in W, positive while importing
+GRID_ENERGY_TOPIC: "" # Imported energy, counter; required with GRID_POWER_TOPIC
+GRID_RETURN_ENERGY_TOPIC: "" # Exported energy, counter, positive; required with GRID_POWER_TOPIC
+GRID_CURRENT_L1_TOPIC: "" # Phase currents in A, positive for consumption;
+GRID_CURRENT_L2_TOPIC: "" # set only the phases your meter delivers
+GRID_CURRENT_L3_TOPIC: ""
+GRID_VOLTAGE_L1_TOPIC: "" # Voltages L-N in V; set only the phases your
+GRID_VOLTAGE_L2_TOPIC: "" # meter delivers
+GRID_VOLTAGE_L3_TOPIC: ""
+GRID_ENERGY_UNIT: kWh # Unit of the two energy topics: kWh or Wh
+GRID_POWER_INVERT: false # true if the source publishes export as positive
+GRID_TIMEOUT: 90s # Without any new value for this long the box sees the values as invalid
+GRID_UPDATE_INTERVAL: 10s # At most one update to the box per interval, < GRID_TIMEOUT
+
 # SHIP/SPINE trace
 TRACE_ENABLE: false # Write the trace file from start
 TRACE_MAX_SIZE: 50 # MB per trace file before rotation, > 0

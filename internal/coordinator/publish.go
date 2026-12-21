@@ -71,6 +71,11 @@ func (c *Coordinator) publishAll(ctx context.Context) {
 		}
 	}
 	c.publishGrid(ctx, now, box, src.Grid())
+	if c.deps.Cfg.GridServing() {
+		s := src.GridServe()
+		c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupGCP, hass.KeyState), string(s.State))
+		c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupGCP, hass.KeyReader), s.Reader)
+	}
 	// The evcc profile is always on (owner, 2026-12-21; plan §5): its
 	// topics exist from the first start.
 	row := evcc.Derive(lpc.Effective, lpp.Effective, c.deps.Cfg.ProductionNominalMax)
@@ -214,6 +219,9 @@ func (c *Coordinator) ownTopics() []string {
 	}
 	for _, k := range evcc.GridKeys() {
 		out = append(out, hass.StateTopic(c.root, c.own, hass.GroupEVCCGrid, k))
+	}
+	for _, k := range []string{hass.KeyState, hass.KeyReader} {
+		out = append(out, hass.StateTopic(c.root, c.own, hass.GroupGCP, k))
 	}
 	return out
 }

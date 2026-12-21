@@ -87,6 +87,9 @@ delivers; a phase it does not deliver never gets a topic. When a value turns
 invalid or the box disconnects, the topic carries `ErrNotAvailable`, which
 evcc reads as "not available". A key the box never sent has no topic at all.
 
+This is the box's own measurement. The other direction, your grid meter
+served to the box, is a separate function: see [grid-meter.md](grid-meter.md).
+
 Relay alternative — no watt value reaches evcc, it dims to its own
 `maxpower`:
 

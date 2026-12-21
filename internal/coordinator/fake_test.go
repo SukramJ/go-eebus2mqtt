@@ -122,6 +122,8 @@ type fakeSource struct {
 	st        [2]cs.Status
 	box       eebus.BoxState
 	grid      eebus.Grid
+	fed       []string // FeedGridMeter calls
+	serve     eebus.GridServeStatus
 	onChange  func()
 	onVerdict func(eebus.VerdictRecord)
 	calls     []string
@@ -174,6 +176,18 @@ func (f *fakeSource) Grid() eebus.Grid {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return maps.Clone(f.grid)
+}
+
+func (f *fakeSource) FeedGridMeter(key string, v float64, live bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.fed = append(f.fed, fmt.Sprintf("%s %g live=%t", key, v, live))
+}
+
+func (f *fakeSource) GridServe() eebus.GridServeStatus {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.serve
 }
 
 func (f *fakeSource) Run(ctx context.Context) error {

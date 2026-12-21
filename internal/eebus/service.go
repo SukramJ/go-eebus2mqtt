@@ -61,6 +61,9 @@ type Options struct {
 	// server/eebus/pairing.go:36-47, eebus.go:203-218).
 	Pairing    *shipapi.PairingConfig
 	RingBuffer shipapi.RingBufferPersistence
+	// GridConnectionPoint adds the entity the bridge serves the grid
+	// meter's values on (E1; ControllerOptions.GridServe).
+	GridConnectionPoint bool
 }
 
 // Service is the bridge's eeBUS service.
@@ -87,11 +90,17 @@ func New(opts Options, reader eebusapi.ServiceReaderInterface) (*Service, error)
 		return nil, err
 	}
 
+	entities := []model.EntityTypeType{model.EntityTypeTypeCEM}
+	if opts.GridConnectionPoint {
+		// its own entity, separate from the Controllable System's features
+		// (evcc f8b532c8a: server/eebus/gcp.go:19-21), present before Start
+		entities = append(entities, model.EntityTypeTypeGridConnectionPointOfPremises)
+	}
 	cfg, err := eebusapi.NewConfiguration(
 		opts.Identity.Vendor, opts.Identity.Brand, opts.Identity.Model, opts.Identity.Serial,
 		[]shipapi.DeviceCategoryType{shipapi.DeviceCategoryTypeEnergyManagementSystem},
 		model.DeviceTypeTypeEnergyManagementSystem,
-		[]model.EntityTypeType{model.EntityTypeTypeCEM},
+		entities,
 		opts.Port, opts.Certificate, opts.HeartbeatTimeout,
 		opts.Pairing, opts.RingBuffer,
 	)
@@ -134,6 +143,12 @@ func (s *Service) LocalDevice() spineapi.DeviceLocalInterface { return s.svc.Loc
 // f8b532c8a: server/eebus/test/controlbox.go:85).
 func (s *Service) Entity() spineapi.EntityLocalInterface {
 	return s.svc.LocalDevice().EntityForType(model.EntityTypeTypeCEM)
+}
+
+// GridEntity is the grid connection point entity, nil unless
+// Options.GridConnectionPoint is set.
+func (s *Service) GridEntity() spineapi.EntityLocalInterface {
+	return s.svc.LocalDevice().EntityForType(model.EntityTypeTypeGridConnectionPointOfPremises)
 }
 
 // AddUseCase adds a use case to the service.

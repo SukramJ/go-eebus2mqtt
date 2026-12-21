@@ -31,6 +31,7 @@ var (
 	GroupEVCCGrid = []string{"evcc", "grid"}
 	GroupDevice   = []string{"device"}
 	GroupGrid     = []string{"grid"}
+	GroupGCP      = []string{"gcp"}
 )
 
 // Layout is the mqtt-smarthome 2.0 grammar under the instance name

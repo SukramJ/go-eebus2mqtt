@@ -102,6 +102,8 @@ func newEEBus(_ context.Context, cfg *config.Config, logger *slog.Logger) (*eebu
 		ShipID:           id.ShipID,
 		Pairing:          pairing,
 		RingBuffer:       ring,
+
+		GridConnectionPoint: cfg.GridServing(),
 	}, mgr)
 	if err != nil {
 		return nil, err
@@ -119,6 +121,7 @@ func newEEBus(_ context.Context, cfg *config.Config, logger *slog.Logger) (*eebu
 		ProductionNominalMax:  cfg.ProductionNominalMax,
 		ExitAfterDuration:     cfg.FailsafeExitAfterDuration,
 		StateInterval:         cfg.StateInterval,
+		GridServe:             gridServe(cfg),
 		Log:                   logger,
 	})
 	if err != nil {
@@ -140,4 +143,18 @@ func newEEBus(_ context.Context, cfg *config.Config, logger *slog.Logger) (*eebu
 		svc.Shutdown()
 	}
 	return &eebusSide{ctrl: ctrl, trust: mgr, svc: svc, shipID: id.ShipID, id: id, store: store, stop: stop}, nil
+}
+
+// gridServe is what the bridge serves to the box as its grid connection
+// point; nil while GRID_POWER_TOPIC is empty.
+func gridServe(cfg *config.Config) *eebus.GridServeOptions {
+	if !cfg.GridServing() {
+		return nil
+	}
+	return &eebus.GridServeOptions{
+		Currents:       [3]bool{cfg.GridCurrentL1Topic != "", cfg.GridCurrentL2Topic != "", cfg.GridCurrentL3Topic != ""},
+		Voltages:       [3]bool{cfg.GridVoltageL1Topic != "", cfg.GridVoltageL2Topic != "", cfg.GridVoltageL3Topic != ""},
+		Timeout:        cfg.GridTimeout,
+		UpdateInterval: cfg.GridUpdateInterval,
+	}
 }

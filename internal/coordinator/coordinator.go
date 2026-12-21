@@ -47,6 +47,11 @@ type Source interface {
 	Box() eebus.BoxState
 	// Grid is the snapshot of the box's grid connection point (MGCP).
 	Grid() eebus.Grid
+	// FeedGridMeter hands one grid meter value on to the box, in wire unit
+	// and sign; live is false for a retained message.
+	FeedGridMeter(key string, v float64, live bool)
+	// GridServe is the state of the served grid meter.
+	GridServe() eebus.GridServeStatus
 	// OnChange registers the change signal; it is coalesced, the receiver
 	// re-reads Status.
 	OnChange(func())
@@ -313,6 +318,9 @@ func (c *Coordinator) installInbound(ctx context.Context) error {
 		}, slog.String("filter", c.hassStatus)); err != nil {
 			return fmt.Errorf("coordinator: subscribe %s: %w", c.hassStatus, err)
 		}
+	}
+	if err := c.subscribeGridMeter(ctx); err != nil {
+		return err
 	}
 	filter := hass.CommandFilter(c.root)
 	if err := c.commands.HandleSet(filter, c.onSet); err != nil {

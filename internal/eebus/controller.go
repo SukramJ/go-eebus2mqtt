@@ -39,6 +39,9 @@ type ControllerOptions struct {
 	ConsumptionNominalMax, ProductionNominalMax float64
 	ExitAfterDuration                           bool
 	StateInterval                               time.Duration
+	// GridServe serves a grid meter's values to the box as the MGCP grid
+	// connection point; nil: off. It needs Options.GridConnectionPoint.
+	GridServe *GridServeOptions
 	// Now is the clock of the state machine; nil is time.Now.
 	Now func() time.Time
 	Log *slog.Logger
@@ -62,6 +65,7 @@ type Controller struct {
 	mpc      *mpc.MPC
 	caps     *captures
 	gridRd   gridReader
+	gcp      *gridServer // nil: serving off
 
 	// stateMu is held around {ApproveLimit + ApproveOrDeny…} and around
 	// the flush, so a statement cannot overwrite a limit just ACKed
@@ -162,6 +166,16 @@ func NewController(opts ControllerOptions) (*Controller, error) {
 	c.mpc = mpc.NewMPC(c.entity, c.onGridEvent)
 	if err := c.svc.AddUseCase(c.mpc); err != nil {
 		return nil, fmt.Errorf("eebus: add MPC: %w", err)
+	}
+	if opts.GridServe != nil {
+		g, err := newGridServer(c.svc.GridEntity(), *opts.GridServe, c.now(), c.log, c.onServeEvent)
+		if err != nil {
+			return nil, err
+		}
+		if err := c.svc.AddUseCase(g.uc); err != nil {
+			return nil, fmt.Errorf("eebus: add the grid connection point: %w", err)
+		}
+		c.gcp = g
 	}
 
 	// State the values; the library starts all of them at 0 (eebus-go:
@@ -297,6 +311,11 @@ func (c *Controller) Step(now time.Time) {
 // coordinator, because the statement must follow each tick
 // (notes/s5-s6-guard-spec.md §1, deviation from plan §3).
 func (c *Controller) Run(ctx context.Context) error {
+	if c.gcp != nil {
+		var wg sync.WaitGroup
+		wg.Go(func() { c.runGrid(ctx) })
+		defer wg.Wait()
+	}
 	for {
 		now := c.now()
 		wait := c.interval
