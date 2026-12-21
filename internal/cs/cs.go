@@ -203,7 +203,7 @@ func (m *Machine) ApproveLimit(k Kind, l Limit, now time.Time) Verdict {
 		v = Verdict{Reason: ReasonInvalidLimit}
 	// C6; an active limit with duration 0 is a deactivation (facts §2) and
 	// is accepted (owner, 2026-12-21, F8).
-	case k == LPP && l.Active && !(l.HasDuration && l.Duration == 0) && m.cfg.ProductionNominalMax <= 0:
+	case k == LPP && l.Active && (!l.HasDuration || l.Duration != 0) && m.cfg.ProductionNominalMax <= 0:
 		v = Verdict{Reason: ReasonNoNominalMax}
 	case !m.acceptsLimitWrite(uc, now):
 		v = Verdict{Reason: ReasonNoPrecedingHeartbeat}
