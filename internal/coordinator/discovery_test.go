@@ -87,8 +87,12 @@ func TestDiscoveryTopicsArePublished(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, hassYAML)
 	limitedBox(f, boxSKI)
+	f.src.setGrid(fullGrid()) // every grid key offered, so the box document has every grid entity
 	f.run(t)
 	docs := []document{waitDocument(t, f, ownSKI), waitDocument(t, f, boxSKI)}
+	if got := len(docs[1].Components); got != 1+len(fullGrid()) {
+		t.Errorf("box document has %d components, want connected and %d grid sensors", got, len(fullGrid()))
+	}
 	for _, d := range docs {
 		for key, c := range d.Components {
 			st, _ := c["state_topic"].(string)

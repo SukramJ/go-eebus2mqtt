@@ -115,3 +115,36 @@ func walk(v any, fn func(path string, src map[string]any)) {
 	}
 	rec("", v)
 }
+
+// TestDocsGridKeys: every grid topic the snippets name is one the profile
+// publishes, and the page no longer says the grid topics are not published.
+func TestDocsGridKeys(t *testing.T) {
+	t.Parallel()
+	md, err := os.ReadFile("../../docs/evcc.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	md = bytes.ReplaceAll(md, []byte("\r\n"), []byte("\n"))
+
+	const own = "0123456789abcdef0123456789abcdef01234567"
+	published := map[string]bool{}
+	for _, k := range GridKeys() {
+		published[hass.StateTopic("eebus", own, hass.GroupEVCCGrid, k)] = true
+	}
+	re := regexp.MustCompile(`eebus/status/` + own + `/evcc/grid/[a-z_0-9]+`)
+	named := re.FindAllString(string(md), -1)
+	if len(named) == 0 {
+		t.Fatal("the page names no grid topic")
+	}
+	for _, topic := range named {
+		if !published[topic] {
+			t.Errorf("the page names %s, which the profile does not publish", topic)
+		}
+	}
+	flat := strings.Join(strings.Fields(string(md)), " ")
+	for _, stale := range []string{"does not publish them yet", "not publish them yet", "not published yet"} {
+		if strings.Contains(flat, stale) {
+			t.Errorf("the page still says %q", stale)
+		}
+	}
+}

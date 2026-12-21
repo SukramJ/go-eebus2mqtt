@@ -37,6 +37,22 @@ var testBridge = BridgeInfo{
 
 var testBoxInfo = BoxInfo{SKI: testBox, Brand: "Brand", Model: "Box", Serial: "S1"}
 
+// gridKeys are the raw grid keys of plan §6 with the phase-to-phase
+// voltages of notes/s9-guard-spec.md D6, sorted as the coordinator joins
+// them into BoxInfo.Grid.
+var gridKeys = []string{
+	"current_l1", "current_l2", "current_l3",
+	"energy_consumed", "energy_feed_in", "frequency",
+	"power", "power_limitation_factor",
+	"voltage_l1", "voltage_l1_l2", "voltage_l2", "voltage_l2_l3", "voltage_l3", "voltage_l3_l1",
+}
+
+// testBoxGridInfo is the box of a control box that offers every grid key.
+var testBoxGridInfo = BoxInfo{
+	SKI: testBox, Brand: "Brand", Model: "Box", Serial: "S1",
+	Grid: strings.Join(gridKeys, ","),
+}
+
 func bundles(t *testing.T, lang string) (bridge, box *discovery.Bundle) {
 	t.Helper()
 	bridge, err := RenderBridge("eebus", lang, testBridge, Origin("test"))
@@ -79,12 +95,20 @@ func TestDiscoveryGolden(t *testing.T) {
 	t.Parallel()
 	bridge, box := bundles(t, "en")
 	var out bytes.Buffer
-	for _, b := range []*discovery.Bundle{bridge, box} {
+	withGrid, err := RenderBox("eebus", "en", testBridge, testBoxGridInfo, Origin("test"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, b := range []*discovery.Bundle{bridge, box, withGrid} {
 		bs, err := json.MarshalIndent(b, "", "  ")
 		if err != nil {
 			t.Fatal(err)
 		}
-		out.WriteString("== " + BundleConfigTopic("homeassistant", deviceOf(b)) + "\n")
+		out.WriteString("== " + BundleConfigTopic("homeassistant", deviceOf(b)))
+		if i == 2 {
+			out.WriteString(" (box with grid entities)")
+		}
+		out.WriteString("\n")
 		out.Write(bs)
 		out.WriteString("\n")
 	}
@@ -295,4 +319,92 @@ func TestBoxNameFallback(t *testing.T) {
 	if got := dev.Name.Default; got != DefaultBoxName {
 		t.Errorf("box name %q", got)
 	}
+}
+
+// TestBoxGridEntities: every offered grid key is a sensor with the class,
+// unit and state class of plan §6; the grid entities keep availability
+// threshold 2 (the box is connected) while `connected` stays at 1 (S7 D1,
+// notes/s9-guard-spec.md §1); a box with no offer has `connected` only.
+func TestBoxGridEntities(t *testing.T) {
+	t.Parallel()
+	type want struct{ class, unit, state string }
+	meas := "measurement"
+	wants := map[string]want{
+		"power":                   {"power", "W", meas},
+		"power_limitation_factor": {"", "%", meas},
+		"frequency":               {"frequency", "Hz", meas},
+		"energy_consumed":         {"energy", "Wh", "total_increasing"},
+		// negative on the wire, falls as feed-in grows: not total_increasing
+		"energy_feed_in": {"energy", "Wh", "total"},
+	}
+	for _, p := range []string{"_l1", "_l2", "_l3"} {
+		wants["current"+p] = want{"current", "A", meas}
+		wants["voltage"+p] = want{"voltage", "V", meas}
+	}
+	for _, p := range []string{"_l1_l2", "_l2_l3", "_l3_l1"} {
+		wants["voltage"+p] = want{"voltage", "V", meas}
+	}
+	if len(wants) != len(gridKeys) {
+		t.Fatalf("test lists %d keys, the fixture offers %d", len(wants), len(gridKeys))
+	}
+
+	box, err := RenderBox("eebus", "en", testBridge, testBoxGridInfo, Origin("test"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	comps := decode(t, box).Components
+	if len(comps) != len(gridKeys)+1 {
+		t.Errorf("%d components, want %d grid sensors and connected", len(comps), len(gridKeys))
+	}
+	for _, k := range gridKeys {
+		c, ok := comps["grid_"+k]
+		if !ok {
+			t.Errorf("no entity for grid key %s", k)
+			continue
+		}
+		w := wants[k]
+		got := want{str(c["device_class"]), str(c["unit_of_measurement"]), str(c["state_class"])}
+		if got != w {
+			t.Errorf("%s: class/unit/state_class = %+v, want %+v", k, got, w)
+		}
+		if c["platform"] != "sensor" {
+			t.Errorf("%s platform = %v, want sensor", k, c["platform"])
+		}
+		if st := StateTopic("eebus", testBox, GroupGrid, k); c["state_topic"] != st {
+			t.Errorf("%s state_topic = %v, want %s", k, c["state_topic"], st)
+		}
+		if got, want := availability(t, c), discovery.ConnectedTemplate(discovery.ConnectedOperational); got != want {
+			t.Errorf("%s availability template %q, want threshold 2 %q", k, got, want)
+		}
+	}
+	if got, want := availability(t, comps["device_connected"]), discovery.ConnectedTemplate(discovery.ConnectedBroker); got != want {
+		t.Errorf("connected availability template %q, want threshold 1 %q", got, want)
+	}
+
+	none, err := RenderBox("eebus", "en", testBridge, testBoxInfo, Origin("test"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if comps := decode(t, none).Components; len(comps) != 1 || comps["device_connected"] == nil {
+		t.Errorf("a box with no offer has %d components, want connected only", len(comps))
+	}
+}
+
+func str(v any) string {
+	s, _ := v.(string)
+	return s
+}
+
+// availability is the value template of the one availability entry.
+func availability(t *testing.T, c map[string]any) string {
+	t.Helper()
+	av, _ := c["availability"].([]any)
+	if len(av) != 1 {
+		t.Fatalf("%d availability entries, want 1: %v", len(av), c["availability"])
+	}
+	entry, _ := av[0].(map[string]any)
+	if entry["topic"] != ConnectedTopic("eebus") {
+		t.Errorf("availability topic %v, want %s", entry["topic"], ConnectedTopic("eebus"))
+	}
+	return str(entry["value_template"])
 }

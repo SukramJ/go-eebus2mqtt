@@ -566,3 +566,322 @@
     }
   }
 }
+== homeassistant/device/fedcba9876543210fedcba9876543210fedcba98/config (box with grid entities)
+{
+  "device": {
+    "identifiers": [
+      "fedcba9876543210fedcba9876543210fedcba98"
+    ],
+    "name": "Brand Box",
+    "manufacturer": "Brand",
+    "model": "Box",
+    "serial_number": "S1",
+    "via_device": "0123456789abcdef0123456789abcdef01234567"
+  },
+  "origin": {
+    "name": "go-eebus2mqtt",
+    "sw_version": "test",
+    "support_url": "https://github.com/SukramJ/go-eebus2mqtt"
+  },
+  "components": {
+    "device_connected": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "binary_sensor.eebus_box_device_connected",
+      "device_class": "connectivity",
+      "name": "Connected",
+      "payload_off": "false",
+      "payload_on": "true",
+      "platform": "binary_sensor",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/device/connected",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_device_connected",
+      "value_template": "{{ value_json.val | lower }}"
+    },
+    "grid_current_l1": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_current_l1",
+      "device_class": "current",
+      "name": "Grid current L1",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/current_l1",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_current_l1",
+      "unit_of_measurement": "A",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_current_l2": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_current_l2",
+      "device_class": "current",
+      "name": "Grid current L2",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/current_l2",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_current_l2",
+      "unit_of_measurement": "A",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_current_l3": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_current_l3",
+      "device_class": "current",
+      "name": "Grid current L3",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/current_l3",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_current_l3",
+      "unit_of_measurement": "A",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_energy_consumed": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_energy_consumed",
+      "device_class": "energy",
+      "name": "Grid energy consumed",
+      "platform": "sensor",
+      "state_class": "total_increasing",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/energy_consumed",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_energy_consumed",
+      "unit_of_measurement": "Wh",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_energy_feed_in": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_energy_feed_in",
+      "device_class": "energy",
+      "name": "Grid energy fed in",
+      "platform": "sensor",
+      "state_class": "total",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/energy_feed_in",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_energy_feed_in",
+      "unit_of_measurement": "Wh",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_frequency": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_frequency",
+      "device_class": "frequency",
+      "name": "Grid frequency",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/frequency",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_frequency",
+      "unit_of_measurement": "Hz",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_power": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_power",
+      "device_class": "power",
+      "name": "Grid power",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/power",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_power",
+      "unit_of_measurement": "W",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_power_limitation_factor": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_power_limitation_factor",
+      "name": "PV feed-in limitation factor",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/power_limitation_factor",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_power_limitation_factor",
+      "unit_of_measurement": "%",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_voltage_l1": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_voltage_l1",
+      "device_class": "voltage",
+      "name": "Grid voltage L1",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l1",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_voltage_l1",
+      "unit_of_measurement": "V",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_voltage_l1_l2": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_voltage_l1_l2",
+      "device_class": "voltage",
+      "name": "Grid voltage L1–L2",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l1_l2",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_voltage_l1_l2",
+      "unit_of_measurement": "V",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_voltage_l2": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_voltage_l2",
+      "device_class": "voltage",
+      "name": "Grid voltage L2",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l2",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_voltage_l2",
+      "unit_of_measurement": "V",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_voltage_l2_l3": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_voltage_l2_l3",
+      "device_class": "voltage",
+      "name": "Grid voltage L2–L3",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l2_l3",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_voltage_l2_l3",
+      "unit_of_measurement": "V",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_voltage_l3": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_voltage_l3",
+      "device_class": "voltage",
+      "name": "Grid voltage L3",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l3",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_voltage_l3",
+      "unit_of_measurement": "V",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_voltage_l3_l1": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_voltage_l3_l1",
+      "device_class": "voltage",
+      "name": "Grid voltage L3–L1",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l3_l1",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_voltage_l3_l1",
+      "unit_of_measurement": "V",
+      "value_template": "{{ value_json.val }}"
+    }
+  }
+}

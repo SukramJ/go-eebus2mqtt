@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,6 +22,52 @@ import (
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/topics.golden")
+
+// goldenMu orders the two tests that share testdata/topics.golden.
+var goldenMu sync.Mutex
+
+// gridMarker starts the grid sections of testdata/topics.golden; TestTopicGolden
+// owns what is before it, TestGridGolden what follows.
+const gridMarker = "== grid\n"
+
+// checkGolden compares got with one part of testdata/topics.golden — the
+// five states (tail false) or the grid sections (tail true) — and with
+// -update rewrites that part only.
+func checkGolden(t *testing.T, tail bool, got string) {
+	t.Helper()
+	goldenMu.Lock()
+	defer goldenMu.Unlock()
+	path := filepath.Join("testdata", "topics.golden")
+	raw, err := os.ReadFile(path)
+	if err != nil && !*update {
+		t.Fatal(err)
+	}
+	// A Windows checkout may carry CRLF line endings (as in
+	// internal/evcc/docs_test.go).
+	file := string(bytes.ReplaceAll(raw, []byte("\r\n"), []byte("\n")))
+	head, rest := file, ""
+	if i := strings.Index(file, gridMarker); i >= 0 {
+		head, rest = file[:i], file[i:]
+	}
+	if *update {
+		if tail {
+			rest = got
+		} else {
+			head = got
+		}
+		if err := os.WriteFile(path, []byte(head+rest), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want := head
+	if tail {
+		want = rest
+	}
+	if got != want {
+		t.Errorf("publishes differ from %s (run with -update to inspect):\n--- got\n%s", path, got)
+	}
+}
 
 // TestTopicGolden steps a fake Source through the five states of plan §5
 // and compares every publish — topic, QoS, retain, payload — with
@@ -81,22 +128,7 @@ func TestTopicGolden(t *testing.T) {
 	f.src.set(lpc, lpp, box)
 	step(string(cs.UnlimitedAutonomous))
 
-	path := filepath.Join("testdata", "topics.golden")
-	if *update {
-		if err := os.WriteFile(path, []byte(out.String()), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	want, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// A Windows checkout may carry CRLF line endings (as in
-	// internal/evcc/docs_test.go).
-	want = bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n"))
-	if got := out.String(); got != string(want) {
-		t.Errorf("publishes differ from %s (run with -update to inspect):\n--- got\n%s", path, got)
-	}
+	checkGolden(t, false, out.String())
 }
 
 // TestEvccTopicsExistBeforePairing: with no box linked, the three
