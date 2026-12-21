@@ -26,6 +26,7 @@ import (
 	"syscall"
 	"time"
 
+	"golang.org/x/sync/errgroup"
 	"sukramj.dev/go-hamqtt/publisher"
 	hagomqtt "sukramj.dev/go-hamqtt/publisher/gomqtt"
 	"sukramj.dev/go-mqtt"
@@ -34,6 +35,7 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/coordinator"
 	"github.com/SukramJ/go-eebus2mqtt/internal/hass"
 	"github.com/SukramJ/go-eebus2mqtt/internal/version"
+	"github.com/SukramJ/go-eebus2mqtt/internal/web"
 )
 
 const clientIDBase = "eebus2mqtt-"
@@ -92,11 +94,12 @@ func run(args []string, stdout, stderr io.Writer) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
-	src, stopSource, err := newSource(ctx, cfg, logger)
+	side, err := newEEBus(ctx, cfg, logger)
 	if err != nil {
 		return err
 	}
-	defer stopSource()
+	defer side.stop()
+	src := side.ctrl
 	logger.Info("eebus2mqtt.identity", slog.String("ski", src.SKI()))
 
 	// --- Home Assistant plane ---
@@ -172,6 +175,10 @@ func run(args []string, stdout, stderr io.Writer) error {
 		NewHARuntime: newHARuntime,
 		StatePlane:   statePlane,
 		Instance:     instance,
+		// Read-only views of the trust store (D9: no trust over MQTT).
+		TrustedBoxes: side.trust.TrustedSKIs,
+		Paired:       side.trust.Paired,
+		ShipID:       side.shipID,
 	}
 	guards := coordinator.NewGuards(ctx, coordinator.GuardConfig{
 		Base:           base,
@@ -183,6 +190,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 	})
 	deps.Guards = guards
 	c = coordinator.New(deps)
+	// A pairing, accept or removal changes cs/paired and the box's HA device.
+	side.trust.OnChange(c.Wake)
 
 	// Registered before Start so the first connect announces too.
 	mqttLifecycle.OnConnect(c.PublishOnline)
@@ -201,7 +210,31 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}()
 	go func() { _ = instance.RunStats(ctx) }()
 
-	return c.Run(ctx)
+	if !cfg.WebEnable {
+		return c.Run(ctx)
+	}
+	// --- web: dashboard and pairing page (go-keba2mqtt: main.go:328-343) ---
+	webSrv := web.New(web.Deps{
+		Cfg:      cfg,
+		Source:   src,
+		Trust:    side.trust,
+		Identity: side.id,
+		QRText:   side.svc.QRCodeText,
+		Secret:   side.secret,
+		// A certificate import takes effect only with a new service: the
+		// certificate is fixed at NewConfiguration. Ending the run is the
+		// restart; the supervisor starts the daemon again.
+		Restart: func() {
+			logger.Warn("eebus2mqtt.restart_required", slog.String("reason", "certificate imported"))
+			cancel()
+		},
+		Version: version.Version,
+		Logger:  logger,
+	})
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error { return c.Run(gctx) })
+	g.Go(func() error { return webSrv.Run(gctx) })
+	return g.Wait()
 }
 
 // startMQTT retries the first broker connect with bounded backoff

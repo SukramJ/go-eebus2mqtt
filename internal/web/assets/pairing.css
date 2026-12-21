@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (C) 2026 SukramJ */
+/* Pairing page; the base styles are go-bridgeui's app.css. */
+.pairing-main { max-width: 860px; margin: 0 auto; padding: 16px; }
+.pairing-main .card { margin-bottom: 16px; }
+.pair-kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.pair-kv dd { margin: 0; }
+.pair-kv ul { margin: 0; padding-left: 18px; }
+.pair-list { list-style: none; margin: 0; padding: 0; }
+.pair-list li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(127, 127, 127, .2); }
+.pair-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.pair-form label { display: flex; flex-direction: column; gap: 4px; }
+.pair-form textarea { width: min(100%, 640px); min-width: 280px; font-family: monospace; }
+.pair-qr { width: 240px; height: 240px; background: #fff; padding: 8px; }
+.pair-wrap { word-break: break-all; }
+.pair-warn { color: #b26a00; }
+.pair-error { color: #c62828; }
+.pair-hint { opacity: .8; }
+.pair-ok { color: #2e7d32; }

@@ -18,6 +18,9 @@ func TestTopicGolden(t *testing.T) {
 		{StateTopic("home/eebus", own, GroupCS, "heartbeat_ok"), "home/eebus/status/" + own + "/cs/heartbeat_ok"},
 		{CommandTopic("eebus", own, GroupCS, "test_limit"), "eebus/set/" + own + "/cs/test_limit"},
 		{CommandTopic("eebus", own, GroupCS, CmdTestLimitLPP), "eebus/set/" + own + "/cs/test_limit_lpp"},
+		{StateTopic("eebus", own, GroupCS, KeyTestLimit), "eebus/status/" + own + "/cs/test_limit"},
+		{StateTopic("eebus", own, GroupCS, KeyTestLimitLPP), "eebus/status/" + own + "/cs/test_limit_lpp"},
+		{StatusPrefix("eebus", own), "eebus/status/" + own},
 		{CommandFilter("eebus"), "eebus/set/+/+/+"},
 		{ConnectedTopic("eebus"), "eebus/connected"},
 	} {

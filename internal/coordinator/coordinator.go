@@ -107,6 +107,16 @@ type Deps struct {
 	// Guards holds the evcc Last Wills. Optional; without it the evcc
 	// topics are published but not guarded.
 	Guards GuardSet
+	// TrustedBoxes lists the SKIs of the trusted boxes, for the box's
+	// Home Assistant document while no box is linked. Optional; read-only
+	// (spec D9: the coordinator changes no trust).
+	TrustedBoxes func() []string
+	// Paired reports whether a box is trusted (plan §6 cs/paired: at least
+	// one trusted identity). Optional; nil falls back to a known box SKI.
+	Paired func() bool
+	// ShipID is the bridge's SHIP id, the serial number of its Home
+	// Assistant device when DEVICE_SERIAL is empty.
+	ShipID string
 }
 
 // StateQoS is the delivery guarantee of every state publish (mqtt-smarthome
@@ -159,6 +169,17 @@ type Coordinator struct {
 	haRuntime atomic.Pointer[publisher.Runtime]
 	commands  *publisher.CommandRouter
 
+	// Home Assistant discovery (discovery.go). hassStatus is the birth
+	// topic the runtime watches; the flags are shared with onBirth and
+	// PublishOnline, the documents belong to discoveryLoop alone.
+	hassStatus    string
+	discoveryGen  atomic.Uint64
+	discoverySent atomic.Bool
+	birthSeen     atomic.Bool
+	discWake      chan struct{}
+	bridgeBundle  *discovery.Bundle
+	box           *boxDocument
+
 	// wake is the coalesced change signal (capacity 1).
 	wake chan struct{}
 	// trace is the state of cs/trace; the trace file itself is S10.
@@ -197,6 +218,9 @@ func New(d Deps) *Coordinator {
 		root: d.Cfg.MQTTTopic,
 		own:  d.Source.SKI(),
 		wake: make(chan struct{}, 1),
+
+		hassStatus: rt.BirthTopic(),
+		discWake:   make(chan struct{}, 1),
 	}
 	c.trace.Store(d.Cfg.TraceEnable)
 	c.haRuntime.Store(rt)
@@ -234,6 +258,9 @@ func (c *Coordinator) Run(ctx context.Context) error {
 	g, runCtx := errgroup.WithContext(ctx)
 	g.Go(func() error { return c.deps.Source.Run(runCtx) })
 	g.Go(func() error { return c.loop(runCtx) })
+	if c.deps.Cfg.HASSEnable {
+		g.Go(func() error { return c.discoveryLoop(runCtx) })
+	}
 	err := g.Wait()
 
 	// Stop the command plane before `connected` goes to 0
@@ -251,12 +278,14 @@ func (c *Coordinator) Run(ctx context.Context) error {
 	return nil
 }
 
-// Wake signals a change; it never blocks.
+// Wake signals a change; it never blocks. The discovery loop hears it
+// too: a change of the box is a change of its document.
 func (c *Coordinator) Wake() {
 	select {
 	case c.wake <- struct{}{}:
 	default:
 	}
+	c.wakeDiscovery()
 }
 
 func (c *Coordinator) loop(ctx context.Context) error {
@@ -270,9 +299,18 @@ func (c *Coordinator) loop(ctx context.Context) error {
 	}
 }
 
-// installInbound routes `<name>/set/+/+/+` and the maintenance commands
-// through the library's command router (go-keba2mqtt: coordinator.go:352-378).
+// installInbound subscribes the Home Assistant birth topic and routes
+// `<name>/set/+/+/+` and the maintenance commands through the library's
+// command router (go-keba2mqtt: coordinator.go:352-378).
 func (c *Coordinator) installInbound(ctx context.Context) error {
+	if c.deps.Cfg.HASSEnable {
+		if err := c.retryWithBackoff(ctx, "coordinator.subscribe_retry", func(ctx context.Context) error {
+			_, err := c.deps.MQTT.Subscribe(ctx, c.hassStatus, mqtt.QoS1, c.onBirth)
+			return err
+		}, slog.String("filter", c.hassStatus)); err != nil {
+			return fmt.Errorf("coordinator: subscribe %s: %w", c.hassStatus, err)
+		}
+	}
 	filter := hass.CommandFilter(c.root)
 	if err := c.commands.HandleSet(filter, c.onSet); err != nil {
 		return fmt.Errorf("coordinator: route %s: %w", filter, err)
@@ -337,8 +375,9 @@ func (c *Coordinator) ha() *publisher.Runtime { return c.haRuntime.Load() }
 
 // PublishOnline (re)announces this daemon on a broker connection. Wired to
 // the main connection's OnConnect hook (go-keba2mqtt: coordinator.go:678-716):
-// a fresh Home Assistant plane, `<name>/connected` at 2 (box connected) or
-// 1, `<name>/info`, every cached status object re-sent, then a snapshot.
+// a fresh Home Assistant plane and the discovery documents re-sent,
+// `<name>/connected` at 2 (box connected) or 1, `<name>/info`, every
+// cached status object re-sent, then a snapshot.
 func (c *Coordinator) PublishOnline(ctx context.Context) {
 	fresh := c.deps.NewHARuntime()
 	if fresh != nil {
@@ -346,6 +385,10 @@ func (c *Coordinator) PublishOnline(ctx context.Context) {
 			old.Close()
 		}
 	}
+	// The fresh runtime has published nothing: the documents go out
+	// again (go-keba2mqtt: coordinator.go:694-695).
+	c.discoveryGen.Add(1)
+	c.discoverySent.Store(false)
 	var err error
 	if c.deps.Source.Box().Connected {
 		_, err = c.ha().SetConnected(ctx, discovery.ConnectedOperational)

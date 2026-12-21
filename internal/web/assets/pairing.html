@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<!--
+  SPDX-License-Identifier: MIT
+  Copyright (C) 2026 SukramJ
+  Pairing page of go-eebus2mqtt, linked from the dashboard ("./").
+  Hand-written, no build step, served verbatim via go:embed. Every URL is
+  relative so the page works directly and behind Home Assistant Ingress.
+  No inline script and no inline handlers: the CSP is default-src 'self'.
+  Static strings carry data-i18n keys that pairing.js fills from the
+  merged bundle i18n/<lang>.json.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Pairing · eebus2mqtt</title>
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="pairing.css" />
+    <script src="pairing.js" defer></script>
+  </head>
+  <body class="pairing">
+    <main class="pairing-main">
+      <p><a href="./" data-i18n="pair.back">← Dashboard</a></p>
+      <h1 data-i18n="pair.title">Pairing</h1>
+      <p id="error" class="pair-error" hidden></p>
+      <p id="locked" class="pair-warn" data-i18n="pair.locked" hidden>Locked.</p>
+
+      <section class="card">
+        <h2 class="card-title" data-i18n="pair.identity">This bridge</h2>
+        <dl class="pair-kv">
+          <dt data-i18n="pair.ski">SKI</dt>
+          <dd><code id="ski"></code> <button type="button" class="btn" id="copy-ski" data-i18n="pair.copy">Copy</button></dd>
+          <dt data-i18n="pair.ship_id">SHIP id</dt><dd><code id="ship-id"></code></dd>
+          <dt data-i18n="pair.port">Port</dt><dd id="port"></dd>
+          <dt data-i18n="pair.fingerprint">Fingerprint</dt><dd><code id="fingerprint"></code></dd>
+          <dt data-i18n="pair.addresses">Addresses</dt><dd><ul id="addresses"></ul></dd>
+        </dl>
+      </section>
+
+      <section class="card" id="qr-card" hidden>
+        <h2 class="card-title" data-i18n="pair.qr">QR code</h2>
+        <p id="qr-secret" class="pair-warn" data-i18n="pair.qr_secret" hidden></p>
+        <img id="qr" class="pair-qr" alt="SHIP QR code" />
+        <p><code id="qr-text" class="pair-wrap"></code></p>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title" data-i18n="pair.trusted">Trusted control boxes</h2>
+        <p id="multiple" class="pair-warn" data-i18n="pair.multiple" hidden></p>
+        <ul id="trusted" class="pair-list"></ul>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title" data-i18n="pair.pending">Pairing requests</h2>
+        <p class="pair-hint" data-i18n="pair.pending_hint"></p>
+        <ul id="pending" class="pair-list"></ul>
+      </section>
+
+      <section class="card act">
+        <h2 class="card-title" data-i18n="pair.add">Add a control box by SKI</h2>
+        <form id="add-form" class="pair-form">
+          <label><span data-i18n="pair.add_ski">SKI</span> <input id="add-ski" required autocomplete="off" /></label>
+          <label><span data-i18n="pair.add_ip">IPv4</span> <input id="add-ip" autocomplete="off" /></label>
+          <button type="submit" class="btn" data-i18n="pair.add_btn">Trust</button>
+        </form>
+      </section>
+
+      <section class="card act">
+        <h2 class="card-title" data-i18n="pair.export">Export for evcc</h2>
+        <p class="pair-hint" data-i18n="pair.export_hint"></p>
+        <form id="export-form" class="pair-form">
+          <label><input type="checkbox" id="export-key" /> <span data-i18n="pair.export_key">Include the private key</span></label>
+          <button type="submit" class="btn" data-i18n="pair.export_btn">Download</button>
+        </form>
+      </section>
+
+      <section class="card act">
+        <h2 class="card-title" data-i18n="pair.import">Import a certificate</h2>
+        <p class="pair-hint" data-i18n="pair.import_hint"></p>
+        <form id="import-form" class="pair-form">
+          <label><span data-i18n="pair.import_cert">Certificate</span><textarea id="import-cert" rows="6"></textarea></label>
+          <label><span data-i18n="pair.import_key">Private key</span><textarea id="import-key" rows="6"></textarea></label>
+          <button type="submit" class="btn" id="import-check" data-i18n="pair.import_check">Check</button>
+        </form>
+        <div id="import-confirm" hidden>
+          <dl class="pair-kv">
+            <dt data-i18n="pair.import_old">Current SKI</dt><dd><code id="import-old"></code></dd>
+            <dt data-i18n="pair.import_new">New SKI</dt><dd><code id="import-new"></code></dd>
+          </dl>
+          <form id="confirm-form" class="pair-form">
+            <label><span data-i18n="pair.import_confirm">Type the new SKI</span> <input id="import-typed" autocomplete="off" required /></label>
+            <button type="submit" class="btn" data-i18n="pair.import_btn">Import and restart</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
