@@ -13,3 +13,18 @@
   (`notes/fork-diff-facts.md`). A first `internal/eebus` service sets up the
   local Energy Management System device; it is not started by the daemon
   yet.
+- **Configuration** (`internal/config`, `config-template.yaml`): flat
+  YAML keys with `EEBUS_*` overrides, the family's MQTT, Home Assistant,
+  web and evcc keys and the eeBUS/§14a keys of the plan, named after evcc's
+  where evcc has one. `CONTRACTUAL_CONSUMPTION_NOMINAL_MAX` and
+  `FAILSAFE_CONSUMPTION_ACTIVE_POWER_LIMIT` are required. Keys are matched
+  regardless of case; a key given twice in different case is refused.
+- **Identity** (`internal/identity`): certificate, key (mode 0600) and
+  SHIP id are created once in `DATA_DIR` and never regenerated. A missing
+  key or certificate for an identity that existed, a trust store without
+  an identity, or a replaced certificate stops the start instead of
+  presenting a new SKI to the control box.
+- **Failsafe values** (`internal/failsafe`): the values the control box
+  writes are stored in `DATA_DIR` and win over the configured presets
+  after a restart.
+- **Add-on**: options for the eeBUS keys; data in `/data`.
