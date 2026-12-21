@@ -299,3 +299,39 @@ up to 1.5 × keep-alive + 5 s.
   around.
 - **Clamped failsafe duration:** the 24 h actually in force is persisted, like
   a value the box wrote (§5 item 5 closed).
+
+## 7. Findings of the implementation and owner decisions, 2026-12-21
+
+Measured in the S5 tests (pipe link, eebus-go v0.8.0, spine-go fork
+v0.8.0-sukramj.1); library lines as read by the implementer.
+
+1. **Value-less writes raise no `DataUpdateLimit`** (eebus-go
+   `features/internal/loadcontrol.go:44-52`): a deactivation without a value
+   would never reach `cs`. The adapter adds `limitWatcher` (`events.go`), a
+   local SPINE handler that re-reads the limit after a remote LimitListData
+   write with a value-less item. **Owner: keep.** Bite: drop the subscription
+   → `TestBox_ValuelessFullListDeactivation_Releases` stays `limited`.
+2. **The box keeps the old `timePeriod` after the bridge states a
+   deactivation**: the notify after `SetConsumptionLimit` carries only the
+   partial filter, the delete filter is dropped (spine-go
+   `feature_local.go:372-378`, `function_data_cmd.go:46-53`). The box reads
+   the limit inactive with its old remaining duration; evcc behaves the same.
+   **Owner: accept, as evcc.** The duration check in
+   `CSTransition5_001` is a marked finding (`EEBUS_TEST_FINDINGS=1`).
+3. **Data race in spine-go's notify path**: an unfiltered notify/reply stores
+   the received object, which is also handed to the async event handlers
+   (`function_data.go:59-63`, `feature_local.go:839-856`). Caught by `-race`
+   on the box side in `CSConnection_005` and `CSTransition5_001`; both skip
+   under `-race` unless `EEBUS_TEST_FINDINGS=1`. Whether the bridge side can
+   hit it after a full-list write of the box is **unverified**. **Owner:
+   accept the skip.**
+4. **Heartbeat within 10 s not testable**: the box notifies every 58 s and
+   `cs` counts notifies only; `GridGuardOnly` and `TwoGuardEntities` assert
+   the heartbeat subscription instead (and GridGuardOnly one notify reaching
+   the machine). In operation the first heartbeat may arrive up to 58 s after
+   connect, as with evcc. **Owner: adopt.**
+5. The EG side never records its own bindings (`HasBinding()` false); tests
+   check bindings in the bridge's BindingManager.
+
+Not performable: `CSConnection_006/_007` (APCL range, §6) — missing library
+API, eebus-go v0.8.0 has no limit-constraints setter on the CS side.
