@@ -92,11 +92,12 @@ func run(args []string, stdout, stderr io.Writer) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
-	src, stopSource, err := newSource(ctx, cfg, logger)
+	side, err := newEEBus(ctx, cfg, logger)
 	if err != nil {
 		return err
 	}
-	defer stopSource()
+	defer side.stop()
+	src := side.ctrl
 	logger.Info("eebus2mqtt.identity", slog.String("ski", src.SKI()))
 
 	// --- Home Assistant plane ---
@@ -172,14 +173,10 @@ func run(args []string, stdout, stderr io.Writer) error {
 		NewHARuntime: newHARuntime,
 		StatePlane:   statePlane,
 		Instance:     instance,
-		// The box's Home Assistant document while no box is linked.
-		// TODO(S8): the trust store's identities beside REMOTE_SKI.
-		TrustedBoxes: func() []string {
-			if cfg.RemoteSKI == "" {
-				return nil
-			}
-			return []string{cfg.RemoteSKI}
-		},
+		// Read-only views of the trust store (D9: no trust over MQTT).
+		TrustedBoxes: side.trust.TrustedSKIs,
+		Paired:       side.trust.Paired,
+		ShipID:       side.shipID,
 	}
 	guards := coordinator.NewGuards(ctx, coordinator.GuardConfig{
 		Base:           base,
@@ -191,6 +188,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 	})
 	deps.Guards = guards
 	c = coordinator.New(deps)
+	// A pairing, accept or removal changes cs/paired and the box's HA device.
+	side.trust.OnChange(c.Wake)
 
 	// Registered before Start so the first connect announces too.
 	mqttLifecycle.OnConnect(c.PublishOnline)

@@ -40,10 +40,11 @@ type boxDocument struct {
 func (c *Coordinator) bridgeInfo() hass.BridgeInfo {
 	cfg := c.deps.Cfg
 	// The eeBUS service states DEVICE_SERIAL, else the SHIP id
-	// (cmd/eebus2mqtt/source.go:54-57).
-	// TODO(S8): the generated SHIP id when SHIP_ID is not configured;
-	// it is known only inside cmd/eebus2mqtt/source.go.
+	// (cmd/eebus2mqtt/source.go).
 	serial := cfg.DeviceSerial
+	if serial == "" {
+		serial = c.deps.ShipID
+	}
 	if serial == "" {
 		serial = cfg.ShipID
 	}

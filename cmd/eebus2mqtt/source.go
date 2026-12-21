@@ -12,7 +12,6 @@ import (
 	"github.com/enbility/ship-go/mdns"
 
 	"github.com/SukramJ/go-eebus2mqtt/internal/config"
-	"github.com/SukramJ/go-eebus2mqtt/internal/coordinator"
 	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
 	"github.com/SukramJ/go-eebus2mqtt/internal/failsafe"
 	"github.com/SukramJ/go-eebus2mqtt/internal/identity"
@@ -27,19 +26,6 @@ var mdnsProviders = map[string]mdns.MdnsProviderSelection{
 	config.MDNSProviderZeroconf: mdns.MdnsProviderSelectionGoZeroConfOnly,
 }
 
-// newSource composes the Controllable System: the identity (certificate,
-// key and SHIP id, created once and never regenerated), the eeBUS service,
-// the configured trust in REMOTE_SKI and the controller over the failsafe
-// store. The service is started before the controller is returned; the
-// returned stop shuts both down.
-func newSource(ctx context.Context, cfg *config.Config, logger *slog.Logger) (coordinator.Source, func(), error) {
-	e, err := newEEBus(ctx, cfg, logger)
-	if err != nil {
-		return nil, nil, err
-	}
-	return e.ctrl, e.stop, nil
-}
-
 // eebusSide is what the eeBUS composition hands to the daemon: the
 // controller (the coordinator's Source), the trust manager (pairing page,
 // cs/paired, the box's HA device) and the service (QR text).
@@ -47,9 +33,16 @@ type eebusSide struct {
 	ctrl  *eebus.Controller
 	trust *trust.Manager
 	svc   *eebus.Service
-	stop  func()
+	// shipID is the bridge's SHIP id, configured or generated once.
+	shipID string
+	stop   func()
 }
 
+// newEEBus composes the Controllable System: the identity (certificate,
+// key and SHIP id, created once and never regenerated), the trust store,
+// the eeBUS service with every trusted box registered, and the controller
+// over the failsafe store. The service is started before it returns; stop
+// shuts both down.
 func newEEBus(_ context.Context, cfg *config.Config, logger *slog.Logger) (*eebusSide, error) {
 	id, err := identity.LoadOrCreate(identity.Options{
 		DataDir:  cfg.DataDir,
@@ -137,5 +130,5 @@ func newEEBus(_ context.Context, cfg *config.Config, logger *slog.Logger) (*eebu
 		ctrl.Close()
 		svc.Shutdown()
 	}
-	return &eebusSide{ctrl: ctrl, trust: mgr, svc: svc, stop: stop}, nil
+	return &eebusSide{ctrl: ctrl, trust: mgr, svc: svc, shipID: id.ShipID, stop: stop}, nil
 }

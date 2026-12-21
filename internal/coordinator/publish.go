@@ -38,7 +38,11 @@ func (c *Coordinator) publishAll(ctx context.Context) {
 		c.log.Warn("coordinator.connected_failed", slog.Int("level", level), slog.String("err", err.Error()))
 	}
 
-	for _, it := range c.csItems(now, lpc, lpp, box.SKI != "") {
+	paired := box.SKI != ""
+	if c.deps.Paired != nil {
+		paired = c.deps.Paired()
+	}
+	for _, it := range c.csItems(now, lpc, lpp, paired) {
 		c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupCS, it.key), it.val)
 	}
 	for _, st := range []*cs.Status{&lpc, &lpp} {

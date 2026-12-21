@@ -111,6 +111,12 @@ type Deps struct {
 	// Home Assistant document while no box is linked. Optional; read-only
 	// (spec D9: the coordinator changes no trust).
 	TrustedBoxes func() []string
+	// Paired reports whether a box is trusted (plan §6 cs/paired: at least
+	// one trusted identity). Optional; nil falls back to a known box SKI.
+	Paired func() bool
+	// ShipID is the bridge's SHIP id, the serial number of its Home
+	// Assistant device when DEVICE_SERIAL is empty.
+	ShipID string
 }
 
 // StateQoS is the delivery guarantee of every state publish (mqtt-smarthome
