@@ -28,3 +28,10 @@
   writes are stored in `DATA_DIR` and win over the configured presets
   after a restart.
 - **Add-on**: options for the eeBUS keys; data in `/data`.
+- **§14a state machine** (`internal/cs`): LPC and LPP as Controllable
+  System — init, limited, unlimited/controlled, failsafe,
+  unlimited/autonomous — with the verdicts on limit and failsafe writes,
+  after the table in `notes/2026-12-21-plan.md` §4. Timer rules fire at
+  their deadline; failsafe is held at least for the failsafe duration
+  minimum and, by default, until the heartbeat returns. Not wired to
+  eeBUS yet.

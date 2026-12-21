@@ -1,0 +1,557 @@
+// SPDX-License-Identifier: MIT
+// Copyright (C) 2026 SukramJ
+
+// Package cs is the §14a state machine of the Controllable System: one
+// instance per use case (LPC, LPP) sharing one heartbeat. It is pure: no
+// eeBUS library, no clock — every input carries the time it happened at,
+// and the caller wakes the machine at [Machine.NextDeadline].
+//
+// The rules are the table of notes/2026-12-21-plan.md §4 (rows T1–T11 and
+// the verdict table); each mirrors evcc at f8b532c8a (hems/eebus) unless the
+// row says otherwise, and notes/lpc-lpp-facts.md §5 and §9 hold the sources
+// and the specification's reading. Comments name the row.
+//
+// Values are watts as magnitudes: the LPP feed-in limit, negative on the
+// wire, is positive here; the adapter converts.
+package cs
+
+import (
+	"math"
+	"sync"
+	"time"
+)
+
+// Timings of plan §4.
+const (
+	// HeartbeatTimeout: no heartbeat for this long is a missing heartbeat (T4).
+	HeartbeatTimeout = 120 * time.Second
+	// ReleaseTimeout: init without a limit (T3), and failsafe with the
+	// heartbeat back but no limit (T5), end after this long.
+	ReleaseTimeout = 120 * time.Second
+	// LimitWriteWindow: outside "controlled" a limit write is evaluated only
+	// this long after a heartbeat. The specification says 60 s; 65 s is
+	// evcc's value, kept on purpose (C1).
+	LimitWriteWindow = 65 * time.Second
+	// MinFailsafeDuration and MaxFailsafeDuration bound the failsafe
+	// duration minimum a box may write (verdict table).
+	MinFailsafeDuration = 2 * time.Hour
+	MaxFailsafeDuration = 24 * time.Hour
+)
+
+// Kind is the use case.
+type Kind int
+
+// The two use cases.
+const (
+	LPC Kind = iota // limitation of power consumption
+	LPP             // limitation of power production (feed-in)
+)
+
+func (k Kind) String() string {
+	if k == LPP {
+		return "lpp"
+	}
+	return "lpc"
+}
+
+// State is the published state of one use case. evcc's "normal" is split
+// by whether a limit is in force.
+type State string
+
+// States of plan §4.
+const (
+	Init                State = "init"
+	Limited             State = "limited"
+	UnlimitedControlled State = "unlimited_controlled"
+	Failsafe            State = "failsafe"
+	UnlimitedAutonomous State = "unlimited_autonomous"
+)
+
+func (s State) failsafe() bool   { return s == Init || s == Failsafe }
+func (s State) controlled() bool { return s == Limited || s == UnlimitedControlled }
+
+// Limit is a limit as the box states it. Duration is the time remaining at
+// receipt; HasDuration tells an absent duration (no expiry) from an
+// explicit 0, which the adapter must distinguish (facts §2).
+type Limit struct {
+	Value       float64
+	Active      bool
+	Duration    time.Duration
+	HasDuration bool
+}
+
+// Verdict answers a write.
+type Verdict struct {
+	Accept bool
+	Reason string // set on a NACK
+}
+
+// Reasons of a NACK.
+const (
+	ReasonInvalidLimit         = "invalid limit"
+	ReasonNoNominalMax         = "production nominal max not configured"
+	ReasonNoPrecedingHeartbeat = "no preceding heartbeat"
+	ReasonNotControlled        = "no heartbeat and limit received"
+	ReasonInvalidConfig        = "invalid"
+)
+
+// Config are the values in force at start: the failsafe values are the
+// configured presets or the ones the box wrote earlier (C3; the adapter
+// resolves them).
+type Config struct {
+	FailsafeConsumption  float64
+	FailsafeProduction   *float64 // nil: no failsafe feed-in limit
+	FailsafeDuration     time.Duration
+	ProductionNominalMax float64 // 0: active LPP limits are declined (C6)
+	ExitAfterDuration    bool    // D4, row T6b
+}
+
+// Effective is the limit in force.
+type Effective struct {
+	Active bool
+	Value  float64
+}
+
+// Status is the observable state of one use case.
+type Status struct {
+	Kind        Kind
+	State       State
+	Since       time.Time
+	Effective   Effective
+	Stored      Limit // the box's limit as stored
+	Applied     bool  // the stored limit is in force
+	Failsafe    *float64
+	Duration    time.Duration // failsafe duration minimum
+	Heartbeat   time.Time     // last heartbeat, zero if none
+	LastVerdict *Verdict
+	TestLimit   *float64 // in force until TestUntil
+	TestUntil   time.Time
+}
+
+type useCase struct {
+	kind         Kind
+	state        State
+	since        time.Time
+	limitAt      time.Time // last limit of this use case written or received
+	stored       Limit
+	storedAt     time.Time
+	applied      bool
+	appliedSince time.Time
+	deactivated  bool // stored limit to be stated as deactivated to the box
+	verdict      *Verdict
+	testValue    *float64
+	testUntil    time.Time
+}
+
+// Machine is the state machine of both use cases. Safe for concurrent use.
+type Machine struct {
+	mu  sync.Mutex
+	cfg Config
+
+	lastHeartbeat time.Time
+	heartbeatFrom time.Time // first heartbeat since it was last missing
+	returnedAt    time.Time // heartbeat back while a use case is in init/failsafe
+
+	uc [2]*useCase
+}
+
+// New starts the machine: both use cases enter init with the failsafe limit
+// in force (T1).
+func New(cfg Config, now time.Time) *Machine {
+	m := &Machine{cfg: cfg}
+	for _, k := range []Kind{LPC, LPP} {
+		m.uc[k] = &useCase{kind: k, state: Init, since: now}
+	}
+	return m
+}
+
+// Heartbeat records a heartbeat of the box.
+func (m *Machine) Heartbeat(now time.Time) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.heartbeatOK(now) {
+		m.heartbeatFrom = now
+	}
+	m.lastHeartbeat = now
+	m.evaluate(now)
+}
+
+// Tick evaluates the timer rules; call it at NextDeadline and periodically.
+func (m *Machine) Tick(now time.Time) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.evaluate(now)
+}
+
+// ApproveLimit decides on a pending limit write (verdict table). A NACK
+// never changes the stored limit; a NACKed write that would have been
+// evaluated still counts as written for T2/T7.
+func (m *Machine) ApproveLimit(k Kind, l Limit, now time.Time) Verdict {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.evaluate(now)
+	uc := m.uc[k]
+
+	var v Verdict
+	switch {
+	case invalid(l.Value):
+		v = Verdict{Reason: ReasonInvalidLimit}
+	case k == LPP && l.Active && m.cfg.ProductionNominalMax <= 0:
+		v = Verdict{Reason: ReasonNoNominalMax}
+	case !m.acceptsLimitWrite(uc, now):
+		v = Verdict{Reason: ReasonNoPrecedingHeartbeat}
+	default:
+		v = Verdict{Accept: true}
+		uc.deactivated = false // superseded by this limit
+	}
+	if !v.Accept && v.Reason != ReasonNoPrecedingHeartbeat && m.acceptsLimitWrite(uc, now) {
+		uc.limitAt = now
+	}
+	uc.verdict = &v
+	m.evaluate(now)
+	return v
+}
+
+// LimitReceived stores a limit the box wrote (after an ACK). It is stored as
+// sent, also above the nominal max; an active limit with an explicit
+// duration 0 is stored deactivated (facts §2).
+func (m *Machine) LimitReceived(k Kind, l Limit, now time.Time) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if invalid(l.Value) {
+		return
+	}
+	uc := m.uc[k]
+	if l.Active && l.HasDuration && l.Duration == 0 {
+		l.Active = false
+	}
+	uc.stored, uc.storedAt, uc.limitAt = l, now, now
+	if uc.applied {
+		uc.appliedSince = now // the duration is remaining time: restart the clock
+	}
+	m.evaluate(now)
+}
+
+// ConfigWrite is a pending write of failsafe values; nil fields are not written.
+type ConfigWrite struct {
+	Consumption *float64
+	Production  *float64
+	Duration    *time.Duration
+}
+
+// ConfigVerdict answers a ConfigWrite. ClampDuration asks the adapter to set
+// its own failsafe duration minimum to MaxFailsafeDuration (verdict table).
+type ConfigVerdict struct {
+	Verdict
+	ClampDuration bool
+}
+
+// ApproveConfig decides on a write of failsafe values (verdict table): denied
+// unless the heartbeat is present and the use case of every written value is
+// controlled; denied for a negative limit or a duration outside 2 h … 24 h.
+func (m *Machine) ApproveConfig(w ConfigWrite, now time.Time) ConfigVerdict {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.evaluate(now)
+
+	hb := m.heartbeatOK(now)
+	lpc := hb && m.controlled(m.uc[LPC])
+	lpp := hb && m.controlled(m.uc[LPP])
+	switch {
+	case !lpc && !lpp, w.Consumption != nil && !lpc, w.Production != nil && !lpp:
+		return ConfigVerdict{Verdict: Verdict{Reason: ReasonNotControlled}}
+	}
+
+	var out ConfigVerdict
+	bad := w.Consumption != nil && invalid(*w.Consumption) || w.Production != nil && invalid(*w.Production)
+	if w.Duration != nil {
+		d := *w.Duration
+		bad = bad || d < MinFailsafeDuration || d > MaxFailsafeDuration
+		out.ClampDuration = d > MaxFailsafeDuration
+	}
+	if bad {
+		out.Reason = ReasonInvalidConfig
+		return out
+	}
+	out.Accept = true
+	return out
+}
+
+// SetFailsafe replaces the failsafe values in force, after the adapter has
+// stored what the box wrote. In init and failsafe the new limit applies at once.
+func (m *Machine) SetFailsafe(consumption float64, production *float64, duration time.Duration, now time.Time) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.cfg.FailsafeConsumption = consumption
+	m.cfg.FailsafeProduction = production
+	m.cfg.FailsafeDuration = duration
+	m.evaluate(now)
+}
+
+// SetTestLimit sets a simulated limit until until (D8). It only ever
+// tightens: the effective limit is the stricter of the real and the test one.
+func (m *Machine) SetTestLimit(k Kind, value float64, until, now time.Time) bool {
+	if invalid(value) || !until.After(now) {
+		return false
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.uc[k].testValue, m.uc[k].testUntil = &value, until
+	return true
+}
+
+// ClearTestLimit removes the simulated limit.
+func (m *Machine) ClearTestLimit(k Kind) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.uc[k].testValue, m.uc[k].testUntil = nil, time.Time{}
+}
+
+// TakeDeactivations returns the use cases whose stored limit the machine
+// deactivated itself (failsafe, autonomous, expiry) and that must be stated
+// to the box as deactivated, with the stored value; it clears them.
+func (m *Machine) TakeDeactivations() map[Kind]float64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out map[Kind]float64
+	for _, uc := range m.uc {
+		if uc.deactivated {
+			if out == nil {
+				out = map[Kind]float64{}
+			}
+			out[uc.kind] = uc.stored.Value
+			uc.deactivated = false
+		}
+	}
+	return out
+}
+
+// RestoreDeactivation puts a deactivation back that could not be stated.
+func (m *Machine) RestoreDeactivation(k Kind) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.uc[k].deactivated = true
+}
+
+// Status returns the observable state of one use case at now.
+func (m *Machine) Status(k Kind, now time.Time) Status {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.evaluate(now)
+	uc := m.uc[k]
+	s := Status{
+		Kind: k, State: uc.state, Since: uc.since,
+		Effective: m.effective(uc, now),
+		Stored:    uc.stored, Applied: uc.applied,
+		Duration:  m.cfg.FailsafeDuration,
+		Heartbeat: m.lastHeartbeat, LastVerdict: uc.verdict,
+	}
+	if fs, ok := m.failsafeLimit(k); ok {
+		s.Failsafe = &fs
+	}
+	if uc.testValue != nil && now.Before(uc.testUntil) {
+		v := *uc.testValue
+		s.TestLimit, s.TestUntil = &v, uc.testUntil
+	}
+	return s
+}
+
+// NextDeadline is the next instant a timer rule can fire (T3, T4, T5, T6b,
+// T11, the test limit's end); the caller ticks the machine then (C4).
+func (m *Machine) NextDeadline(now time.Time) (time.Time, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var next time.Time
+	add := func(t time.Time) {
+		if !t.IsZero() && (next.IsZero() || t.Before(next)) {
+			next = t
+		}
+	}
+	hb := m.heartbeatOK(now)
+	if hb {
+		add(m.lastHeartbeat.Add(HeartbeatTimeout))
+	}
+	for _, uc := range m.uc {
+		switch uc.state {
+		case Init:
+			add(uc.since.Add(ReleaseTimeout))
+		case Failsafe:
+			minEnd := uc.since.Add(m.cfg.FailsafeDuration)
+			switch {
+			case hb && !m.returnedAt.IsZero():
+				add(later(m.returnedAt.Add(ReleaseTimeout), minEnd))
+			case !hb && m.cfg.ExitAfterDuration:
+				add(minEnd)
+			}
+		case Limited:
+			if uc.stored.HasDuration && uc.stored.Duration > 0 {
+				add(uc.appliedSince.Add(uc.stored.Duration))
+			}
+		case UnlimitedControlled, UnlimitedAutonomous:
+			// no timer rule (T4 is the heartbeat's deadline above)
+		}
+		if uc.testValue != nil {
+			add(uc.testUntil)
+		}
+	}
+	return next, !next.IsZero()
+}
+
+// --- rules; caller holds mu ---
+
+func (m *Machine) heartbeatOK(now time.Time) bool {
+	return !m.lastHeartbeat.IsZero() && now.Sub(m.lastHeartbeat) < HeartbeatTimeout
+}
+
+// follows reports whether a limit of the use case was written after the
+// first heartbeat since it was last missing (T2, T7).
+func (m *Machine) follows(uc *useCase) bool {
+	return !m.heartbeatFrom.IsZero() && !uc.limitAt.IsZero() && !uc.limitAt.Before(m.heartbeatFrom)
+}
+
+func (m *Machine) controlled(uc *useCase) bool {
+	return uc.state.controlled() || m.follows(uc)
+}
+
+func (m *Machine) acceptsLimitWrite(uc *useCase, now time.Time) bool {
+	return m.controlled(uc) || !m.heartbeatFrom.IsZero() && now.Sub(m.lastHeartbeat) <= LimitWriteWindow
+}
+
+func (m *Machine) evaluate(now time.Time) {
+	hb := m.heartbeatOK(now)
+	if !hb {
+		m.heartbeatFrom, m.returnedAt = time.Time{}, time.Time{}
+	}
+	if hb && m.returnedAt.IsZero() && (m.uc[LPC].state.failsafe() || m.uc[LPP].state.failsafe()) {
+		m.returnedAt = now
+	}
+	for _, uc := range m.uc {
+		if m.updateState(uc, hb, now) {
+			m.applyLimit(uc, now)
+		}
+		if uc.testValue != nil && !now.Before(uc.testUntil) {
+			uc.testValue, uc.testUntil = nil, time.Time{}
+		}
+	}
+}
+
+// updateState advances one use case and reports whether it is controlled.
+func (m *Machine) updateState(uc *useCase, hb bool, now time.Time) bool {
+	// T4: heartbeat missing while controlled. Failsafe begins when the
+	// heartbeat went missing, not at a late evaluation (C4).
+	if !hb && uc.state.controlled() {
+		since := now
+		if !m.lastHeartbeat.IsZero() {
+			since = m.lastHeartbeat.Add(HeartbeatTimeout)
+		}
+		m.set(uc, Failsafe, since)
+		m.deactivate(uc)
+		return false
+	}
+
+	if uc.state.failsafe() {
+		written := m.follows(uc)
+		minElapsed := !now.Before(uc.since.Add(m.cfg.FailsafeDuration))
+		switch {
+		case written: // T2
+		case uc.state == Init && !now.Before(uc.since.Add(ReleaseTimeout)): // T3
+		// T5, held at least for the failsafe duration minimum (T6c).
+		case uc.state == Failsafe && hb && !m.returnedAt.IsZero() &&
+			!now.Before(m.returnedAt.Add(ReleaseTimeout)) && minElapsed:
+		// T6b, only with the switch (D4); T6 otherwise.
+		case uc.state == Failsafe && !hb && m.cfg.ExitAfterDuration && minElapsed:
+		default:
+			return false
+		}
+		uc.applied = false
+		if !written {
+			m.set(uc, UnlimitedAutonomous, now)
+			m.deactivate(uc)
+			return false
+		}
+		m.set(uc, UnlimitedControlled, now)
+	}
+
+	// T7 / T8.
+	if uc.state == UnlimitedAutonomous {
+		if !m.follows(uc) {
+			return false
+		}
+		m.set(uc, UnlimitedControlled, now)
+	}
+	return true
+}
+
+// applyLimit applies the stored limit of a controlled use case (T9–T11).
+func (m *Machine) applyLimit(uc *useCase, now time.Time) {
+	if !uc.applied && uc.stored.Active && (uc.kind == LPC || m.cfg.ProductionNominalMax > 0) {
+		uc.applied, uc.appliedSince = true, uc.storedAt // T9
+	}
+	if uc.applied {
+		switch {
+		case !uc.stored.Active: // T10
+			uc.applied = false
+		case uc.stored.HasDuration && uc.stored.Duration > 0 &&
+			!now.Before(uc.appliedSince.Add(uc.stored.Duration)): // T11
+			uc.applied = false
+			m.deactivate(uc)
+		}
+	}
+	state := UnlimitedControlled
+	if uc.applied {
+		state = Limited
+	}
+	if uc.state != state {
+		m.set(uc, state, now)
+	}
+}
+
+func (m *Machine) set(uc *useCase, s State, now time.Time) {
+	uc.state, uc.since = s, now
+}
+
+// deactivate marks the stored limit inactive and without duration, to be
+// stated so to the box.
+func (m *Machine) deactivate(uc *useCase) {
+	if uc.stored.Active || uc.stored.HasDuration {
+		uc.stored.Active, uc.stored.Duration, uc.stored.HasDuration = false, 0, false
+		uc.deactivated = true
+	}
+}
+
+func (m *Machine) failsafeLimit(k Kind) (float64, bool) {
+	if k == LPC {
+		return m.cfg.FailsafeConsumption, true
+	}
+	if m.cfg.FailsafeProduction != nil {
+		return *m.cfg.FailsafeProduction, true
+	}
+	return 0, false
+}
+
+func (m *Machine) effective(uc *useCase, now time.Time) Effective {
+	var e Effective
+	switch {
+	case uc.state.failsafe():
+		if v, ok := m.failsafeLimit(uc.kind); ok {
+			e = Effective{Active: true, Value: v}
+		}
+	case uc.applied:
+		e = Effective{Active: true, Value: uc.stored.Value}
+	}
+	if uc.testValue != nil && now.Before(uc.testUntil) && (!e.Active || *uc.testValue < e.Value) {
+		e = Effective{Active: true, Value: *uc.testValue}
+	}
+	return e
+}
+
+func invalid(v float64) bool {
+	return math.IsNaN(v) || math.IsInf(v, 0) || v < 0
+}
+
+func later(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
