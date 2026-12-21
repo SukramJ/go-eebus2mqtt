@@ -334,6 +334,6 @@ All nine as recommended:
 - **D4** (a): a value with a unit other than the specification's, or with none, is not published; one warning per key.
 - **D5** (a): phase values are read item by item.
 - **D6** (a): new raw keys `voltage_l1_l2`, `voltage_l2_l3`, `voltage_l3_l1`, each with an entity.
-- **D7** (a): `returnenergy` and `energy_feed_in` are published as the magnitude; a positive wire value logs one warning.
+- **D7** (a): `evcc/grid/returnenergy` is the magnitude whatever the sign; a positive wire value logs one warning. The raw `grid/energy_feed_in` stays as sent (§2).
 - **D8** (a): only the box's grid connection point is read; any other device's is logged.
 - **D9** (a): the limitation factor is published as sent (0…100), HA unit `%`.
