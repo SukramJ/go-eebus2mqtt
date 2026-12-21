@@ -437,3 +437,19 @@ MGCP TS Table 1.
   at most once per `GRID_UPDATE_INTERVAL`, default 10 s (our
   `STATE_INTERVAL`; a design value, no source) — **recommended**;
   (b) every accepted message at once; (c) as evcc, once per 30 s.
+
+## Owner decisions, 2026-12-21
+
+E1–E11 as recommended, option (a) each:
+
+- **E1** an own entity `GridConnectionPointOfPremises`; the CEM is unchanged.
+- **E2** payload: a plain number or `{"val": n}`.
+- **E3** power and both energy topics are required once the slice is on.
+- **E4** optional: phase currents and L–N voltages per configured topic; nothing else.
+- **E5** `GRID_ENERGY_UNIT`, default `kWh`.
+- **E6** one liveness for the whole input, `GRID_TIMEOUT` default 90 s.
+- **E7** a stale value is restated once with `valueState: error`; recovery sends an explicit `normal`.
+- **E8** a retained message sets the value and does not count as live.
+- **E9** power positive = import, `GRID_POWER_INVERT`; return energy sent negative, a negative input by magnitude with one warning; currents as received.
+- **E10** `gcp/state` and `gcp/reader` under the own SKI with two diagnostic entities; no value echo.
+- **E11** at most one update per `GRID_UPDATE_INTERVAL`, default 10 s (design value, no source).
