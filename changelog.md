@@ -27,6 +27,11 @@
 - **Failsafe values** (`internal/failsafe`): the values the control box
   writes are stored in `DATA_DIR` and win over the configured presets
   after a restart.
+- **Controllable System adapter** (`internal/eebus`): CS LPC and LPP feed
+  the §14a state machine, answer limit and failsafe writes with its
+  verdicts, persist failsafe values the box writes and state deactivated
+  limits back. Tested against a fake control box over a SHIP-less link,
+  including the 17 limit-write shapes of HL-LPC §6.11.4.
 - **Add-on**: options for the eeBUS keys; data in `/data`.
 - **§14a state machine** (`internal/cs`): LPC and LPP as Controllable
   System — init, limited, unlimited/controlled, failsafe,

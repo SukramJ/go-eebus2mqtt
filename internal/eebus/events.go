@@ -1,0 +1,294 @@
+// SPDX-License-Identifier: MIT
+// Copyright (C) 2026 SukramJ
+
+package eebus
+
+import (
+	"maps"
+	"math"
+	"slices"
+	"sort"
+	"time"
+
+	eebusapi "github.com/enbility/eebus-go/api"
+	ucapi "github.com/enbility/eebus-go/usecases/api"
+	"github.com/enbility/eebus-go/usecases/cs/lpc"
+	"github.com/enbility/eebus-go/usecases/cs/lpp"
+	spineapi "github.com/enbility/spine-go/api"
+	"github.com/enbility/spine-go/model"
+
+	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
+)
+
+// onEvent is the one event callback of both use cases (eebus-go:
+// usecases/cs/lpc/types.go:9-54, cs/lpp/types.go:9-54).
+func (c *Controller) onEvent(ski string, _ spineapi.DeviceRemoteInterface, _ spineapi.EntityRemoteInterface, event eebusapi.EventType) {
+	if !c.enter() {
+		return
+	}
+	defer c.inflight.Done()
+	switch event {
+	// raised from the DeviceDiagnosis heartbeat notify (eebus-go:
+	// usecases/cs/lpc/events.go:35-38); both use cases raise it for one
+	// notify, which is harmless
+	case lpc.DataUpdateHeartbeat, lpp.DataUpdateHeartbeat:
+		c.m.Heartbeat(c.now())
+	case lpc.LimitWriteApprovalRequired:
+		c.approveLimits(cs.LPC, ski)
+	case lpp.LimitWriteApprovalRequired:
+		c.approveLimits(cs.LPP, ski)
+	case lpc.DataUpdateLimit:
+		c.limitReceived(cs.LPC)
+	case lpp.DataUpdateLimit:
+		c.limitReceived(cs.LPP)
+	// both use cases raise it for a duration write and both must answer
+	// (notes/lpc-lpp-facts.md §3)
+	case lpc.ConfigurationWriteApprovalRequired:
+		c.approveConfigs(c.lpc.PendingDeviceConfigurations(), c.lpc.ApproveOrDenyDeviceConfiguration)
+	case lpp.ConfigurationWriteApprovalRequired:
+		c.approveConfigs(c.lpp.PendingDeviceConfigurations(), c.lpp.ApproveOrDenyDeviceConfiguration)
+	case lpc.DataUpdateFailsafeConsumptionActivePowerLimit:
+		c.takeOverFailsafe(failsafeConsumption)
+	case lpp.DataUpdateFailsafeProductionActivePowerLimit:
+		c.takeOverFailsafe(failsafeProduction)
+	case lpc.DataUpdateFailsafeDurationMinimum, lpp.DataUpdateFailsafeDurationMinimum:
+		c.takeOverFailsafe(failsafeDuration)
+	case lpc.UseCaseSupportUpdate, lpp.UseCaseSupportUpdate:
+		c.updateBox()
+	default:
+		return
+	}
+	c.flush()
+	c.kick()
+	c.notify()
+}
+
+func (c *Controller) pendingLimits(k cs.Kind) map[model.MsgCounterType]ucapi.LoadLimit {
+	if k == cs.LPP {
+		return c.lpp.PendingProductionLimits()
+	}
+	return c.lpc.PendingConsumptionLimits()
+}
+
+func (c *Controller) approveOrDenyLimit(k cs.Kind, msg model.MsgCounterType, v cs.Verdict) {
+	// the library sends error number 0 or 7 with the reason as description
+	// (eebus-go: usecases/cs/lpc/usecase.go:121-133)
+	if k == cs.LPP {
+		c.lpp.ApproveOrDenyProductionLimit(msg, v.Accept, v.Reason)
+		return
+	}
+	c.lpc.ApproveOrDenyConsumptionLimit(msg, v.Accept, v.Reason)
+}
+
+// approveLimits answers the pending limit writes of k, oldest first. It
+// runs on the library's approval goroutine; the wait for the captured
+// message is bounded by captureWait.
+func (c *Controller) approveLimits(k cs.Kind, ski string) {
+	pending := c.pendingLimits(k)
+	for _, counter := range slices.Sorted(maps.Keys(pending)) {
+		l := c.pendingOf(k, ski, counter, pending[counter])
+
+		c.stateMu.Lock()
+		// a concurrent event may have answered it already
+		if _, still := c.pendingLimits(k)[counter]; !still {
+			c.stateMu.Unlock()
+			continue
+		}
+		now := c.now()
+		v := c.m.ApproveLimit(k, l, now)
+		c.approveOrDenyLimit(k, counter, v)
+		c.stateMu.Unlock()
+
+		c.log.Debug("eebus: limit write answered", "kind", k.String(), "msg", uint64(counter),
+			"value", l.Value, "active", l.Active, "duration", l.Duration, "has_duration", l.HasDuration,
+			"accept", v.Accept, "reason", v.Reason)
+		c.recordVerdict(VerdictRecord{Kind: k, At: now, Verdict: v, Limit: l})
+	}
+}
+
+// pendingOf is the limit a pending write leaves stored, from the captured
+// raw message; without it, the upstream pending value.
+func (c *Controller) pendingOf(k cs.Kind, ski string, counter model.MsgCounterType, upstream ucapi.LoadLimit) cs.Limit {
+	fallback := fallbackLimit(k, upstream.Value, upstream.IsActive, upstream.Duration)
+	_, id, err := limitID(c.entity, k)
+	if err != nil {
+		c.log.Warn("eebus: pending limit: falling back to the upstream value", "kind", k.String(), "error", err)
+		return fallback
+	}
+	msg := c.caps.get(ski, counter, captureWait)
+	item, partial, deletesPeriod, ok := limitItem(msg, id)
+	if !ok {
+		c.log.Warn("eebus: pending limit: raw write not captured in time, falling back to the upstream value",
+			"kind", k.String(), "msg", uint64(counter))
+		return fallback
+	}
+	stored, err := readLimit(c.entity, k)
+	if err != nil {
+		c.log.Warn("eebus: pending limit: stored limit unreadable", "kind", k.String(), "error", err)
+		stored = cs.Limit{Value: math.NaN()}
+	}
+	return pendingLimit(k, item, partial, deletesPeriod, stored)
+}
+
+// limitReceived stores the limit the box wrote, read with the tolerant
+// reader; an unreadable one is logged and not passed on.
+func (c *Controller) limitReceived(k cs.Kind) {
+	l, err := readLimit(c.entity, k)
+	if err != nil {
+		c.log.Error("eebus: limit received but unreadable", "kind", k.String(), "error", err)
+		return
+	}
+	c.m.LimitReceived(k, l, c.now())
+}
+
+// flush states the limits the machine deactivated itself as deactivated:
+// inactive, the time period deleted (eebus-go: usecases/cs/lpc/public.go:61-94;
+// evcc: hems/eebus/eebus.go:442-469). A failed statement is retried.
+func (c *Controller) flush() {
+	c.stateMu.Lock()
+	defer c.stateMu.Unlock()
+	deactivations := c.m.TakeDeactivations()
+	for _, k := range slices.Sorted(maps.Keys(deactivations)) {
+		l := ucapi.LoadLimit{Value: wire(k, deactivations[k]), IsChangeable: true}
+		var err error
+		if k == cs.LPP {
+			err = c.lpp.SetProductionLimit(l)
+		} else {
+			err = c.lpc.SetConsumptionLimit(l)
+		}
+		if err != nil {
+			c.log.Error("eebus: stating the deactivated limit failed", "kind", k.String(), "error", err)
+			c.m.RestoreDeactivation(k)
+		}
+	}
+}
+
+// approveConfigs answers pending device configuration writes, oldest first
+// (evcc: hems/eebus/events.go:284-285), on the interface that raised them.
+func (c *Controller) approveConfigs(
+	pending map[model.MsgCounterType][]ucapi.PendingDeviceConfiguration,
+	answer func(model.MsgCounterType, bool, string),
+) {
+	for _, counter := range slices.Sorted(maps.Keys(pending)) {
+		w := configWrite(pending[counter])
+		v := c.m.ApproveConfig(w, c.now())
+		if v.ClampDuration {
+			// above the maximum the maximum becomes the failsafe duration
+			// minimum (evcc: hems/eebus/events.go:304-309); persisted like
+			// a value the box wrote (owner, 2026-12-21)
+			c.clampDuration()
+		}
+		answer(counter, v.Accept, v.Reason)
+		c.log.Debug("eebus: configuration write answered", "msg", uint64(counter),
+			"accept", v.Accept, "reason", v.Reason, "clamp", v.ClampDuration)
+	}
+}
+
+// configWrite reads a pending configuration write; a duration key without
+// a readable value is 0 (evcc: hems/eebus/events.go:338-351).
+func configWrite(configs []ucapi.PendingDeviceConfiguration) cs.ConfigWrite {
+	var w cs.ConfigWrite
+	for _, cfg := range configs {
+		switch cfg.KeyName {
+		case model.DeviceConfigurationKeyNameTypeFailsafeConsumptionActivePowerLimit:
+			if cfg.Value != nil && cfg.Value.ScaledNumber != nil {
+				v := cfg.Value.ScaledNumber.GetValue()
+				w.Consumption = &v
+			}
+		case model.DeviceConfigurationKeyNameTypeFailsafeProductionActivePowerLimit:
+			if cfg.Value != nil && cfg.Value.ScaledNumber != nil {
+				v := cfg.Value.ScaledNumber.GetValue()
+				w.Production = &v
+			}
+		case model.DeviceConfigurationKeyNameTypeFailsafeDurationMinimum:
+			var d time.Duration
+			if cfg.Value != nil && cfg.Value.Duration != nil {
+				if dd, err := cfg.Value.Duration.GetTimeDuration(); err == nil {
+					d = dd
+				}
+			}
+			w.Duration = &d
+		default:
+		}
+	}
+	return w
+}
+
+// updateBox derives the box from the use cases' remote entities, which the
+// library updates before it raises UseCaseSupportUpdate (eebus-go:
+// usecases/usecase/usecase.go:229-238).
+func (c *Controller) updateBox() {
+	var device spineapi.DeviceRemoteInterface
+	for _, list := range [][]eebusapi.RemoteEntityScenarios{c.lpc.RemoteEntitiesScenarios(), c.lpp.RemoteEntitiesScenarios()} {
+		for _, s := range list {
+			if s.Entity != nil && s.Entity.Device() != nil {
+				device = s.Entity.Device()
+				break
+			}
+		}
+		if device != nil {
+			break
+		}
+	}
+	var b BoxState
+	if device != nil {
+		b.Connected, b.SKI = true, device.Ski()
+		seen := map[string]bool{}
+		for _, uc := range device.UseCases() {
+			for _, s := range uc.UseCaseSupport {
+				if s.UseCaseName != nil && !seen[string(*s.UseCaseName)] {
+					seen[string(*s.UseCaseName)] = true
+					b.UseCases = append(b.UseCases, string(*s.UseCaseName))
+				}
+			}
+		}
+		sort.Strings(b.UseCases)
+	}
+	c.boxMu.Lock()
+	c.box = b
+	c.boxMu.Unlock()
+}
+
+// limitWatcher re-reads the limits after a remote write that carries no
+// value. The use cases raise DataUpdateLimit only for a written item with a
+// value (eebus-go: features/internal/loadcontrol.go:44-52, the check of
+// usecases/cs/lpc/events.go:145-157), so a value-less deactivation — the
+// case the tolerant reader exists for (notes/fork-diff-facts.md §3) — and
+// the value-less partial shapes of HL-LPC §6.11.4 would otherwise never
+// reach the machine. Measured in TestBox_ValuelessFullListDeactivation_Releases.
+type limitWatcher struct{ c *Controller }
+
+var _ spineapi.EventHandlerInterface = limitWatcher{}
+
+func (w limitWatcher) HandleEvent(p spineapi.EventPayload) {
+	c := w.c
+	if p.EventType != spineapi.EventTypeDataChange || p.ChangeType != spineapi.ElementChangeUpdate ||
+		p.CmdClassifier == nil || *p.CmdClassifier != model.CmdClassifierTypeWrite ||
+		p.Function != model.FunctionTypeLoadControlLimitListData || p.LocalFeature == nil ||
+		p.LocalFeature != c.entity.FeatureOfTypeAndRole(model.FeatureTypeTypeLoadControl, model.RoleTypeServer) {
+		return
+	}
+	data, ok := p.Data.(*model.LoadControlLimitListDataType)
+	if !ok || !c.enter() {
+		return
+	}
+	defer c.inflight.Done()
+	handled := false
+	for _, k := range []cs.Kind{cs.LPC, cs.LPP} {
+		_, id, err := limitID(c.entity, k)
+		if err != nil {
+			continue
+		}
+		for _, it := range data.LoadControlLimitData {
+			if it.LimitId != nil && *it.LimitId == id && it.Value == nil {
+				c.limitReceived(k)
+				handled = true
+			}
+		}
+	}
+	if handled {
+		c.flush()
+		c.kick()
+		c.notify()
+	}
+}

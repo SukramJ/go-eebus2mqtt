@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: MIT
+// Copyright (C) 2026 SukramJ
+
+package eebus
+
+import (
+	"math"
+	"sync"
+	"time"
+
+	spineapi "github.com/enbility/spine-go/api"
+	"github.com/enbility/spine-go/model"
+
+	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
+)
+
+// captureWait bounds the wait for the raw message of a pending write; then
+// the adapter falls back to the upstream pending value (design decision,
+// notes/s5-s6-guard-spec.md §1). Well inside the library's 10 s write
+// timeout (spine-go: spine/feature_local.go:46).
+const captureWait = 2 * time.Second
+
+// captureTTL drops captured messages nobody asked for.
+const captureTTL = 30 * time.Second
+
+type captureKey struct {
+	ski     string
+	counter model.MsgCounterType
+}
+
+type captured struct {
+	ready   chan struct{}
+	msg     *spineapi.Message
+	created time.Time
+}
+
+// captures holds the raw pending limit writes. The upstream pending getter
+// defaults absent fields (eebus-go: usecases/cs/lpc/public.go:121-137) and
+// the raw message map is private (usecase.go:23), so the adapter registers
+// its own write-approval callback on the LoadControl server feature
+// (spine-go: api/feature.go:35, :56).
+type captures struct {
+	mu sync.Mutex
+	m  map[captureKey]*captured
+}
+
+func newCaptures() *captures { return &captures{m: map[captureKey]*captured{}} }
+
+// entry returns the slot of k; caller holds mu.
+func (c *captures) entry(k captureKey) *captured {
+	e, ok := c.m[k]
+	if !ok {
+		e = &captured{ready: make(chan struct{}), created: time.Now()}
+		c.m[k] = e
+	}
+	return e
+}
+
+// put stores msg and releases its waiters.
+func (c *captures) put(msg *spineapi.Message) {
+	if msg == nil || msg.RequestHeader == nil || msg.RequestHeader.MsgCounter == nil || msg.DeviceRemote == nil {
+		return
+	}
+	k := captureKey{msg.DeviceRemote.Ski(), *msg.RequestHeader.MsgCounter}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for key, e := range c.m {
+		if time.Since(e.created) > captureTTL {
+			delete(c.m, key)
+		}
+	}
+	e := c.entry(k)
+	if e.msg == nil {
+		e.msg = msg
+		close(e.ready)
+	}
+}
+
+// get waits up to wait for the message of (ski, counter).
+func (c *captures) get(ski string, counter model.MsgCounterType, wait time.Duration) *spineapi.Message {
+	c.mu.Lock()
+	e := c.entry(captureKey{ski, counter})
+	c.mu.Unlock()
+	t := time.NewTimer(wait)
+	defer t.Stop()
+	select {
+	case <-e.ready:
+		return e.msg
+	case <-t.C:
+		return nil
+	}
+}
+
+// limitItem finds the item of limit id in a write, and whether the write is
+// partial and deletes the item's time period.
+func limitItem(msg *spineapi.Message, id model.LoadControlLimitIdType) (item model.LoadControlLimitDataType, partial, deletesPeriod, ok bool) {
+	if msg == nil || msg.Cmd.LoadControlLimitListData == nil {
+		return item, false, false, false
+	}
+	for _, it := range msg.Cmd.LoadControlLimitListData.LoadControlLimitData {
+		if it.LimitId != nil && *it.LimitId == id {
+			item, ok = it, true
+			break
+		}
+	}
+	partial = msg.FilterPartial != nil
+	if del := msg.FilterDelete; del != nil && del.LoadControlLimitDataElements != nil &&
+		del.LoadControlLimitDataElements.TimePeriod != nil {
+		sel := del.LoadControlLimitListDataSelectors
+		deletesPeriod = sel == nil || sel.LimitId == nil || *sel.LimitId == id
+	}
+	return item, partial, deletesPeriod, ok
+}
+
+// pendingLimit is the limit a pending write will leave stored
+// (notes/s5-s6-guard-spec.md §1): in a partial write only the elements
+// present are overwritten (LPC TS §3.4.1.4, notes/lpc-lpp-facts.md §2), a
+// full write replaces the list (spine-go: spine/function_data.go:59-63). A
+// full write that leaves an active limit without value gets NaN, which cs
+// NACKs as invalid — a design decision, such a write is outside the
+// specification (notes/fork-diff-facts.md §3). stored is the limit stored
+// now, as readLimit reads it.
+func pendingLimit(k cs.Kind, item model.LoadControlLimitDataType, partial, deletesPeriod bool, stored cs.Limit) cs.Limit {
+	var l cs.Limit
+
+	switch {
+	case item.IsLimitActive != nil:
+		l.Active = *item.IsLimitActive
+	case partial:
+		l.Active = stored.Active
+	}
+
+	switch {
+	case item.Value != nil:
+		l.Value = magnitude(k, item.Value.GetValue())
+	case partial:
+		l.Value = stored.Value
+	case l.Active:
+		l.Value = math.NaN()
+	}
+
+	switch {
+	case item.TimePeriod != nil && item.TimePeriod.EndTime != nil:
+		l.HasDuration = true
+		if d, err := item.TimePeriod.GetDuration(); err == nil {
+			l.Duration = d
+		}
+	case partial && !deletesPeriod:
+		l.Duration, l.HasDuration = stored.Duration, stored.HasDuration
+	}
+	return l
+}
+
+// fallbackLimit is the limit from the upstream pending getter, used when
+// the raw message did not arrive in time: absent fields are defaulted
+// there, so an explicit duration 0 cannot be told from none.
+func fallbackLimit(k cs.Kind, value float64, active bool, d time.Duration) cs.Limit {
+	return cs.Limit{Value: magnitude(k, value), Active: active, Duration: d, HasDuration: d > 0}
+}

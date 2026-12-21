@@ -55,11 +55,12 @@ type Box struct {
 	svc    *service.Service
 	ski    string
 	entity spineapi.EntityLocalInterface
+	guards []spineapi.EntityLocalInterface
 	lpc    *lpc.LPC
 	lpp    *lpp.LPP
 
 	mu      sync.Mutex
-	results map[model.MsgCounterType]Result
+	results map[resultKey]Result
 }
 
 // Result is the answer to a write: the error number and description of the
@@ -96,7 +97,7 @@ func New(tb testing.TB, opts Options) *Box {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := &Box{t: t, ski: ski, results: map[model.MsgCounterType]Result{}}
+	b := &Box{t: t, ski: ski, results: map[resultKey]Result{}}
 
 	// unique per instance (evcc: server/eebus/test/controlbox.go:64-65)
 	serial := ski[:8]
@@ -136,7 +137,7 @@ func New(tb testing.TB, opts Options) *Box {
 	if len(own) != opts.Entities {
 		t.Fatalf("box: %d entities of type %s, want %d", len(own), opts.EntityType, opts.Entities)
 	}
-	b.entity = own[0]
+	b.entity, b.guards = own[0], own
 	b.lpc = lpc.NewLPC(b.entity, nil)
 	if err := b.svc.AddUseCase(b.lpc); err != nil {
 		t.Fatal(err)
@@ -162,6 +163,10 @@ func New(tb testing.TB, opts Options) *Box {
 	}
 	return b
 }
+
+// GuardEntity is the box's i-th entity of Options.EntityType; the use
+// cases live on the first.
+func (b *Box) GuardEntity(i int) spineapi.EntityLocalInterface { return b.guards[i] }
 
 // SKI is the box's SKI.
 func (b *Box) SKI() string { return b.ski }
@@ -288,15 +293,22 @@ func (b *Box) onResult(msg spineapi.ResponseMessage) {
 		res.Description = string(*r.Description)
 	}
 	b.mu.Lock()
-	b.results[msg.MsgCounterReference] = res
+	b.results[resultKey{msg.DeviceRemote, msg.MsgCounterReference}] = res
 	b.mu.Unlock()
 }
 
-func (b *Box) wait(counter *model.MsgCounterType, sent time.Time) Result {
+// resultKey tells results apart per remote device: a relinked bridge is a
+// new remote device whose message counters start again.
+type resultKey struct {
+	device  spineapi.DeviceRemoteInterface
+	counter model.MsgCounterType
+}
+
+func (b *Box) wait(device spineapi.DeviceRemoteInterface, counter *model.MsgCounterType, sent time.Time) Result {
 	deadline := sent.Add(ResultTimeout)
 	for time.Now().Before(deadline) {
 		b.mu.Lock()
-		r, ok := b.results[*counter]
+		r, ok := b.results[resultKey{device, *counter}]
 		b.mu.Unlock()
 		if ok {
 			r.Elapsed = time.Since(sent)
@@ -370,7 +382,7 @@ func (b *Box) WriteLimit(k cs.Kind, w Write) Result {
 	if err != nil {
 		b.t.Fatalf("box: write limit: %v", err)
 	}
-	return b.wait(counter, sent)
+	return b.wait(b.Remote().Device(), counter, sent)
 }
 
 // WriteFullList sends item as the whole limit list, without any filter, as
@@ -393,7 +405,7 @@ func (b *Box) WriteFullList(k cs.Kind, item model.LoadControlLimitDataType) Resu
 	if err != nil {
 		b.t.Fatalf("box: write full list: %v", err)
 	}
-	return b.wait(counter, sent)
+	return b.wait(r.Device(), counter, sent)
 }
 
 func (b *Box) loadControl(k cs.Kind) (*client.LoadControl, model.LoadControlLimitIdType) {
@@ -432,7 +444,7 @@ func (b *Box) writeKey(key model.DeviceConfigurationKeyNameType, v model.DeviceC
 	if err != nil {
 		b.t.Fatalf("box: write %s: %v", key, err)
 	}
-	return b.wait(counter, sent)
+	return b.wait(r.Device(), counter, sent)
 }
 
 // WriteFailsafeLimit writes the failsafe limit of k, positive watts for both
@@ -569,4 +581,67 @@ func (NopReader) ServiceAutoTrustFailed(eebusapi.ServiceInterface, shipapi.Servi
 
 // ServiceAutoTrustRemoved implements the service reader.
 func (NopReader) ServiceAutoTrustRemoved(eebusapi.ServiceInterface, shipapi.ServiceIdentity, string) {
+}
+
+// ShapeDuration is the duration a shape carries, 60 s (HL-LPC V1.0.2
+// §6.11.3).
+const ShapeDuration = 60 * time.Second
+
+// Shape is one limit-write message shape of HL-LPC V1.0.2 §6.11.4
+// (Table 11, MSG_01…17): which elements it carries. Active nil carries no
+// isLimitActive; Delete deletes the duration, Duration carries
+// ShapeDuration.
+type Shape struct {
+	Name     string
+	Value    bool
+	Active   *bool
+	Delete   bool
+	Duration bool
+}
+
+var (
+	on  = true
+	off = false
+)
+
+// Shapes are the 17 message shapes (notes/s5-s6-guard-spec.md §3).
+var Shapes = [17]Shape{
+	{Name: "MSG_01", Value: true},
+	{Name: "MSG_02", Active: &on},
+	{Name: "MSG_03", Active: &off},
+	{Name: "MSG_04", Delete: true},
+	{Name: "MSG_05", Duration: true},
+	{Name: "MSG_06", Value: true, Active: &on},
+	{Name: "MSG_07", Value: true, Active: &off},
+	{Name: "MSG_08", Value: true, Delete: true},
+	{Name: "MSG_09", Value: true, Duration: true},
+	{Name: "MSG_10", Active: &on, Delete: true},
+	{Name: "MSG_11", Active: &on, Duration: true},
+	{Name: "MSG_12", Active: &off, Delete: true},
+	{Name: "MSG_13", Active: &off, Duration: true},
+	{Name: "MSG_14", Value: true, Active: &on, Delete: true},
+	{Name: "MSG_15", Value: true, Active: &on, Duration: true},
+	{Name: "MSG_16", Value: true, Active: &off, Delete: true},
+	{Name: "MSG_17", Value: true, Active: &off, Duration: true},
+}
+
+// Write is the shape as a write of wireValue; form is the delete form of a
+// delete shape.
+func (s Shape) Write(wireValue float64, form DeleteForm) Write {
+	var w Write
+	if s.Value {
+		w.Value = &wireValue
+	}
+	if s.Active != nil {
+		a := *s.Active
+		w.Active = &a
+	}
+	if s.Duration {
+		d := ShapeDuration
+		w.Duration = &d
+	}
+	if s.Delete {
+		w.DeleteDuration = form
+	}
+	return w
 }

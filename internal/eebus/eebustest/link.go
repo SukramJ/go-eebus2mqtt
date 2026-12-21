@@ -4,10 +4,15 @@
 package eebustest
 
 import (
+	"context"
+	"net"
 	"sync"
+	"testing"
 
 	shipapi "github.com/enbility/ship-go/api"
 	spineapi "github.com/enbility/spine-go/api"
+
+	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
 )
 
 // pipe carries the SPINE messages one device writes to the other device's
@@ -119,4 +124,41 @@ func (l *Link) Unlink() {
 		l.a.RemoveRemoteDeviceConnection(l.skiB)
 		l.b.RemoveRemoteDeviceConnection(l.skiA)
 	})
+}
+
+// FreePort is a TCP port that was free a moment ago, probed on the
+// wildcard address the hub binds (evcc f8b532c8a:
+// server/eebus/test/pairing_test.go:23-31).
+func FreePort(tb testing.TB) int {
+	tb.Helper()
+	var lc net.ListenConfig
+	l, err := lc.Listen(context.Background(), "tcp", ":0") //nolint:gosec // the hub binds the wildcard address too
+	if err != nil {
+		tb.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	addr, ok := l.Addr().(*net.TCPAddr)
+	if !ok {
+		tb.Fatalf("listener address %v is not TCP", l.Addr())
+	}
+	return addr.Port
+}
+
+// LinkSHIP connects the bridge and the box over real SHIP: both services
+// start, each trusts the other's SKI and the hub dials from mDNS (evcc
+// f8b532c8a: server/eebus/test/controlbox.go:37-47). It needs working
+// multicast; real SHIP without mDNS is not performable — missing: a public
+// way to inject an mDNS provider or dial an address (notes/s5-s6-guard-spec.md §2).
+func LinkSHIP(tb testing.TB, bridge *eebus.Service, box *Box) {
+	tb.Helper()
+	if err := bridge.Start(); err != nil {
+		tb.Fatal(err)
+	}
+	tb.Cleanup(bridge.Shutdown)
+	if err := box.svc.Start(); err != nil {
+		tb.Fatal(err)
+	}
+	tb.Cleanup(box.svc.Shutdown)
+	bridge.RegisterRemote(box.SKI(), "")
+	box.svc.RegisterRemoteService(shipapi.NewServiceIdentity(bridge.SKI(), "", ""))
 }
