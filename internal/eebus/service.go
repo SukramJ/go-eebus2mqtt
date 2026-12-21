@@ -56,6 +56,11 @@ type Options struct {
 	// ShipID is the SHIP identifier announced by mDNS; empty leaves the
 	// library's default (evcc sets it, server/eebus/eebus.go:228).
 	ShipID string
+	// Pairing enables the SHIP Pairing Service listener with this config
+	// and replay store; nil disables it (evcc f8b532c8a:
+	// server/eebus/pairing.go:36-47, eebus.go:203-218).
+	Pairing    *shipapi.PairingConfig
+	RingBuffer shipapi.RingBufferPersistence
 }
 
 // Service is the bridge's eeBUS service.
@@ -88,7 +93,7 @@ func New(opts Options, reader eebusapi.ServiceReaderInterface) (*Service, error)
 		model.DeviceTypeTypeEnergyManagementSystem,
 		[]model.EntityTypeType{model.EntityTypeTypeCEM},
 		opts.Port, opts.Certificate, opts.HeartbeatTimeout,
-		nil, nil,
+		opts.Pairing, opts.RingBuffer,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("eebus: configuration: %w", err)
@@ -102,6 +107,10 @@ func New(opts Options, reader eebusapi.ServiceReaderInterface) (*Service, error)
 	}
 
 	svc := service.NewService(cfg, reader)
+	// A pending pairing request waits for the pairing page instead of
+	// being denied at once (evcc: server/eebus/eebus.go:247-249;
+	// eebus-go v0.8.0: service/service.go:296-306).
+	svc.UserIsAbleToApproveOrCancelPairingRequests(true)
 	if err := svc.Setup(); err != nil {
 		return nil, fmt.Errorf("eebus: setup: %w", err)
 	}
@@ -161,3 +170,19 @@ func SKI(c tls.Certificate) (string, error) {
 func NewCertificate(brand, deviceCode string) (tls.Certificate, error) {
 	return cert.CreateCertificate("", brand, "DE", deviceCode)
 }
+
+// RegisterRemoteService trusts a remote service (eebus-go: api/api.go:82).
+func (s *Service) RegisterRemoteService(id shipapi.ServiceIdentity) { s.svc.RegisterRemoteService(id) }
+
+// UnregisterRemoteService untrusts a remote service (api/api.go:85).
+func (s *Service) UnregisterRemoteService(id shipapi.ServiceIdentity) {
+	s.svc.UnregisterRemoteService(id)
+}
+
+// CancelPairing aborts a pending pairing request (api/api.go:94).
+func (s *Service) CancelPairing(id shipapi.ServiceIdentity) { s.svc.CancelPairing(id) }
+
+// QRCodeText is the SHIP QR text; with the Pairing Service on it carries
+// the secret as SPSEC (eebus-go: api/api.go:65-71; ship-go:
+// hub/hub_pairing.go:662-714).
+func (s *Service) QRCodeText() (string, error) { return s.svc.QRCodeText() }

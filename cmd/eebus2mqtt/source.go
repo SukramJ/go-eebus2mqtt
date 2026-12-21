@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 
-	eebusapi "github.com/enbility/eebus-go/api"
 	shipapi "github.com/enbility/ship-go/api"
 	"github.com/enbility/ship-go/mdns"
 
@@ -17,6 +16,7 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
 	"github.com/SukramJ/go-eebus2mqtt/internal/failsafe"
 	"github.com/SukramJ/go-eebus2mqtt/internal/identity"
+	"github.com/SukramJ/go-eebus2mqtt/internal/trust"
 )
 
 // mdnsProviders maps MDNS_PROVIDER onto ship-go's selection
@@ -32,7 +32,25 @@ var mdnsProviders = map[string]mdns.MdnsProviderSelection{
 // the configured trust in REMOTE_SKI and the controller over the failsafe
 // store. The service is started before the controller is returned; the
 // returned stop shuts both down.
-func newSource(_ context.Context, cfg *config.Config, logger *slog.Logger) (coordinator.Source, func(), error) {
+func newSource(ctx context.Context, cfg *config.Config, logger *slog.Logger) (coordinator.Source, func(), error) {
+	e, err := newEEBus(ctx, cfg, logger)
+	if err != nil {
+		return nil, nil, err
+	}
+	return e.ctrl, e.stop, nil
+}
+
+// eebusSide is what the eeBUS composition hands to the daemon: the
+// controller (the coordinator's Source), the trust manager (pairing page,
+// cs/paired, the box's HA device) and the service (QR text).
+type eebusSide struct {
+	ctrl  *eebus.Controller
+	trust *trust.Manager
+	svc   *eebus.Service
+	stop  func()
+}
+
+func newEEBus(_ context.Context, cfg *config.Config, logger *slog.Logger) (*eebusSide, error) {
 	id, err := identity.LoadOrCreate(identity.Options{
 		DataDir:  cfg.DataDir,
 		CertPath: cfg.CertPath(),
@@ -44,11 +62,25 @@ func newSource(_ context.Context, cfg *config.Config, logger *slog.Logger) (coor
 		ShipID:     cfg.ShipID,
 	})
 	if err != nil {
-		return nil, nil, fmt.Errorf("eebus2mqtt: identity: %w", err)
+		return nil, fmt.Errorf("eebus2mqtt: identity: %w", err)
 	}
 	if id.Created {
 		logger.Warn("eebus2mqtt.identity_created", slog.String("ski", id.SKI),
 			slog.String("hint", "give this SKI to the grid operator; it must never change"))
+	}
+
+	// The trust store only after the identity exists: trust.json without
+	// the key is ErrIdentityLost on the next start (identity.go:195-203).
+	store, err := trust.Open(cfg.DataDir)
+	if err != nil {
+		return nil, err
+	}
+	mgr := trust.NewManager(store, cfg.RemoteSKI, cfg.RemoteIP, logger)
+	var pairing *shipapi.PairingConfig
+	var ring shipapi.RingBufferPersistence
+	if cfg.PairingService {
+		pairing = shipapi.NewPairingConfig(shipapi.PairingModeListener, store.Secret())
+		ring = store
 	}
 
 	serial := cfg.DeviceSerial
@@ -66,9 +98,11 @@ func newSource(_ context.Context, cfg *config.Config, logger *slog.Logger) (coor
 		Mdns:             mdnsProviders[cfg.MDNSProvider],
 		HeartbeatTimeout: cfg.HeartbeatTimeout,
 		ShipID:           id.ShipID,
-	}, serviceLog{logger})
+		Pairing:          pairing,
+		RingBuffer:       ring,
+	}, mgr)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	ctrl, err := eebus.NewController(eebus.ControllerOptions{
@@ -87,64 +121,21 @@ func newSource(_ context.Context, cfg *config.Config, logger *slog.Logger) (coor
 	})
 	if err != nil {
 		svc.Shutdown()
-		return nil, nil, err
+		return nil, err
 	}
-	// Trust by configuration (pairing UI and Pairing Service: S8).
-	if cfg.RemoteSKI != "" {
-		svc.RegisterRemote(cfg.RemoteSKI, cfg.RemoteIP)
-	} else {
-		logger.Warn("eebus2mqtt.no_remote_ski", slog.String("hint", "set REMOTE_SKI to the control box's SKI"))
+	// Every trusted box — REMOTE_SKI and the stored ones — before Start.
+	mgr.Attach(svc)
+	if !mgr.Paired() {
+		logger.Warn("eebus2mqtt.not_paired", slog.String("hint", "set REMOTE_SKI or pair the control box on the pairing page"))
 	}
 	if err := svc.Start(); err != nil {
 		ctrl.Close()
 		svc.Shutdown()
-		return nil, nil, fmt.Errorf("eebus2mqtt: start eeBUS service: %w", err)
+		return nil, fmt.Errorf("eebus2mqtt: start eeBUS service: %w", err)
 	}
 	stop := func() {
 		ctrl.Close()
 		svc.Shutdown()
 	}
-	return ctrl, stop, nil
-}
-
-// serviceLog is the service reader: it only logs. The connection state the
-// coordinator publishes comes from the controller (eebus.Controller.Box);
-// trust decisions are S8's.
-type serviceLog struct{ log *slog.Logger }
-
-var _ eebusapi.ServiceReaderInterface = serviceLog{}
-
-func (r serviceLog) RemoteServiceConnected(_ eebusapi.ServiceInterface, id shipapi.ServiceIdentity) {
-	r.log.Info("eebus.remote_connected", slog.String("ski", id.SKI), slog.String("ship_id", id.ShipID))
-}
-
-func (r serviceLog) RemoteServiceDisconnected(_ eebusapi.ServiceInterface, id shipapi.ServiceIdentity) {
-	r.log.Info("eebus.remote_disconnected", slog.String("ski", id.SKI))
-}
-
-func (r serviceLog) VisibleRemoteMdnsServicesUpdated(_ eebusapi.ServiceInterface, entries []shipapi.RemoteMdnsService) {
-	r.log.Debug("eebus.mdns_visible", slog.Int("services", len(entries)))
-}
-
-func (r serviceLog) ServiceUpdated(id shipapi.ServiceIdentity) {
-	r.log.Debug("eebus.service_updated", slog.String("ski", id.SKI), slog.String("ship_id", id.ShipID))
-}
-
-func (r serviceLog) ServicePairingDetailUpdate(id shipapi.ServiceIdentity, detail *shipapi.ConnectionStateDetail) {
-	if detail == nil {
-		return
-	}
-	r.log.Info("eebus.pairing_state", slog.String("ski", id.SKI), slog.Int("state", int(detail.State())))
-}
-
-func (r serviceLog) ServiceAutoTrusted(_ eebusapi.ServiceInterface, id shipapi.ServiceIdentity) {
-	r.log.Info("eebus.auto_trusted", slog.String("ski", id.SKI))
-}
-
-func (r serviceLog) ServiceAutoTrustFailed(_ eebusapi.ServiceInterface, id shipapi.ServiceIdentity, reason error) {
-	r.log.Warn("eebus.auto_trust_failed", slog.String("ski", id.SKI), slog.String("err", fmt.Sprint(reason)))
-}
-
-func (r serviceLog) ServiceAutoTrustRemoved(_ eebusapi.ServiceInterface, id shipapi.ServiceIdentity, reason string) {
-	r.log.Info("eebus.auto_trust_removed", slog.String("ski", id.SKI), slog.String("reason", reason))
+	return &eebusSide{ctrl: ctrl, trust: mgr, svc: svc, stop: stop}, nil
 }
