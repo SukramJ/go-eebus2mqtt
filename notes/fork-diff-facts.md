@@ -285,3 +285,16 @@ the race is a candidate for a fork patch if the bridge side proves affected. eeb
 the other use case's handler rewrites on a disconnect (data race, caught in
 CI on PR #8); the adapter reads the box from spine-go's locked
 `RemoteDevices()` instead (race 1 in 30 `-race` runs before, 0 in 60 after).
+
+## ship-go fork (owner, 2026-12-21)
+
+The S8 SHIP pairing tests caught a data race in ship-go v0.7.0 (also on
+upstream `dev` at 5440c6a): `processShipMdnsEntry` mutates the
+`*api.MdnsEntry` held in `m.entries` without `m.mux` (`mdns/mdns.go:1220-1232`)
+while `copyMdnsEntries` deep-copies it under the lock (`:867-879`), reached
+from `Hub.RegisterRemoteService` (`hub/hub_pairing.go:184`). It hits the
+bridge whenever a box is trusted while mDNS updates a known entry.
+SukramJ/ship-go branch `eebus2mqtt` = v0.7.0 + a copy-on-write fix
+(`82e4727`) with a `-race` regression test; tag `v0.7.0-sukramj.1`; the
+upstream suite passes under `-race`. ship-go is now forked like spine-go;
+the verdict "ship-go unforked" above is superseded.

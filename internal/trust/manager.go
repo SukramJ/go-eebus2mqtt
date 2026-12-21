@@ -22,6 +22,9 @@ type Service interface {
 	RegisterRemoteService(id shipapi.ServiceIdentity)
 	UnregisterRemoteService(id shipapi.ServiceIdentity)
 	CancelPairing(id shipapi.ServiceIdentity)
+	// PairingDetailFor is the hub's current pairing state of a service
+	// (eebus-go v0.8.0: api/api.go:52; ship-go: hub/hub_pairing.go:35-53).
+	PairingDetailFor(id shipapi.ServiceIdentity) *shipapi.ConnectionStateDetail
 }
 
 // Trusted is one trusted box as the pairing page lists it.
@@ -308,17 +311,50 @@ func (m *Manager) ServiceUpdated(id shipapi.ServiceIdentity) {
 	}
 }
 
+// terminal reports whether a pairing state ends a waiting request.
+// ship-go maps a hello that waits for trust to ReceivedPairingRequest
+// (SmeHelloStatePendingListen) and, between prolongations, to InProgress
+// (SmeHelloStatePendingTimeout) — hub/hub_pairing.go:65-69 — so InProgress
+// is no end.
+func terminal(s shipapi.ConnectionState) bool {
+	switch s {
+	case shipapi.ConnectionStateNone, shipapi.ConnectionStateTrusted, shipapi.ConnectionStateCompleted,
+		shipapi.ConnectionStateRemoteDeniedTrust, shipapi.ConnectionStateError:
+		return true
+	case shipapi.ConnectionStateQueued, shipapi.ConnectionStateInitiated, shipapi.ConnectionStateReceivedPairingRequest,
+		shipapi.ConnectionStateInProgress, shipapi.ConnectionStatePin:
+		return false
+	}
+	return false
+}
+
 // ServicePairingDetailUpdate implements the service reader: a received
-// pairing request of an untrusted SKI is held as pending; any other state
-// ends it (ship-go: hub/hub_shipconnection.go:164-169).
+// pairing request of an untrusted SKI is held as pending until a terminal
+// state or a disconnect ends it.
+//
+// ship-go sends every update from its own goroutine after 500 ms
+// (hub/hub_shipconnection.go:160-168), so updates arrive in any order; the
+// decision therefore rests on the hub's current state where it is known,
+// and the update's own state only adds a request, never keeps a stale one.
 func (m *Manager) ServicePairingDetailUpdate(id shipapi.ServiceIdentity, detail *shipapi.ConnectionStateDetail) {
 	if detail == nil || id.SKI == "" {
 		return
 	}
 	ski := strings.ToLower(id.SKI)
+	state := detail.State()
+	if svc := m.service(); svc != nil {
+		if cur := svc.PairingDetailFor(id); cur != nil {
+			state = cur.State()
+		}
+	}
+	trusted := slices.Contains(m.TrustedSKIs(), ski)
 	m.mu.Lock()
 	_, was := m.pending[ski]
-	if detail.State() == shipapi.ConnectionStateReceivedPairingRequest {
+	switch {
+	case trusted || terminal(state):
+		delete(m.pending, ski)
+	case state == shipapi.ConnectionStateReceivedPairingRequest ||
+		detail.State() == shipapi.ConnectionStateReceivedPairingRequest:
 		if !was {
 			p := Pending{Identity: id, FirstSeen: m.now()}
 			if e, ok := m.mdns[ski]; ok {
@@ -326,12 +362,10 @@ func (m *Manager) ServicePairingDetailUpdate(id shipapi.ServiceIdentity, detail 
 			}
 			m.pending[ski] = p
 		}
-	} else {
-		delete(m.pending, ski)
 	}
 	_, is := m.pending[ski]
 	m.mu.Unlock()
-	m.log.Info("eebus.pairing_state", slog.String("ski", ski), slog.Int("state", int(detail.State())))
+	m.log.Info("eebus.pairing_state", slog.String("ski", ski), slog.Int("update", int(detail.State())), slog.Int("current", int(state)))
 	if was != is {
 		m.changed()
 	}

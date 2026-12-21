@@ -22,8 +22,20 @@ const (
 	skiB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 )
 
-// fakeService records the calls the manager makes.
-type fakeService struct{ calls []string }
+// fakeService records the calls the manager makes; current, when set, is
+// the hub's current pairing state per SKI.
+type fakeService struct {
+	calls   []string
+	current map[string]shipapi.ConnectionState
+}
+
+func (f *fakeService) PairingDetailFor(id shipapi.ServiceIdentity) *shipapi.ConnectionStateDetail {
+	s, ok := f.current[id.SKI]
+	if !ok {
+		return nil
+	}
+	return shipapi.NewConnectionStateDetail(s, nil)
+}
 
 func (f *fakeService) RegisterRemoteService(id shipapi.ServiceIdentity) {
 	f.calls = append(f.calls, "register "+id.SKI)
@@ -265,5 +277,51 @@ func TestAddRefusesANonSKI(t *testing.T) {
 		if err := m.Add(s, ""); err == nil {
 			t.Errorf("Add(%q) succeeded", s)
 		}
+	}
+}
+
+func update(m *Manager, ski string, s shipapi.ConnectionState) {
+	m.ServicePairingDetailUpdate(shipapi.ServiceIdentity{SKI: ski}, shipapi.NewConnectionStateDetail(s, nil))
+}
+
+// ship-go delivers the delayed updates in any order
+// (hub/hub_shipconnection.go:160-168): an InProgress that lands after the
+// pairing request — the hello between prolongations, hub/hub_pairing.go:65-69
+// — must not drop the waiting request (found by the SHIP pairing tests).
+func TestPendingSurvivesUpdatesOutOfOrder(t *testing.T) {
+	t.Parallel()
+	svc := &fakeService{current: map[string]shipapi.ConnectionState{}}
+	m := NewManager(open(t, t.TempDir()), "", "", nil)
+	m.Attach(svc)
+	svc.current[skiA] = shipapi.ConnectionStateReceivedPairingRequest
+	update(m, skiA, shipapi.ConnectionStateInitiated)
+	update(m, skiA, shipapi.ConnectionStateReceivedPairingRequest)
+	update(m, skiA, shipapi.ConnectionStateInProgress)
+	if p := m.Pending(); len(p) != 1 {
+		t.Fatalf("pending %v, want the request to stay", p)
+	}
+	// between prolongations the hub itself reports InProgress
+	svc.current[skiA] = shipapi.ConnectionStateInProgress
+	update(m, skiA, shipapi.ConnectionStateInProgress)
+	if p := m.Pending(); len(p) != 1 {
+		t.Fatalf("pending %v after a prolongation, want it kept", p)
+	}
+	// a stale request update after the hub aborted adds nothing
+	svc.current[skiA] = shipapi.ConnectionStateNone
+	update(m, skiA, shipapi.ConnectionStateNone)
+	update(m, skiA, shipapi.ConnectionStateReceivedPairingRequest)
+	if p := m.Pending(); len(p) != 0 {
+		t.Fatalf("pending %v after the abort, want none", p)
+	}
+}
+
+// A trusted SKI is never listed as pending.
+func TestTrustedSKIIsNeverPending(t *testing.T) {
+	t.Parallel()
+	m := NewManager(open(t, t.TempDir()), skiA, "", nil)
+	m.Attach(&fakeService{})
+	pending(m, skiA)
+	if p := m.Pending(); len(p) != 0 {
+		t.Fatalf("pending %v", p)
 	}
 }

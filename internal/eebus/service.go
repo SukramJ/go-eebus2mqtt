@@ -179,6 +179,12 @@ func (s *Service) UnregisterRemoteService(id shipapi.ServiceIdentity) {
 	s.svc.UnregisterRemoteService(id)
 }
 
+// PairingDetailFor is the hub's current pairing state of a service
+// (api/api.go:52).
+func (s *Service) PairingDetailFor(id shipapi.ServiceIdentity) *shipapi.ConnectionStateDetail {
+	return s.svc.PairingDetailFor(id)
+}
+
 // CancelPairing aborts a pending pairing request (api/api.go:94).
 func (s *Service) CancelPairing(id shipapi.ServiceIdentity) { s.svc.CancelPairing(id) }
 

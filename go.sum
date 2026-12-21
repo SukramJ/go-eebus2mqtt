@@ -1,5 +1,7 @@
 github.com/SukramJ/go-bridgeui v0.7.0 h1:O3gp3iQl6FK2srm+EE/XUWmI8ZFJOonn760KgljBKbo=
 github.com/SukramJ/go-bridgeui v0.7.0/go.mod h1:bz2sZBs7mannDbTXXcvbgkQVDbn2JsVfRIGVNLP4qCE=
+github.com/SukramJ/ship-go v0.7.0-sukramj.1 h1:GrUyiIphrqmTwfcD0SvE/9gGiBckDVfg0mljUQkS/2A=
+github.com/SukramJ/ship-go v0.7.0-sukramj.1/go.mod h1:XEgnaOvLk9eSzP5z36ib9OLzCyUE1HPW0UiAgQ1ssMQ=
 github.com/SukramJ/spine-go v0.8.0-sukramj.1 h1:hETCWV5xrqyj49Ba7N828xKQeFGy6spH1fWq+zL4EAY=
 github.com/SukramJ/spine-go v0.8.0-sukramj.1/go.mod h1:QF4faFQrc1bYnPYCTNCxgsPFqqNQxyel6otb9fui0E8=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
