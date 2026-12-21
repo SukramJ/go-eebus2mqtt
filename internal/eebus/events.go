@@ -218,15 +218,16 @@ func configWrite(configs []ucapi.PendingDeviceConfiguration) cs.ConfigWrite {
 // library updates before it raises UseCaseSupportUpdate (eebus-go:
 // usecases/usecase/usecase.go:229-238).
 func (c *Controller) updateBox() {
+	// The remote devices come from spine-go under its lock, as a copy
+	// (spine/device_local.go:226-236); the device is removed before the
+	// disconnect event is published (:175-184). eebus-go's
+	// RemoteEntitiesScenarios() hands out its internal slice, which the other
+	// use case's handler rewrites concurrently on a disconnect
+	// (usecases/usecase/usecase.go:127-132, :256) — a data race CI caught.
 	var device spineapi.DeviceRemoteInterface
-	for _, list := range [][]eebusapi.RemoteEntityScenarios{c.lpc.RemoteEntitiesScenarios(), c.lpp.RemoteEntitiesScenarios()} {
-		for _, s := range list {
-			if s.Entity != nil && s.Entity.Device() != nil {
-				device = s.Entity.Device()
-				break
-			}
-		}
-		if device != nil {
+	for _, d := range c.svc.LocalDevice().RemoteDevices() {
+		if isEnergyGuard(d.UseCases()) {
+			device = d
 			break
 		}
 	}
@@ -247,6 +248,23 @@ func (c *Controller) updateBox() {
 	c.boxMu.Lock()
 	c.box = b
 	c.boxMu.Unlock()
+}
+
+// isEnergyGuard reports whether a remote device announces LPC or LPP in the
+// Energy Guard role, the counterpart of the bridge's CS use cases.
+func isEnergyGuard(ucs []model.UseCaseInformationDataType) bool {
+	for _, uc := range ucs {
+		if uc.Actor == nil || *uc.Actor != model.UseCaseActorTypeEnergyGuard {
+			continue
+		}
+		for _, s := range uc.UseCaseSupport {
+			if s.UseCaseName != nil && (*s.UseCaseName == model.UseCaseNameTypeLimitationOfPowerConsumption ||
+				*s.UseCaseName == model.UseCaseNameTypeLimitationOfPowerProduction) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // limitWatcher re-reads the limits after a remote write that carries no

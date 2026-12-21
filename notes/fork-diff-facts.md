@@ -281,4 +281,7 @@ Candidates to report upstream; details and test names in
 no `DataUpdateLimit` (worked around in the adapter). spine-go: notify after a
 partial write drops the delete filter; unfiltered notify data shared with
 async handlers (data race). None of them changes the fork verdict above;
-the race is a candidate for a fork patch if the bridge side proves affected.
+the race is a candidate for a fork patch if the bridge side proves affected. eebus-go: `RemoteEntitiesScenarios()` returns its internal slice, which
+the other use case's handler rewrites on a disconnect (data race, caught in
+CI on PR #8); the adapter reads the box from spine-go's locked
+`RemoteDevices()` instead (race 1 in 30 `-race` runs before, 0 in 60 after).

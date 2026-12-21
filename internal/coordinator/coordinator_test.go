@@ -4,6 +4,7 @@
 package coordinator
 
 import (
+	"bytes"
 	"context"
 	"flag"
 	"os"
@@ -90,6 +91,9 @@ func TestTopicGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A Windows checkout may carry CRLF line endings (as in
+	// internal/evcc/docs_test.go).
+	want = bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n"))
 	if got := out.String(); got != string(want) {
 		t.Errorf("publishes differ from %s (run with -update to inspect):\n--- got\n%s", path, got)
 	}
