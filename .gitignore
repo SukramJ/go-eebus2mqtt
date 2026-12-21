@@ -41,3 +41,6 @@ config.yaml
 
 # Release artefacts from `make release`
 /dist/
+
+# EEBus specifications (licensed, not redistributable) — see notes/2026-12-21-plan.md D10
+/spec/
