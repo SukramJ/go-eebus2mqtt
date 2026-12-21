@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -120,6 +121,7 @@ type fakeSource struct {
 	mu        sync.Mutex
 	st        [2]cs.Status
 	box       eebus.BoxState
+	grid      eebus.Grid
 	onChange  func()
 	onVerdict func(eebus.VerdictRecord)
 	calls     []string
@@ -166,6 +168,12 @@ func (f *fakeSource) ClearTestLimit(k cs.Kind) {
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "clear "+k.String())
 	f.st[k].TestLimit = nil
+}
+
+func (f *fakeSource) Grid() eebus.Grid {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return maps.Clone(f.grid)
 }
 
 func (f *fakeSource) Run(ctx context.Context) error {

@@ -14,6 +14,8 @@ import (
 
 	"github.com/enbility/eebus-go/usecases/cs/lpc"
 	"github.com/enbility/eebus-go/usecases/cs/lpp"
+	"github.com/enbility/eebus-go/usecases/ma/mgcp"
+	"github.com/enbility/eebus-go/usecases/ma/mpc"
 	spineapi "github.com/enbility/spine-go/api"
 	"github.com/enbility/spine-go/model"
 
@@ -56,7 +58,10 @@ type Controller struct {
 	m        *cs.Machine
 	lpc      *lpc.LPC
 	lpp      *lpp.LPP
+	mgcp     *mgcp.MGCP
+	mpc      *mpc.MPC
 	caps     *captures
+	gridRd   gridReader
 
 	// stateMu is held around {ApproveLimit + ApproveOrDeny…} and around
 	// the flush, so a statement cannot overwrite a limit just ACKed
@@ -69,6 +74,8 @@ type Controller struct {
 
 	boxMu sync.Mutex
 	box   BoxState
+	grid  Grid // the box's grid connection point (MGCP)
+	unit  Grid // a monitored unit of the box's device (MPC, D3)
 
 	wake chan struct{}
 
@@ -141,6 +148,17 @@ func NewController(opts ControllerOptions) (*Controller, error) {
 	if err := c.svc.AddUseCase(c.lpp); err != nil {
 		return nil, fmt.Errorf("eebus: add LPP: %w", err)
 	}
+	// The Monitoring Appliance on the same entity (plan D6), with its own
+	// callback (eebus-go: usecases/ma/mgcp/usecase.go:24, ma/mpc/usecase.go:24).
+	c.gridRd.log = c.log
+	c.mgcp = mgcp.NewMGCP(c.entity, c.onGridEvent)
+	if err := c.svc.AddUseCase(c.mgcp); err != nil {
+		return nil, fmt.Errorf("eebus: add MGCP: %w", err)
+	}
+	c.mpc = mpc.NewMPC(c.entity, c.onGridEvent)
+	if err := c.svc.AddUseCase(c.mpc); err != nil {
+		return nil, fmt.Errorf("eebus: add MPC: %w", err)
+	}
 
 	// State the values; the library starts all of them at 0 (eebus-go:
 	// usecases/cs/lpc/usecase.go:309-339). The nominal max always (C5;
@@ -202,6 +220,22 @@ func (c *Controller) Machine() *cs.Machine { return c.m }
 func (c *Controller) Status(k cs.Kind) cs.Status { return c.m.Status(k, c.now()) }
 
 // Box is what the bridge knows about the connected box.
+// Grid is the snapshot of the box's grid connection point (MGCP); empty
+// while no box is connected or the box offers none.
+func (c *Controller) Grid() Grid {
+	c.boxMu.Lock()
+	defer c.boxMu.Unlock()
+	return c.grid.clone()
+}
+
+// MonitoredUnit is the snapshot of a monitored unit on the box's device
+// (MPC). It is read and tested only; no topic carries it (D3).
+func (c *Controller) MonitoredUnit() Grid {
+	c.boxMu.Lock()
+	defer c.boxMu.Unlock()
+	return c.unit.clone()
+}
+
 func (c *Controller) Box() BoxState {
 	c.boxMu.Lock()
 	defer c.boxMu.Unlock()

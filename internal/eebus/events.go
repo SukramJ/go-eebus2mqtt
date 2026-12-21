@@ -4,6 +4,7 @@
 package eebus
 
 import (
+	"log/slog"
 	"maps"
 	"math"
 	"slices"
@@ -55,6 +56,7 @@ func (c *Controller) onEvent(ski string, _ spineapi.DeviceRemoteInterface, _ spi
 		c.takeOverFailsafe(failsafeDuration)
 	case lpc.UseCaseSupportUpdate, lpp.UseCaseSupportUpdate:
 		c.updateBox()
+		c.updateGrid()
 	default:
 		return
 	}
@@ -309,4 +311,62 @@ func (w limitWatcher) HandleEvent(p spineapi.EventPayload) {
 		c.kick()
 		c.notify()
 	}
+}
+
+// onGridEvent is the callback of the MGCP and MPC use cases (eebus-go:
+// usecases/ma/mgcp/types.go, ma/mpc/types.go). Every event re-reads both
+// snapshots from the stored data, so the value state is always the stored
+// item's and a disconnect (UseCaseSupportUpdate with a nil entity,
+// usecases/usecase/usecase.go:229-238) empties them.
+func (c *Controller) onGridEvent(_ string, _ spineapi.DeviceRemoteInterface, _ spineapi.EntityRemoteInterface, _ eebusapi.EventType) {
+	if !c.enter() {
+		return
+	}
+	defer c.inflight.Done()
+	c.updateGrid()
+	c.notify()
+}
+
+// updateGrid reads the grid connection point and the monitored unit of the
+// box's device only (D8); another trusted device's is logged, not read.
+func (c *Controller) updateGrid() {
+	c.boxMu.Lock()
+	ski := c.box.SKI
+	c.boxMu.Unlock()
+
+	var grid, unit Grid
+	if ski != "" {
+		if dev := c.svc.LocalDevice().RemoteDeviceForSki(ski); dev != nil {
+			grid = c.firstOffered(dev, c.mgcp.IsCompatibleEntityType, mgcpMeasurements, true)
+			unit = c.firstOffered(dev, c.mpc.IsCompatibleEntityType, mpcMeasurements, false)
+		}
+	}
+	for _, d := range c.svc.LocalDevice().RemoteDevices() {
+		if d.Ski() == ski {
+			continue
+		}
+		for _, e := range d.Entities() {
+			if e.EntityType() == model.EntityTypeTypeGridConnectionPointOfPremises {
+				c.gridRd.warnOnce(d.Ski(), "other_device", slog.String("ski", d.Ski()))
+			}
+		}
+	}
+	c.boxMu.Lock()
+	c.grid, c.unit = grid, unit
+	c.boxMu.Unlock()
+}
+
+// firstOffered is the snapshot of the first compatible entity that offers
+// a value; a CEM without measurements is compatible with MGCP but offers
+// nothing (notes/s9-guard-spec.md §1).
+func (c *Controller) firstOffered(dev spineapi.DeviceRemoteInterface, compatible func(spineapi.EntityRemoteInterface) bool, specs []measurementSpec, factor bool) Grid {
+	for _, e := range dev.Entities() {
+		if !compatible(e) {
+			continue
+		}
+		if g := c.gridRd.read(c.entity, e, specs, factor); len(g) > 0 {
+			return g
+		}
+	}
+	return Grid{}
 }
