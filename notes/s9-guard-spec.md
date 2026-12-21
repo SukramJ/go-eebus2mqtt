@@ -323,3 +323,17 @@ specification asks for one of them.
   (b) any device's, raw topics under its SKI.
 - **D9 Limitation factor.** (a) published as sent (0…100), HA unit `%` —
   **recommended**; (b) as the plan: no unit.
+
+## Owner decisions, 2026-12-21
+
+All nine as recommended:
+
+- **D1** (b): a raw box topic is cleared (empty retained payload) when its value turns invalid.
+- **D2** (c): `evcc/grid/*` gets the literal payload `ErrNotAvailable` when a value turns invalid or the box disconnects. This is the one exception to the `{"val","ts","lc"}` format. Verified by the coordinating session: evcc checks the raw payload against `knownErrors` *before* the jq pipeline (`evcc f8b532c8a: plugin/mqtt_handler.go:28-30`, `plugin/helper.go:23-33`), so `jq: .val` never sees it.
+- **D3** (a): MPC is read and tested in the adapter. No topic in S9, and `evcc/grid/power_l1..3` is dropped from the plan.
+- **D4** (a): a value with a unit other than the specification's, or with none, is not published; one warning per key.
+- **D5** (a): phase values are read item by item.
+- **D6** (a): new raw keys `voltage_l1_l2`, `voltage_l2_l3`, `voltage_l3_l1`, each with an entity.
+- **D7** (a): `returnenergy` and `energy_feed_in` are published as the magnitude; a positive wire value logs one warning.
+- **D8** (a): only the box's grid connection point is read; any other device's is logged.
+- **D9** (a): the limitation factor is published as sent (0…100), HA unit `%`.
