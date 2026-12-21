@@ -3,6 +3,6 @@
 
 //go:build race
 
-package coordinator
+package eebustest
 
 const raceDetector = true

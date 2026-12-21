@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"maps"
 	"math"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -273,17 +272,6 @@ func TestGridInput_RejectedIsNotLive(t *testing.T) {
 
 // --- the catalog: the grid connection point as device under test -----------------
 
-// skipLibraryRace skips a test under the race detector where the fake box
-// is a Monitoring Appliance: the eebus libraries race on the box's notify
-// path (see internal/eebus/rig_test.go skipLibraryRace; reported, not fixed).
-// EEBUS_TEST_FINDINGS=1 runs it anyway.
-func skipLibraryRace(t *testing.T) {
-	t.Helper()
-	if raceDetector && os.Getenv("EEBUS_TEST_FINDINGS") != "1" {
-		t.Skip("FINDING (reported): library data race on the box's notify path, see internal/eebus/rig_test.go skipLibraryRace")
-	}
-}
-
 // gcpRig is the whole path of the grid meter: MQTT message → coordinator →
 // real Controller serving → pipe link → the fake box as Monitoring
 // Appliance.
@@ -301,7 +289,7 @@ type gcpRig struct {
 // coordinator, which runs the controller.
 func newGCPRig(t *testing.T, extra string) *gcpRig {
 	t.Helper()
-	skipLibraryRace(t)
+	eebustest.SkipLibraryRace(t)
 	cfg := loadConfig(t, gridYAML+"GRID_UPDATE_INTERVAL: 50ms\nGRID_TIMEOUT: 30s\n"+extra)
 	cert, err := eebus.NewCertificate("go-eebus2mqtt", "EEBUS2MQTT_TEST")
 	if err != nil {

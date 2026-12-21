@@ -27,7 +27,7 @@ import (
 // bridge's Controller reads it through its real use cases, and the test
 // asserts the snapshot Controller.Grid / Controller.MonitoredUnit.
 //
-// The library race of internal/eebus/rig_test.go skipLibraryRace is
+// The library race of eebustest.SkipLibraryRace is
 // avoided as the eebustest smoke tests do: values are set before the link,
 // so the first read carries them, and a test that notifies afterwards
 // waits until the bridge has been quiet for a moment (settle).

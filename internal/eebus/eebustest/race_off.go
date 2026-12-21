@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 SukramJ
 
-//go:build race
+//go:build !race
 
-package eebus_test
+package eebustest
 
-const raceDetector = true
+const raceDetector = false

@@ -30,13 +30,14 @@ import (
 // eebus-go Monitoring Appliance (usecases/ma/mgcp, ma/mpc) on the other
 // end of LinkPipe. Every number is test data we chose.
 //
-// The library race of internal/eebus/rig_test.go skipLibraryRace hits the
+// The library race of SkipLibraryRace hits the
 // MA too: it stores a reply's object and hands the same object to its
 // asynchronous handler (spine-go: spine/feature_local.go:818,
 // spine/events.go:108), and the next partial notify rewrites it in place
 // while ma/mgcp's handler still reads it (eebus-go:
-// usecases/ma/mgcp/events.go:128-166). The tests avoid it instead of
-// skipping: values are set before the link, so the first read carries
+// usecases/ma/mgcp/events.go:128-166). The use cases
+// race among themselves as well, so the tests skip under -race; without it
+// they keep the order that avoids a torn value: values are set before the link, so the first read carries
 // them, and before each further notify the test waits for the MA's
 // DataUpdateFrequency event, the last read of the handler (:161-165).
 
@@ -73,6 +74,7 @@ func (m *ma) settled(n int) {
 // side of MGCP and MPC, linked to box.
 func newMA(t *testing.T, box *eebustest.Box) *ma {
 	t.Helper()
+	eebustest.SkipLibraryRace(t)
 	c, err := cert.CreateCertificate("Demo", "Demo", "DE", "Demo-MA-01")
 	if err != nil {
 		t.Fatal(err)
