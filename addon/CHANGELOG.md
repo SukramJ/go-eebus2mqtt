@@ -49,3 +49,7 @@
 - **Daemon wiring**: the daemon loads or creates its identity (a lost key
   stops it before eeBUS and the broker), starts the eeBUS service, trusts
   `REMOTE_SKI` and runs the controller under the MQTT coordinator.
+- **Home Assistant discovery** (`internal/hass`, `HASS_ENABLE`): a device
+  document for the bridge from the first start and one for the box once its
+  SKI is known, available from `connected` ≥ 1 so the failsafe state stays
+  readable; new status topics `cs/test_limit` and `cs/test_limit_lpp`.

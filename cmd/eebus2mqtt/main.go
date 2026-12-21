@@ -172,6 +172,14 @@ func run(args []string, stdout, stderr io.Writer) error {
 		NewHARuntime: newHARuntime,
 		StatePlane:   statePlane,
 		Instance:     instance,
+		// The box's Home Assistant document while no box is linked.
+		// TODO(S8): the trust store's identities beside REMOTE_SKI.
+		TrustedBoxes: func() []string {
+			if cfg.RemoteSKI == "" {
+				return nil
+			}
+			return []string{cfg.RemoteSKI}
+		},
 	}
 	guards := coordinator.NewGuards(ctx, coordinator.GuardConfig{
 		Base:           base,

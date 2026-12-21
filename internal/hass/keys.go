@@ -14,6 +14,8 @@ const (
 	KeyHeartbeatLast           = "heartbeat_last"            // timestamp of the last heartbeat
 	KeyFailsafeDurationMinimum = "failsafe_duration_minimum" // s
 	KeyTestLimitActive         = "test_limit_active"         // bool, D8
+	KeyTestLimit               = "test_limit"                // W, the LPC test limit in force, 0 = none (S7 D2)
+	KeyTestLimitLPP            = "test_limit_lpp"            // W, the LPP test limit in force, 0 = none (S7 D2)
 	KeyTrace                   = "trace"                     // bool, trace file on/off
 )
 

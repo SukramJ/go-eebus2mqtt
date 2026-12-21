@@ -99,8 +99,19 @@ func (c *Coordinator) csItems(now time.Time, lpc, lpp cs.Status, paired bool) []
 		{hass.KeyHeartbeatLast, timestamp(hb)},
 		{hass.KeyFailsafeDurationMinimum, lpc.Duration.Seconds()},
 		{hass.KeyTestLimitActive, lpc.TestLimit != nil || lpp.TestLimit != nil},
+		// The state of the two HA number entities (S7 D2): W, 0 = none.
+		{hass.KeyTestLimit, testLimit(lpc)},
+		{hass.KeyTestLimitLPP, testLimit(lpp)},
 		{hass.KeyTrace, c.trace.Load()},
 	}
+}
+
+// testLimit is the test limit in force, 0 without one.
+func testLimit(st cs.Status) float64 {
+	if st.TestLimit == nil {
+		return 0
+	}
+	return *st.TestLimit
 }
 
 // useCaseItems are the eight items of one use case, plus curtailed_percent
@@ -182,7 +193,8 @@ func (c *Coordinator) ownTopics() []string {
 	out := make([]string, 0, 32)
 	for _, k := range []string{
 		hass.KeyPaired, hass.KeyHeartbeatOK, hass.KeyHeartbeatLast,
-		hass.KeyFailsafeDurationMinimum, hass.KeyTestLimitActive, hass.KeyTrace,
+		hass.KeyFailsafeDurationMinimum, hass.KeyTestLimitActive,
+		hass.KeyTestLimit, hass.KeyTestLimitLPP, hass.KeyTrace,
 	} {
 		out = append(out, hass.StateTopic(c.root, c.own, hass.GroupCS, k))
 	}

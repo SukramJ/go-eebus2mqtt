@@ -79,3 +79,10 @@ func CommandFilter(root string) string {
 // graceful stop, 1 while the broker is reachable and no box is
 // connected, 2 while a box is.
 func ConnectedTopic(root string) string { return NewLayout(root).Connected() }
+
+// StatusPrefix is "<name>/status/<ski>", the root of every status item of
+// one device, for StatePublisher.EvictPrefix when a box's document is
+// retracted (spec §1).
+func StatusPrefix(root, ski string) string {
+	return NewLayout(root).State(hamodel.Slot{Address: ski})
+}
