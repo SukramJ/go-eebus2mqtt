@@ -310,3 +310,16 @@ the verdict "ship-go unforked" above is superseded.
 | spine-go: delete filter dropped in the notify after a partial write | not reported (owner: accept, as evcc) |
 
 When #251 is released, the ship-go `replace` can go.
+
+## eebus-go fork (owner, 2026-12-21)
+
+SukramJ/eebus-go branch `eebus2mqtt` = v0.8.0 plus four fixes, tag
+`v0.8.0-sukramj.2`; the verdict "eebus-go unforked" above is superseded.
+Upstream lines at v0.8.0:
+
+| Defect | Effect on the bridge | Upstream |
+| --- | --- | --- |
+| Two concurrent removals of one remote device use stale indices (`usecases/usecase/usecase.go:229-258`): `slice bounds out of range` | the process ends; reproduced on v0.8.0 with the upstream report's test, not seen in the bridge | enbility/eebus-go#274 (fix by its author) |
+| `RemoteEntitiesScenarios()` returns the internal slice (`:127-132`) | data race; the bridge no longer calls it | #401, PR #402 |
+| `useCaseDataUpdate` sorts the use case's own `ServerFeatures` slice (`usecases/usecase/events.go:109`, `:118`) | data race whenever a box connects | #403, PR #404 |
+| With several DeviceDiagnosis servers at the box, CS LPC/LPP never subscribe the heartbeat if the binding event is handled before the device connected event (`usecases/cs/lpc/events.go:40-49`, `:119-141`; same in `cs/lpp`) | no heartbeat, so failsafe although the box is alive; `TestBox_TwoGuardEntities_HeartbeatAfterBinding` failed 109 of 2160 times under load, 0 of 2160 with the fix | not reported yet |

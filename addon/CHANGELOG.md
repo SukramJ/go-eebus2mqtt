@@ -72,3 +72,7 @@
 
 - **Disconnected box**: `<box>/device/connected` now goes to `false` when the
   box disconnects; it stayed `true` before.
+- **eebus-go** is replaced by `SukramJ/eebus-go` v0.8.0-sukramj.2, upstream
+  v0.8.0 plus fixes for a crash when a box disconnects twice at once, for a
+  heartbeat that was never subscribed on a box with several guard entities,
+  and for two data races (`notes/fork-diff-facts.md`).
