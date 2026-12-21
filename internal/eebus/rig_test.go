@@ -34,8 +34,9 @@ type rigOptions struct {
 	box     eebustest.Options
 	dir     string // DataDir; empty: a fresh temp dir
 	noLink  bool
-	noReady bool // do not wait for the box's discovery and bindings
-	noBeat  bool // do not switch the heartbeat on
+	noReady bool                    // do not wait for the box's discovery and bindings
+	noBeat  bool                    // do not switch the heartbeat on
+	serve   *eebus.GridServeOptions // serve a grid meter to the box (S9b); nil: off
 	log     *slog.Logger
 }
 
@@ -59,13 +60,14 @@ func newRig(t *testing.T, o rigOptions) *rig {
 	if r.dir == "" {
 		r.dir = t.TempDir()
 	}
-	r.svc = newBridgeService(t)
+	r.svc = newBridgeService(t, func(op *eebus.Options) { op.GridConnectionPoint = o.serve != nil })
 	ctl, err := eebus.NewController(eebus.ControllerOptions{
 		Service:               r.svc,
 		Store:                 failsafe.NewStore(r.dir),
 		Preset:                failsafe.Values{ConsumptionLimit: failsafeConsumption, DurationMinimum: failsafeDuration},
 		ConsumptionNominalMax: nominalMax,
 		ProductionNominalMax:  productionNominalMax,
+		GridServe:             o.serve,
 		Now:                   r.clock.Now,
 		Log:                   o.log,
 	})

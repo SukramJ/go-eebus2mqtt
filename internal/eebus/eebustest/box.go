@@ -57,6 +57,9 @@ type Options struct {
 	// Monitored adds a monitored unit on its own entity (grid.go); nil:
 	// none.
 	Monitored *MonitoredOptions
+	// Reader makes the box a Monitoring Appliance for MGCP on its first
+	// entity (reader.go); false: it is not.
+	Reader bool
 }
 
 // Box is the fake control box.
@@ -73,6 +76,7 @@ type Box struct {
 	gcp             *gcpmgcp.MGCP
 	monitoredEntity spineapi.EntityLocalInterface
 	mpc             *mumpc.MPC
+	reader          *readerState
 
 	mu      sync.Mutex
 	results map[resultKey]Result
@@ -170,6 +174,9 @@ func New(tb testing.TB, opts Options) *Box {
 	}
 	if opts.Monitored != nil {
 		b.setupMonitored(*opts.Monitored)
+	}
+	if opts.Reader {
+		b.setupReader()
 	}
 
 	// The EG talks through its Generic client feature (eebus-go:

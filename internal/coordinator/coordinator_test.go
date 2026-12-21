@@ -23,17 +23,44 @@ import (
 
 var update = flag.Bool("update", false, "rewrite testdata/topics.golden")
 
-// goldenMu orders the two tests that share testdata/topics.golden.
+// goldenMu orders the tests that share testdata/topics.golden.
 var goldenMu sync.Mutex
 
-// gridMarker starts the grid sections of testdata/topics.golden; TestTopicGolden
-// owns what is before it, TestGridGolden what follows.
-const gridMarker = "== grid\n"
+// goldenPart is one of the three parts of testdata/topics.golden, each owned
+// by one test: TestTopicGolden the five states, TestGridGolden the sections
+// from gridMarker on and TestGCPGolden the sections from gcpMarker on.
+type goldenPart int
 
-// checkGolden compares got with one part of testdata/topics.golden — the
-// five states (tail false) or the grid sections (tail true) — and with
+const (
+	goldenStates goldenPart = iota
+	goldenGrid
+	goldenGCP
+)
+
+const (
+	gridMarker = "== grid\n"
+	gcpMarker  = "== gcp off\n"
+)
+
+// splitGolden cuts the file at the two markers; a missing marker leaves the
+// later parts empty.
+func splitGolden(file string) [3]string {
+	var parts [3]string
+	rest := file
+	for i, marker := range []string{gridMarker, gcpMarker} {
+		if at := strings.Index(rest, marker); at >= 0 {
+			parts[i], rest = rest[:at], rest[at:]
+			continue
+		}
+		parts[i], rest = rest, ""
+	}
+	parts[2] = rest
+	return parts
+}
+
+// checkGolden compares got with one part of testdata/topics.golden and with
 // -update rewrites that part only.
-func checkGolden(t *testing.T, tail bool, got string) {
+func checkGolden(t *testing.T, part goldenPart, got string) {
 	t.Helper()
 	goldenMu.Lock()
 	defer goldenMu.Unlock()
@@ -44,27 +71,15 @@ func checkGolden(t *testing.T, tail bool, got string) {
 	}
 	// A Windows checkout may carry CRLF line endings (as in
 	// internal/evcc/docs_test.go).
-	file := string(bytes.ReplaceAll(raw, []byte("\r\n"), []byte("\n")))
-	head, rest := file, ""
-	if i := strings.Index(file, gridMarker); i >= 0 {
-		head, rest = file[:i], file[i:]
-	}
+	parts := splitGolden(string(bytes.ReplaceAll(raw, []byte("\r\n"), []byte("\n"))))
 	if *update {
-		if tail {
-			rest = got
-		} else {
-			head = got
-		}
-		if err := os.WriteFile(path, []byte(head+rest), 0o600); err != nil {
+		parts[part] = got
+		if err := os.WriteFile(path, []byte(parts[0]+parts[1]+parts[2]), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		return
 	}
-	want := head
-	if tail {
-		want = rest
-	}
-	if got != want {
+	if got != parts[part] {
 		t.Errorf("publishes differ from %s (run with -update to inspect):\n--- got\n%s", path, got)
 	}
 }
@@ -128,7 +143,7 @@ func TestTopicGolden(t *testing.T) {
 	f.src.set(lpc, lpp, box)
 	step(string(cs.UnlimitedAutonomous))
 
-	checkGolden(t, false, out.String())
+	checkGolden(t, goldenStates, out.String())
 }
 
 // TestEvccTopicsExistBeforePairing: with no box linked, the three

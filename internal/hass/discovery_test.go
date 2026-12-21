@@ -18,6 +18,7 @@ import (
 	hamodel "sukramj.dev/go-hamqtt/model"
 
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
+	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/discovery.golden")
@@ -99,14 +100,23 @@ func TestDiscoveryGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for i, b := range []*discovery.Bundle{bridge, box, withGrid} {
+	serving := testBridge
+	serving.GridServing = true
+	withGCP, err := RenderBridge("eebus", "en", serving, Origin("test"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, b := range []*discovery.Bundle{bridge, box, withGrid, withGCP} {
 		bs, err := json.MarshalIndent(b, "", "  ")
 		if err != nil {
 			t.Fatal(err)
 		}
 		out.WriteString("== " + BundleConfigTopic("homeassistant", deviceOf(b)))
-		if i == 2 {
+		switch i {
+		case 2:
 			out.WriteString(" (box with grid entities)")
+		case 3:
+			out.WriteString(" (bridge serving the grid meter)")
 		}
 		out.WriteString("\n")
 		out.Write(bs)
@@ -407,4 +417,61 @@ func availability(t *testing.T, c map[string]any) string {
 		t.Errorf("availability topic %v, want %s", entry["topic"], ConnectedTopic("eebus"))
 	}
 	return str(entry["value_template"])
+}
+
+// TestBridgeGCPEntities: serving the grid meter adds the state sensor (enum,
+// diagnostic, options the states the controller reports) and the reader
+// binary sensor (diagnostic) to the bridge's own device and nothing else;
+// off adds none (notes/s9b-guard-spec.md §7, E10).
+func TestBridgeGCPEntities(t *testing.T) {
+	t.Parallel()
+	render := func(serving bool) map[string]map[string]any {
+		info := testBridge
+		info.GridServing = serving
+		b, err := RenderBridge("eebus", "en", info, Origin("test"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return decode(t, b).Components
+	}
+	off, on := render(false), render(true)
+	for _, k := range []string{KeyState, KeyReader} {
+		if _, ok := off[EntityKey(GroupGCP, k)]; ok {
+			t.Errorf("serving off declares gcp_%s", k)
+		}
+	}
+	if len(on) != len(off)+2 {
+		t.Errorf("serving adds %d entities, want 2", len(on)-len(off))
+	}
+	state, reader := on[EntityKey(GroupGCP, KeyState)], on[EntityKey(GroupGCP, KeyReader)]
+	if state == nil || reader == nil {
+		t.Fatalf("serving declares state %v and reader %v", state != nil, reader != nil)
+	}
+	if state["platform"] != "sensor" || state["device_class"] != "enum" || state["entity_category"] != "diagnostic" {
+		t.Errorf("state entity = %v, want a diagnostic enum sensor", state)
+	}
+	if reader["platform"] != "binary_sensor" || reader["entity_category"] != "diagnostic" {
+		t.Errorf("reader entity = %v, want a diagnostic binary sensor", reader)
+	}
+	for k, c := range map[string]map[string]any{KeyState: state, KeyReader: reader} {
+		if want := StateTopic("eebus", testOwn, GroupGCP, k); c["state_topic"] != want {
+			t.Errorf("%s state_topic = %v, want %s", k, c["state_topic"], want)
+		}
+	}
+	var options []string
+	if raw, ok := state["options"].([]any); ok {
+		for _, o := range raw {
+			options = append(options, str(o))
+		}
+	}
+	want := make([]string, 0, len(eebus.GridServeStates()))
+	for _, s := range eebus.GridServeStates() {
+		want = append(want, string(s))
+	}
+	if !slices.Equal(options, want) {
+		t.Errorf("state options %v, want the controller's states %v", options, want)
+	}
+	if got := gridServeStates(); !slices.Equal(got, want) {
+		t.Errorf("gridServeStates() = %v, want %v", got, want)
+	}
 }

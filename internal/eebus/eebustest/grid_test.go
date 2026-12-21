@@ -263,6 +263,9 @@ func TestNoGrid(t *testing.T) {
 	if box.GridEntity() != nil || box.MonitoredEntity() != nil {
 		t.Fatal("zero options created a grid entity")
 	}
+	if box.Reader() != nil {
+		t.Fatal("zero options made the box a Monitoring Appliance")
+	}
 	for _, e := range box.Device().Entities() {
 		if et := e.EntityType(); et == model.EntityTypeTypeGridConnectionPointOfPremises || et == model.EntityTypeTypeSubMeterElectricity {
 			t.Errorf("zero options: entity %s", et)

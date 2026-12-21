@@ -95,7 +95,7 @@ func TestGridGolden(t *testing.T) {
 	f.src.setGrid(eebus.Grid{})
 	step("grid disconnected")
 
-	checkGolden(t, true, out.String())
+	checkGolden(t, goldenGrid, out.String())
 }
 
 // publishedTopics returns the topics published since the last call.

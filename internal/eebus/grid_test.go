@@ -468,7 +468,10 @@ func factorTaken(t *testing.T) { //nolint:thelper // a subtest body, not a helpe
 // ids of notes/conformance-catalog.md §3 and §4 — the Notification test and
 // 27 and 32 scenario tests — so the conformance gate of S11 finds each one.
 // The lists below are transcribed from the catalog, not derived from the
-// builders. The Polling tests do not apply (notes/s9-guard-spec.md §5).
+// builders. The Polling tests do not apply (notes/s9-guard-spec.md §5). The
+// 18 ids of the grid connection point as device under test are listed in
+// package coordinator's TestATC_Coverage, next to TestATC_MGCP_GCP, which runs
+// them through the MQTT input (notes/s9b-guard-spec.md §8).
 func TestATC_Coverage(t *testing.T) {
 	t.Parallel()
 	wantMGCP := []string{

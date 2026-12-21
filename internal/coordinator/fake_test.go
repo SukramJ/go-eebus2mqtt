@@ -41,6 +41,7 @@ type stubMQTT struct {
 	retained map[string][]byte
 	log      []string
 	handlers map[string]mqtt.MessageHandler
+	subs     []string // every Subscribe call, in order
 }
 
 func newStubMQTT() *stubMQTT {
@@ -65,6 +66,7 @@ func (s *stubMQTT) Subscribe(_ context.Context, filter string, _ mqtt.QoS, h mqt
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.handlers[filter] = h
+	s.subs = append(s.subs, filter)
 	return mqtt.SubscribeResult{}, nil
 }
 
@@ -75,7 +77,19 @@ func (s *stubMQTT) Unsubscribe(_ context.Context, filter string) error {
 	return nil
 }
 
-func (s *stubMQTT) deliver(topic, payload string) {
+func (s *stubMQTT) deliver(topic, payload string) { s.deliverMsg(topic, payload, false) }
+
+// deliverRetained is deliver for a message the broker replays on subscribe.
+func (s *stubMQTT) deliverRetained(topic, payload string) { s.deliverMsg(topic, payload, true) }
+
+// subscriptions are the filters subscribed so far.
+func (s *stubMQTT) subscriptions() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.subs)
+}
+
+func (s *stubMQTT) deliverMsg(topic, payload string, retain bool) {
 	s.mu.Lock()
 	var hs []mqtt.MessageHandler
 	for f, h := range s.handlers {
@@ -85,7 +99,7 @@ func (s *stubMQTT) deliver(topic, payload string) {
 	}
 	s.mu.Unlock()
 	for _, h := range hs {
-		h(&mqtt.Message{Topic: topic, Payload: []byte(payload)})
+		h(&mqtt.Message{Topic: topic, Payload: []byte(payload), Retain: retain})
 	}
 }
 
@@ -178,10 +192,31 @@ func (f *fakeSource) Grid() eebus.Grid {
 	return maps.Clone(f.grid)
 }
 
+// takeFed returns the FeedGridMeter calls since the last call.
+func (f *fakeSource) takeFed() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := f.fed
+	f.fed = nil
+	return out
+}
+
 func (f *fakeSource) FeedGridMeter(key string, v float64, live bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.fed = append(f.fed, fmt.Sprintf("%s %g live=%t", key, v, live))
+}
+
+// setServe replaces the state of the served grid meter and signals the
+// change.
+func (f *fakeSource) setServe(s eebus.GridServeStatus) {
+	f.mu.Lock()
+	f.serve = s
+	fn := f.onChange
+	f.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
 }
 
 func (f *fakeSource) GridServe() eebus.GridServeStatus {
@@ -267,9 +302,14 @@ func loadConfig(t *testing.T, extra string) *config.Config {
 
 func newFixture(t *testing.T, extra string) *fixture {
 	t.Helper()
+	return newFixtureLogged(t, extra, slog.New(slog.DiscardHandler))
+}
+
+// newFixtureLogged is newFixture with the coordinator's log going to log.
+func newFixtureLogged(t *testing.T, extra string, log *slog.Logger) *fixture {
+	t.Helper()
 	cfg := loadConfig(t, extra)
 	broker := newStubMQTT()
-	log := slog.New(slog.DiscardHandler)
 	clk := &clock{now: t0}
 	haCfg := HARuntimeConfig(cfg, log)
 	newRT := func() *publisher.Runtime { return publisher.New(hagomqtt.Split(broker, broker), haCfg) }
