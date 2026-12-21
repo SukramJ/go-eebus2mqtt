@@ -139,7 +139,7 @@ func TestIdentityStrings(t *testing.T) {
 	} {
 		ents := BridgeEntities(testBridge)
 		if tc.ski == testBox {
-			ents = BoxEntities(testBox)
+			ents = BoxEntities(testBox, nil)
 		}
 		comps := decode(t, tc.b).Components
 		if len(comps) != len(ents) {
@@ -181,7 +181,7 @@ func TestBundleAvailabilityIsPublished(t *testing.T) {
 	bundles(t, "en") // every shipped entity passes
 	// The check is what refuses the zero Availability: it names the
 	// device's `online` topic, which this daemon never writes.
-	e := BoxEntities(testBox)[0].(*Entity)
+	e := BoxEntities(testBox, nil)[0].(*Entity)
 	e.Description.Availability = hamodel.Availability{}
 	_, err := render("eebus", newRenderContext("eebus", "en", testBox, boxSlug),
 		BoxDevice(BridgeDevice(testBridge), testBoxInfo), []hamodel.Entity{e}, Origin("test"))

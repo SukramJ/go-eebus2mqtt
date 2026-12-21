@@ -50,6 +50,10 @@ const (
 	unitW       = "W"
 	unitSeconds = "s"
 	unitPercent = "%"
+	unitA       = "A"
+	unitV       = "V"
+	unitHz      = "Hz"
+	unitWh      = "Wh"
 )
 
 // Device classes of spec §1, per platform (go-ha-catalog v0.6.1:
@@ -61,6 +65,10 @@ var (
 	classDuration     = hamodel.DeviceClass(hacatalog.SensorDeviceClassDuration)
 	classConnectivity = hamodel.DeviceClass(hacatalog.BinarySensorDeviceClassConnectivity)
 	classNumberPower  = hamodel.DeviceClass(hacatalog.NumberDeviceClassPower)
+	classCurrent      = hamodel.DeviceClass(hacatalog.SensorDeviceClassCurrent)
+	classVoltage      = hamodel.DeviceClass(hacatalog.SensorDeviceClassVoltage)
+	classFrequency    = hamodel.DeviceClass(hacatalog.SensorDeviceClassFrequency)
+	classEnergy       = hamodel.DeviceClass(hacatalog.SensorDeviceClassEnergy)
 )
 
 const (
@@ -69,6 +77,8 @@ const (
 	platformSwitch       = hacatalog.PlatformSwitch
 	platformNumber       = hacatalog.PlatformNumber
 	stateMeasurement     = hacatalog.StateClassMeasurement
+	stateTotalIncreasing = hacatalog.StateClassTotalIncreasing
+	stateTotal           = hacatalog.StateClassTotal
 	categoryDiagnostic   = hacatalog.EntityCategoryDiagnostic
 	categoryConfig       = hacatalog.EntityCategoryConfig
 )
@@ -101,6 +111,9 @@ type BoxInfo struct {
 	Brand  string
 	Model  string
 	Serial string
+	// Grid lists the grid keys the box offers, sorted and comma-joined, so
+	// BoxInfo stays comparable and a changed offer rebuilds the document.
+	Grid string
 }
 
 // Entity is a go-hamqtt entity plus the platform-specific keys that have
@@ -151,6 +164,11 @@ func (c RenderContext) ObjectID(_ *hamodel.Device, e hamodel.Entity) string {
 func (c RenderContext) Availability(dev *hamodel.Device, e hamodel.Entity) []discovery.AvailabilityEntry {
 	out := c.StdContext.Availability(dev, e)
 	bridge := c.Layout.Bridge()
+	// The grid values follow the box: they keep the library's level 2
+	// (notes/s9-guard-spec.md §1; S7 D1, "box entities follow the box").
+	if strings.HasPrefix(e.Key(), EntityKey(GroupGrid, "")) {
+		return out
+	}
 	for i := range out {
 		if out[i].Topic == bridge {
 			out[i] = discovery.ConnectedAvailability(bridge, discovery.ConnectedBroker)
@@ -228,7 +246,11 @@ func RenderBridge(root, lang string, info BridgeInfo, origin discovery.Origin) (
 
 // RenderBox renders the box's device document.
 func RenderBox(root, lang string, bridge BridgeInfo, box BoxInfo, origin discovery.Origin) (*discovery.Bundle, error) {
-	return render(root, newRenderContext(root, lang, box.SKI, boxSlug), BoxDevice(BridgeDevice(bridge), box), BoxEntities(box.SKI), origin)
+	var offered []string
+	if box.Grid != "" {
+		offered = strings.Split(box.Grid, ",")
+	}
+	return render(root, newRenderContext(root, lang, box.SKI, boxSlug), BoxDevice(BridgeDevice(bridge), box), BoxEntities(box.SKI, offered), origin)
 }
 
 // render is discovery.Render then discovery.CheckBundleAvailability
@@ -378,11 +400,62 @@ func BridgeEntities(info BridgeInfo) []hamodel.Entity {
 	return out
 }
 
-// BoxEntities are the box's entities in S7: `connected` (spec §1).
-func BoxEntities(ski string) []hamodel.Entity {
-	return []hamodel.Entity{
+// BoxEntities are the box's entities: `connected` (S7 spec §1) and one
+// sensor per offered grid key (plan §6; notes/s9-guard-spec.md §6).
+func BoxEntities(ski string, offered []string) []hamodel.Entity {
+	out := []hamodel.Entity{
 		entityFor(ski, &spec{group: GroupDevice, key: KeyConnected, platform: platformBinarySensor, class: classConnectivity, en: "Connected", de: "Verbunden"}),
 	}
+	for _, k := range offered {
+		if s, ok := gridSpec(k); ok {
+			out = append(out, entityFor(ski, &s))
+		}
+	}
+	return out
+}
+
+// gridSpec is the entity of one raw grid key; an unknown key has none.
+func gridSpec(key string) (spec, bool) {
+	s := spec{group: GroupGrid, key: key, platform: platformSensor, state: stateMeasurement}
+	phase := func(base, en, de string) bool {
+		for _, p := range []struct{ suffix, name string }{
+			{"_l1", "L1"},
+			{"_l2", "L2"},
+			{"_l3", "L3"},
+			{"_l1_l2", "L1–L2"},
+			{"_l2_l3", "L2–L3"},
+			{"_l3_l1", "L3–L1"},
+		} {
+			if key == base+p.suffix {
+				s.en, s.de = en+" "+p.name, de+" "+p.name
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case key == "power":
+		s.class, s.unit, s.en, s.de = classPower, unitW, "Grid power", "Netzleistung"
+	case key == "power_limitation_factor":
+		// pct on the wire, 0…100 (MGCP TS V1.0.0 Table 14, our reading; D9)
+		s.unit, s.en, s.de = unitPercent, "PV feed-in limitation factor", "PV-Einspeisebegrenzungsfaktor"
+	case key == "frequency":
+		s.class, s.unit, s.en, s.de = classFrequency, unitHz, "Grid frequency", "Netzfrequenz"
+	case key == "energy_consumed":
+		s.class, s.unit, s.state, s.en, s.de = classEnergy, unitWh, stateTotalIncreasing, "Grid energy consumed", "Netzbezug Energie"
+	case key == "energy_feed_in":
+		// Negative on the wire and published as sent ([MGCP-001]); it falls
+		// as feed-in grows, which total_increasing would read as a meter
+		// reset, so it is a plain total.
+		s.class, s.unit, s.state, s.en, s.de = classEnergy, unitWh, stateTotal, "Grid energy fed in", "Netzeinspeisung Energie"
+	case phase("current", "Grid current", "Netzstrom"):
+		s.class, s.unit = classCurrent, unitA
+	case phase("voltage", "Grid voltage", "Netzspannung"):
+		s.class, s.unit = classVoltage, unitV
+	default:
+		return spec{}, false
+	}
+	return s, true
 }
 
 func localized(en, de string) hamodel.Localized {

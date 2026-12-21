@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"sukramj.dev/go-hamqtt/discovery"
@@ -63,7 +64,14 @@ func (c *Coordinator) bridgeInfo() hass.BridgeInfo {
 func (c *Coordinator) wantBox() hass.BoxInfo {
 	box := c.deps.Source.Box()
 	if box.SKI != "" {
-		return hass.BoxInfo{SKI: box.SKI, Brand: box.Brand, Model: box.Model, Serial: box.Serial}
+		var offered []string
+		for k, v := range c.deps.Source.Grid() {
+			if v.Offered {
+				offered = append(offered, k)
+			}
+		}
+		slices.Sort(offered)
+		return hass.BoxInfo{SKI: box.SKI, Brand: box.Brand, Model: box.Model, Serial: box.Serial, Grid: strings.Join(offered, ",")}
 	}
 	if c.deps.TrustedBoxes != nil {
 		for _, ski := range c.deps.TrustedBoxes() {
