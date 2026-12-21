@@ -80,8 +80,15 @@ meters:
       - { source: mqtt, topic: eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/voltage_l3, jq: .val }
 ```
 
-The grid meter's topics carry MGCP data from the box; this version does
-not publish them yet.
+The grid meter's topics carry the box's MGCP data, if the box offers any.
+`power` is in W, positive for import. `energy` and `returnenergy` are in
+kWh, and `returnenergy` is always positive. List only the phases your box
+delivers; a phase it does not deliver never gets a topic. When a value turns
+invalid or the box disconnects, the topic carries `ErrNotAvailable`, which
+evcc reads as "not available". A key the box never sent has no topic at all.
+
+This is the box's own measurement. The other direction, your grid meter
+served to the box, is a separate function: see [grid-meter.md](grid-meter.md).
 
 Relay alternative — no watt value reaches evcc, it dims to its own
 `maxpower`:

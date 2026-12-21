@@ -45,6 +45,13 @@ type Source interface {
 	Status(cs.Kind) cs.Status
 	// Box is what is known about the control box.
 	Box() eebus.BoxState
+	// Grid is the snapshot of the box's grid connection point (MGCP).
+	Grid() eebus.Grid
+	// FeedGridMeter hands one grid meter value on to the box, in wire unit
+	// and sign; live is false for a retained message.
+	FeedGridMeter(key string, v float64, live bool)
+	// GridServe is the state of the served grid meter.
+	GridServe() eebus.GridServeStatus
 	// OnChange registers the change signal; it is coalesced, the receiver
 	// re-reads Status.
 	OnChange(func())
@@ -189,6 +196,7 @@ type Coordinator struct {
 	// writes of one topic, and orders the graceful stop after the last one.
 	pubMu   sync.Mutex
 	stopped bool
+	grid    gridState // under pubMu
 }
 
 // New constructs a Coordinator. It does not touch the network.
@@ -311,6 +319,9 @@ func (c *Coordinator) installInbound(ctx context.Context) error {
 			return fmt.Errorf("coordinator: subscribe %s: %w", c.hassStatus, err)
 		}
 	}
+	if err := c.subscribeGridMeter(ctx); err != nil {
+		return err
+	}
 	filter := hass.CommandFilter(c.root)
 	if err := c.commands.HandleSet(filter, c.onSet); err != nil {
 		return fmt.Errorf("coordinator: route %s: %w", filter, err)
@@ -432,6 +443,7 @@ func (c *Coordinator) PublishOffline(ctx context.Context) {
 	for _, k := range hemsOrder(row) {
 		c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupEVCCHEMS, k), row[k])
 	}
+	c.gridOffline(ctx)
 	if err := c.ha().AnnounceOffline(ctx); err != nil {
 		c.log.Warn("coordinator.offline_failed", slog.String("err", err.Error()))
 	}

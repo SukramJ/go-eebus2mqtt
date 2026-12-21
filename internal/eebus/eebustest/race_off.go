@@ -3,6 +3,6 @@
 
 //go:build !race
 
-package eebus_test
+package eebustest
 
 const raceDetector = false

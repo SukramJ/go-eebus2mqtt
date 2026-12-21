@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"sukramj.dev/go-hamqtt/discovery"
@@ -53,6 +54,7 @@ func (c *Coordinator) bridgeInfo() hass.BridgeInfo {
 		Serial: serial, SW: version.Version,
 		ConsumptionNominalMax: cfg.ContractualConsumptionNominalMax,
 		ProductionNominalMax:  cfg.ProductionNominalMax,
+		GridServing:           cfg.GridServing(),
 	}
 }
 
@@ -61,9 +63,22 @@ func (c *Coordinator) bridgeInfo() hass.BridgeInfo {
 // box SKI is trusted (configured or paired)"). Brand, model and serial
 // are only the linked box's.
 func (c *Coordinator) wantBox() hass.BoxInfo {
-	box := c.deps.Source.Box()
+	box := c.knownBox()
 	if box.SKI != "" {
-		return hass.BoxInfo{SKI: box.SKI, Brand: box.Brand, Model: box.Model, Serial: box.Serial}
+		var offered []string
+		// A disconnect empties the offer and a reconnect rebuilds it piece
+		// by piece; what the same box offered before stays, so its entities
+		// do not come and go.
+		if c.box != nil && c.box.info.SKI == box.SKI && c.box.info.Grid != "" {
+			offered = strings.Split(c.box.info.Grid, ",")
+		}
+		for k, v := range c.deps.Source.Grid() {
+			if v.Offered && !slices.Contains(offered, k) {
+				offered = append(offered, k)
+			}
+		}
+		slices.Sort(offered)
+		return hass.BoxInfo{SKI: box.SKI, Brand: box.Brand, Model: box.Model, Serial: box.Serial, Grid: strings.Join(offered, ",")}
 	}
 	if c.deps.TrustedBoxes != nil {
 		for _, ski := range c.deps.TrustedBoxes() {

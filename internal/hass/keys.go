@@ -31,6 +31,11 @@ const (
 	KeyLastVerdict    = "last_verdict"    // "ack" / "nack: <reason>"
 )
 
+// KeyReader is the second key under [GroupGCP] of the bridge's own SKI, next
+// to [KeyState]: the grid meter the bridge serves to the box, only while
+// serving is configured (S9b E10).
+const KeyReader = "reader" // bool, the box announces that it reads MGCP
+
 // KeyCurtailedPercent is the one key only [GroupLPP] carries (%).
 const KeyCurtailedPercent = "curtailed_percent"
 

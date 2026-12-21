@@ -28,7 +28,7 @@ func (c *Coordinator) publishAll(ctx context.Context) {
 	}
 	now := c.deps.Now()
 	src := c.deps.Source
-	lpc, lpp, box := src.Status(cs.LPC), src.Status(cs.LPP), src.Box()
+	lpc, lpp, box := src.Status(cs.LPC), src.Status(cs.LPP), c.knownBox()
 
 	level := discovery.ConnectedBroker
 	if box.Connected {
@@ -69,6 +69,12 @@ func (c *Coordinator) publishAll(ctx context.Context) {
 			}
 			c.status(ctx, now, hass.StateTopic(c.root, box.SKI, hass.GroupDevice, it.key), it.val)
 		}
+	}
+	c.publishGrid(ctx, now, box, src.Grid())
+	if c.deps.Cfg.GridServing() {
+		s := src.GridServe()
+		c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupGCP, hass.KeyState), string(s.State))
+		c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupGCP, hass.KeyReader), s.Reader)
 	}
 	// The evcc profile is always on (owner, 2026-12-21; plan §5): its
 	// topics exist from the first start.
@@ -210,6 +216,12 @@ func (c *Coordinator) ownTopics() []string {
 	out = append(out, hass.StateTopic(c.root, c.own, hass.GroupLPP, hass.KeyCurtailedPercent))
 	for _, k := range evcc.HEMSKeys() {
 		out = append(out, hass.StateTopic(c.root, c.own, hass.GroupEVCCHEMS, k))
+	}
+	for _, k := range evcc.GridKeys() {
+		out = append(out, hass.StateTopic(c.root, c.own, hass.GroupEVCCGrid, k))
+	}
+	for _, k := range []string{hass.KeyState, hass.KeyReader} {
+		out = append(out, hass.StateTopic(c.root, c.own, hass.GroupGCP, k))
 	}
 	return out
 }

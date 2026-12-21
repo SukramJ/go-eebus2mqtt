@@ -85,6 +85,11 @@ jobs:
           # Race detector requires CGo; re-enable just for this step.
           CGO_ENABLED: "1"
         run: go test -race -count=1 -timeout=120s ./...
+      - name: go test (skipped under -race)
+        # The eeBUS libraries race in their own notify and link paths; the
+        # tests that hit it skip under -race (eebustest.SkipLibraryRace)
+        # and run here.
+        run: go test -count=1 -timeout=120s ./internal/eebus/... ./internal/coordinator/...
 
   build:
     name: build

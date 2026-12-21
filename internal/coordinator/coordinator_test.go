@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -21,6 +22,67 @@ import (
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/topics.golden")
+
+// goldenMu orders the tests that share testdata/topics.golden.
+var goldenMu sync.Mutex
+
+// goldenPart is one of the three parts of testdata/topics.golden, each owned
+// by one test: TestTopicGolden the five states, TestGridGolden the sections
+// from gridMarker on and TestGCPGolden the sections from gcpMarker on.
+type goldenPart int
+
+const (
+	goldenStates goldenPart = iota
+	goldenGrid
+	goldenGCP
+)
+
+const (
+	gridMarker = "== grid\n"
+	gcpMarker  = "== gcp off\n"
+)
+
+// splitGolden cuts the file at the two markers; a missing marker leaves the
+// later parts empty.
+func splitGolden(file string) [3]string {
+	var parts [3]string
+	rest := file
+	for i, marker := range []string{gridMarker, gcpMarker} {
+		if at := strings.Index(rest, marker); at >= 0 {
+			parts[i], rest = rest[:at], rest[at:]
+			continue
+		}
+		parts[i], rest = rest, ""
+	}
+	parts[2] = rest
+	return parts
+}
+
+// checkGolden compares got with one part of testdata/topics.golden and with
+// -update rewrites that part only.
+func checkGolden(t *testing.T, part goldenPart, got string) {
+	t.Helper()
+	goldenMu.Lock()
+	defer goldenMu.Unlock()
+	path := filepath.Join("testdata", "topics.golden")
+	raw, err := os.ReadFile(path)
+	if err != nil && !*update {
+		t.Fatal(err)
+	}
+	// A Windows checkout may carry CRLF line endings (as in
+	// internal/evcc/docs_test.go).
+	parts := splitGolden(string(bytes.ReplaceAll(raw, []byte("\r\n"), []byte("\n"))))
+	if *update {
+		parts[part] = got
+		if err := os.WriteFile(path, []byte(parts[0]+parts[1]+parts[2]), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	if got != parts[part] {
+		t.Errorf("publishes differ from %s (run with -update to inspect):\n--- got\n%s", path, got)
+	}
+}
 
 // TestTopicGolden steps a fake Source through the five states of plan §5
 // and compares every publish — topic, QoS, retain, payload — with
@@ -81,22 +143,7 @@ func TestTopicGolden(t *testing.T) {
 	f.src.set(lpc, lpp, box)
 	step(string(cs.UnlimitedAutonomous))
 
-	path := filepath.Join("testdata", "topics.golden")
-	if *update {
-		if err := os.WriteFile(path, []byte(out.String()), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	want, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// A Windows checkout may carry CRLF line endings (as in
-	// internal/evcc/docs_test.go).
-	want = bytes.ReplaceAll(want, []byte("\r\n"), []byte("\n"))
-	if got := out.String(); got != string(want) {
-		t.Errorf("publishes differ from %s (run with -update to inspect):\n--- got\n%s", path, got)
-	}
+	checkGolden(t, goldenStates, out.String())
 }
 
 // TestEvccTopicsExistBeforePairing: with no box linked, the three

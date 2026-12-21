@@ -110,6 +110,20 @@ EEBUS_HEARTBEAT_TIMEOUT="$(bashio::config 'heartbeat_timeout_seconds')s"
 EEBUS_TRACE_ENABLE="$(bashio::config 'trace_enable')"
 export EEBUS_FAILSAFE_DURATION_MINIMUM EEBUS_FAILSAFE_EXIT_AFTER_DURATION EEBUS_HEARTBEAT_TIMEOUT EEBUS_TRACE_ENABLE
 
+# --- Grid meter served to the control box (off without grid_power_topic) ---
+for key in grid_power_topic grid_energy_topic grid_return_energy_topic \
+  grid_current_l1_topic grid_current_l2_topic grid_current_l3_topic \
+  grid_voltage_l1_topic grid_voltage_l2_topic grid_voltage_l3_topic; do
+  if bashio::config.has_value "${key}"; then
+    value="$(bashio::config "${key}")"
+    export "EEBUS_${key^^}=${value}"
+  fi
+done
+EEBUS_GRID_ENERGY_UNIT="$(bashio::config 'grid_energy_unit')"
+EEBUS_GRID_POWER_INVERT="$(bashio::config 'grid_power_invert')"
+EEBUS_GRID_TIMEOUT="$(bashio::config 'grid_timeout_seconds')s"
+export EEBUS_GRID_ENERGY_UNIT EEBUS_GRID_POWER_INVERT EEBUS_GRID_TIMEOUT
+
 # --- Misc ---
 EEBUS_LANGUAGE="$(bashio::config 'language')"
 EEBUS_DEBUG="$(bashio::config 'debug')"

@@ -4,7 +4,9 @@
 // Package eebustest is a fake Energy Guard (control box) for tests: an
 // eebus-go service with the EG use cases LPC and LPP, modelled on evcc
 // f8b532c8a: server/eebus/test/controlbox.go:49-93, and a SHIP-less pipe
-// link to the bridge (notes/s5-s6-guard-spec.md §2).
+// link to the bridge (notes/s5-s6-guard-spec.md §2). As options it adds a
+// grid connection point (gcp/mgcp) and a monitored unit (mu/mpc), see
+// grid.go (notes/s9-guard-spec.md §4).
 package eebustest
 
 import (
@@ -19,6 +21,8 @@ import (
 	"github.com/enbility/eebus-go/service"
 	"github.com/enbility/eebus-go/usecases/eg/lpc"
 	"github.com/enbility/eebus-go/usecases/eg/lpp"
+	gcpmgcp "github.com/enbility/eebus-go/usecases/gcp/mgcp"
+	mumpc "github.com/enbility/eebus-go/usecases/mu/mpc"
 	shipapi "github.com/enbility/ship-go/api"
 	"github.com/enbility/ship-go/cert"
 	"github.com/enbility/ship-go/mdns"
@@ -47,6 +51,15 @@ type Options struct {
 	NoHeartbeat bool
 	// Port is the SHIP port, used by LinkSHIP only.
 	Port int
+	// Grid adds a grid connection point on its own entity (grid.go); nil:
+	// none.
+	Grid *GridOptions
+	// Monitored adds a monitored unit on its own entity (grid.go); nil:
+	// none.
+	Monitored *MonitoredOptions
+	// Reader makes the box a Monitoring Appliance for MGCP on its first
+	// entity (reader.go); false: it is not.
+	Reader bool
 }
 
 // Box is the fake control box.
@@ -58,6 +71,12 @@ type Box struct {
 	guards []spineapi.EntityLocalInterface
 	lpc    *lpc.LPC
 	lpp    *lpp.LPP
+
+	gridEntity      spineapi.EntityLocalInterface
+	gcp             *gcpmgcp.MGCP
+	monitoredEntity spineapi.EntityLocalInterface
+	mpc             *mumpc.MPC
+	reader          *readerState
 
 	mu      sync.Mutex
 	results map[resultKey]Result
@@ -149,6 +168,15 @@ func New(tb testing.TB, opts Options) *Box {
 	for _, e := range own[1:] {
 		f := e.GetOrAddFeature(model.FeatureTypeTypeDeviceDiagnosis, model.RoleTypeServer)
 		f.AddFunctionType(model.FunctionTypeDeviceDiagnosisHeartbeatData, true, false)
+	}
+	if opts.Grid != nil {
+		b.setupGrid(*opts.Grid)
+	}
+	if opts.Monitored != nil {
+		b.setupMonitored(*opts.Monitored)
+	}
+	if opts.Reader {
+		b.setupReader()
 	}
 
 	// The EG talks through its Generic client feature (eebus-go:

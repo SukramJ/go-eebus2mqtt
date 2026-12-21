@@ -4,6 +4,7 @@
 package eebus_test
 
 import (
+	"log/slog"
 	"os"
 	"strconv"
 	"sync"
@@ -33,8 +34,10 @@ type rigOptions struct {
 	box     eebustest.Options
 	dir     string // DataDir; empty: a fresh temp dir
 	noLink  bool
-	noReady bool // do not wait for the box's discovery and bindings
-	noBeat  bool // do not switch the heartbeat on
+	noReady bool                    // do not wait for the box's discovery and bindings
+	noBeat  bool                    // do not switch the heartbeat on
+	serve   *eebus.GridServeOptions // serve a grid meter to the box (S9b); nil: off
+	log     *slog.Logger
 }
 
 type rig struct {
@@ -57,14 +60,16 @@ func newRig(t *testing.T, o rigOptions) *rig {
 	if r.dir == "" {
 		r.dir = t.TempDir()
 	}
-	r.svc = newBridgeService(t)
+	r.svc = newBridgeService(t, func(op *eebus.Options) { op.GridConnectionPoint = o.serve != nil })
 	ctl, err := eebus.NewController(eebus.ControllerOptions{
 		Service:               r.svc,
 		Store:                 failsafe.NewStore(r.dir),
 		Preset:                failsafe.Values{ConsumptionLimit: failsafeConsumption, DurationMinimum: failsafeDuration},
 		ConsumptionNominalMax: nominalMax,
 		ProductionNominalMax:  productionNominalMax,
+		GridServe:             o.serve,
 		Now:                   r.clock.Now,
+		Log:                   o.log,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -178,21 +183,7 @@ func finding(t *testing.T, format string, args ...any) {
 	t.Skipf("FINDING (reported, EEBUS_TEST_FINDINGS=1 to fail): "+format, args...)
 }
 
-// skipLibraryRace skips a test under the race detector where the fake box
-// trips a data race inside the libraries: a notify or reply without filter
-// stores the received object itself (spine-go: spine/function_data.go:59-63)
-// and publishes the same object to the asynchronous event handlers
-// (spine/feature_local.go:839-856, spine/events.go:108); the next partial
-// notify then rewrites it (model/*_additions.go UpdateList) while an EG
-// handler still reads it (eebus-go: features/internal/*.go
-// CheckEventPayloadDataForFilter). Reported, not fixed; set
-// EEBUS_TEST_FINDINGS=1 to run anyway.
-func skipLibraryRace(t *testing.T) {
-	t.Helper()
-	if raceDetector && os.Getenv("EEBUS_TEST_FINDINGS") != "1" {
-		t.Skip("FINDING (reported): library data race on the box's notify path, see skipLibraryRace")
-	}
-}
+func skipLibraryRace(t *testing.T) { t.Helper(); eebustest.SkipLibraryRace(t) }
 
 func watts(p *float64) string {
 	if p == nil {

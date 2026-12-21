@@ -12,6 +12,8 @@
 package evcc
 
 import (
+	"math"
+
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
 )
 
@@ -27,16 +29,48 @@ func HEMSKeys() []string {
 	return []string{KeyMaxConsumptionPower, KeyCurtailedPercent, KeyLimit}
 }
 
+// NotAvailable is the payload of an evcc/grid key whose value turned
+// invalid or whose box went away (notes/s9-guard-spec.md §6 D2). evcc maps
+// it to api.ErrNotAvailable before its jq pipeline runs (evcc f8b532c8a:
+// plugin/mqtt_handler.go:28-30, plugin/helper.go:23-33).
+const NotAvailable = "ErrNotAvailable"
+
 // GridKeys are the keys under evcc/grid that evcc's custom grid meter
-// reads (plan §6). They carry MGCP data and are published from S9 on;
-// until then docs/evcc.md names them and nothing publishes them.
+// reads (plan §6), in publish order. There is no power per phase: MGCP has
+// none, and MPC measures a monitored unit, not the grid (D3).
 func GridKeys() []string {
 	return []string{
 		"power", "energy", "returnenergy",
 		"current_l1", "current_l2", "current_l3",
 		"voltage_l1", "voltage_l2", "voltage_l3",
-		"power_l1", "power_l2", "power_l3",
 	}
+}
+
+// Grid maps the valid raw MGCP values (key → value as sent, see
+// internal/eebus grid keys) onto evcc's grid meter keys:
+//
+//   - power: W as sent, positive = import ([MGCP-001], MGCP TS V1.0.0 §2.6.1,
+//     our reading);
+//   - energy: consumed energy, Wh ÷ 1000 → kWh (plan §10);
+//   - returnenergy: the magnitude of the feed-in energy, Wh ÷ 1000; the wire
+//     value is negative, a positive one is taken by magnitude too (D7);
+//   - currents and voltages per phase as sent.
+//
+// A key without a valid raw value is absent.
+func Grid(raw map[string]float64) map[string]float64 {
+	out := make(map[string]float64, len(raw))
+	for _, k := range []string{"power", "current_l1", "current_l2", "current_l3", "voltage_l1", "voltage_l2", "voltage_l3"} {
+		if v, ok := raw[k]; ok {
+			out[k] = v
+		}
+	}
+	if v, ok := raw["energy_consumed"]; ok {
+		out["energy"] = v / 1000
+	}
+	if v, ok := raw["energy_feed_in"]; ok {
+		out["returnenergy"] = math.Abs(v) / 1000
+	}
+	return out
 }
 
 // Derive computes the evcc values from the effective LPC and LPP limits

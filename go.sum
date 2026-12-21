@@ -1,3 +1,5 @@
+github.com/SukramJ/eebus-go v0.8.0-sukramj.2 h1:m6M71KLvujMha6a/8GnS8omwzVK066Ue7l4IyJwc5r0=
+github.com/SukramJ/eebus-go v0.8.0-sukramj.2/go.mod h1:NbQFabIQCS6ZuvssFN6IPR4nJnOeCsxbH926IHqwn8g=
 github.com/SukramJ/go-bridgeui v0.7.0 h1:O3gp3iQl6FK2srm+EE/XUWmI8ZFJOonn760KgljBKbo=
 github.com/SukramJ/go-bridgeui v0.7.0/go.mod h1:bz2sZBs7mannDbTXXcvbgkQVDbn2JsVfRIGVNLP4qCE=
 github.com/SukramJ/ship-go v0.7.0-sukramj.1 h1:GrUyiIphrqmTwfcD0SvE/9gGiBckDVfg0mljUQkS/2A=
@@ -6,12 +8,8 @@ github.com/SukramJ/spine-go v0.8.0-sukramj.1 h1:hETCWV5xrqyj49Ba7N828xKQeFGy6spH
 github.com/SukramJ/spine-go v0.8.0-sukramj.1/go.mod h1:QF4faFQrc1bYnPYCTNCxgsPFqqNQxyel6otb9fui0E8=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
-github.com/enbility/eebus-go v0.8.0 h1:BpEcjF2oukHDZfJOr2/dFnblr6k1OUj2G78/+xYuFHQ=
-github.com/enbility/eebus-go v0.8.0/go.mod h1:NbQFabIQCS6ZuvssFN6IPR4nJnOeCsxbH926IHqwn8g=
 github.com/enbility/go-avahi v1.1.0 h1:b8N49/Sx4WU6pvvISEo6TFuEHgoUg+MEK5m9JhGg/EA=
 github.com/enbility/go-avahi v1.1.0/go.mod h1:H64mhYcAQUGUUnVqMdZQf93kPecH4M79xwH95Lddt3U=
-github.com/enbility/ship-go v0.7.0 h1:MbwNOgW1bWJH3y7ERQp1fRb2N60JL+HQxYEW5ltFLIE=
-github.com/enbility/ship-go v0.7.0/go.mod h1:XEgnaOvLk9eSzP5z36ib9OLzCyUE1HPW0UiAgQ1ssMQ=
 github.com/enbility/zeroconf/v3 v3.0.0 h1:g+9pjasPOwrk2A5pBMHyg9aCaomAaG/ONf6Ir332ISg=
 github.com/enbility/zeroconf/v3 v3.0.0/go.mod h1:BUMIPiTdomsxyy5DASr5siS4/NIbpOyGo3fU8q4tlYk=
 github.com/godbus/dbus/v5 v5.2.2 h1:TUR3TgtSVDmjiXOgAAyaZbYmIeP3DPkld3jgKGV8mXQ=

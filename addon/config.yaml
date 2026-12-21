@@ -49,6 +49,9 @@ options:
   failsafe_duration_minimum_hours: 2
   failsafe_exit_after_duration: false
   heartbeat_timeout_seconds: 4
+  grid_energy_unit: kWh
+  grid_power_invert: false
+  grid_timeout_seconds: 90
   trace_enable: false
   language: en
   debug: false
@@ -82,6 +85,18 @@ schema:
   failsafe_duration_minimum_hours: int(2,24)
   failsafe_exit_after_duration: bool
   heartbeat_timeout_seconds: int(3,60)
+  grid_power_topic: "str?"
+  grid_energy_topic: "str?"
+  grid_return_energy_topic: "str?"
+  grid_current_l1_topic: "str?"
+  grid_current_l2_topic: "str?"
+  grid_current_l3_topic: "str?"
+  grid_voltage_l1_topic: "str?"
+  grid_voltage_l2_topic: "str?"
+  grid_voltage_l3_topic: "str?"
+  grid_energy_unit: "list(kWh|Wh)"
+  grid_power_invert: bool
+  grid_timeout_seconds: int(11,3600)
   trace_enable: bool
   language: "list(en|de)"
   debug: bool

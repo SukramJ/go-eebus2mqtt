@@ -185,6 +185,35 @@ type Config struct {
 	// 26280h (3 years), never below 17520h (2 years).
 	LimitLogRetention time.Duration `yaml:"LIMIT_LOG_RETENTION"`
 
+	// --- Grid meter served to the control box ---
+	// The bridge can give the control box the home's grid meter values
+	// (MGCP, grid connection point). GridPowerTopic switches it on: total
+	// active power in W, positive while importing. A payload is a plain
+	// number or {"val": n}.
+	GridPowerTopic string `yaml:"GRID_POWER_TOPIC"`
+	// GridEnergyTopic / GridReturnEnergyTopic are the imported and the
+	// exported energy counter, both positive, in GridEnergyUnit. Required
+	// with GRID_POWER_TOPIC.
+	GridEnergyTopic       string `yaml:"GRID_ENERGY_TOPIC"`
+	GridReturnEnergyTopic string `yaml:"GRID_RETURN_ENERGY_TOPIC"`
+	// Phase currents in A (positive for consumption) and voltages L-N in
+	// V; only a configured phase is announced to the box.
+	GridCurrentL1Topic string `yaml:"GRID_CURRENT_L1_TOPIC"`
+	GridCurrentL2Topic string `yaml:"GRID_CURRENT_L2_TOPIC"`
+	GridCurrentL3Topic string `yaml:"GRID_CURRENT_L3_TOPIC"`
+	GridVoltageL1Topic string `yaml:"GRID_VOLTAGE_L1_TOPIC"`
+	GridVoltageL2Topic string `yaml:"GRID_VOLTAGE_L2_TOPIC"`
+	GridVoltageL3Topic string `yaml:"GRID_VOLTAGE_L3_TOPIC"`
+	// GridEnergyUnit is kWh (default) or Wh.
+	GridEnergyUnit string `yaml:"GRID_ENERGY_UNIT"`
+	// GridPowerInvert is for a source that publishes export as positive.
+	GridPowerInvert bool `yaml:"GRID_POWER_INVERT"`
+	// GridTimeout without any new input marks every value invalid,
+	// default 90s; GridUpdateInterval bounds the updates to the box,
+	// default 10s.
+	GridTimeout        time.Duration `yaml:"GRID_TIMEOUT"`
+	GridUpdateInterval time.Duration `yaml:"GRID_UPDATE_INTERVAL"`
+
 	// --- Trace ---
 	// TraceEnable writes the SHIP/SPINE trace file from start. Default
 	// false.
@@ -195,6 +224,30 @@ type Config struct {
 	// TraceMaxFiles is the number of rotated trace files kept, default 5.
 	TraceMaxFiles int `yaml:"TRACE_MAX_FILES"`
 }
+
+// GridTopic is one configured input topic of the grid meter.
+type GridTopic struct {
+	Key   string // the configuration key
+	Topic string // "" when not configured
+}
+
+// GridTopics lists every GRID_*_TOPIC key with its value.
+func (c *Config) GridTopics() []GridTopic {
+	return []GridTopic{
+		{"GRID_POWER_TOPIC", c.GridPowerTopic},
+		{"GRID_ENERGY_TOPIC", c.GridEnergyTopic},
+		{"GRID_RETURN_ENERGY_TOPIC", c.GridReturnEnergyTopic},
+		{"GRID_CURRENT_L1_TOPIC", c.GridCurrentL1Topic},
+		{"GRID_CURRENT_L2_TOPIC", c.GridCurrentL2Topic},
+		{"GRID_CURRENT_L3_TOPIC", c.GridCurrentL3Topic},
+		{"GRID_VOLTAGE_L1_TOPIC", c.GridVoltageL1Topic},
+		{"GRID_VOLTAGE_L2_TOPIC", c.GridVoltageL2Topic},
+		{"GRID_VOLTAGE_L3_TOPIC", c.GridVoltageL3Topic},
+	}
+}
+
+// GridServing reports whether the grid meter is served to the box.
+func (c *Config) GridServing() bool { return c.GridPowerTopic != "" }
 
 // CertPath returns CERT_FILE, or <DATA_DIR>/cert.pem when it is empty.
 func (c *Config) CertPath() string {

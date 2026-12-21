@@ -566,3 +566,894 @@
     }
   }
 }
+== homeassistant/device/fedcba9876543210fedcba9876543210fedcba98/config (box with grid entities)
+{
+  "device": {
+    "identifiers": [
+      "fedcba9876543210fedcba9876543210fedcba98"
+    ],
+    "name": "Brand Box",
+    "manufacturer": "Brand",
+    "model": "Box",
+    "serial_number": "S1",
+    "via_device": "0123456789abcdef0123456789abcdef01234567"
+  },
+  "origin": {
+    "name": "go-eebus2mqtt",
+    "sw_version": "test",
+    "support_url": "https://github.com/SukramJ/go-eebus2mqtt"
+  },
+  "components": {
+    "device_connected": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "binary_sensor.eebus_box_device_connected",
+      "device_class": "connectivity",
+      "name": "Connected",
+      "payload_off": "false",
+      "payload_on": "true",
+      "platform": "binary_sensor",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/device/connected",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_device_connected",
+      "value_template": "{{ value_json.val | lower }}"
+    },
+    "grid_current_l1": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_current_l1",
+      "device_class": "current",
+      "name": "Grid current L1",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/current_l1",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_current_l1",
+      "unit_of_measurement": "A",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_current_l2": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_current_l2",
+      "device_class": "current",
+      "name": "Grid current L2",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/current_l2",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_current_l2",
+      "unit_of_measurement": "A",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_current_l3": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_current_l3",
+      "device_class": "current",
+      "name": "Grid current L3",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/current_l3",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_current_l3",
+      "unit_of_measurement": "A",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_energy_consumed": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_energy_consumed",
+      "device_class": "energy",
+      "name": "Grid energy consumed",
+      "platform": "sensor",
+      "state_class": "total_increasing",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/energy_consumed",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_energy_consumed",
+      "unit_of_measurement": "Wh",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_energy_feed_in": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_energy_feed_in",
+      "device_class": "energy",
+      "name": "Grid energy fed in",
+      "platform": "sensor",
+      "state_class": "total",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/energy_feed_in",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_energy_feed_in",
+      "unit_of_measurement": "Wh",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_frequency": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_frequency",
+      "device_class": "frequency",
+      "name": "Grid frequency",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/frequency",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_frequency",
+      "unit_of_measurement": "Hz",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_power": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_power",
+      "device_class": "power",
+      "name": "Grid power",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/power",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_power",
+      "unit_of_measurement": "W",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_power_limitation_factor": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_power_limitation_factor",
+      "name": "PV feed-in limitation factor",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/power_limitation_factor",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_power_limitation_factor",
+      "unit_of_measurement": "%",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_voltage_l1": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_voltage_l1",
+      "device_class": "voltage",
+      "name": "Grid voltage L1",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l1",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_voltage_l1",
+      "unit_of_measurement": "V",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_voltage_l1_l2": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_voltage_l1_l2",
+      "device_class": "voltage",
+      "name": "Grid voltage L1–L2",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l1_l2",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_voltage_l1_l2",
+      "unit_of_measurement": "V",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_voltage_l2": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_voltage_l2",
+      "device_class": "voltage",
+      "name": "Grid voltage L2",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l2",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_voltage_l2",
+      "unit_of_measurement": "V",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_voltage_l2_l3": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_voltage_l2_l3",
+      "device_class": "voltage",
+      "name": "Grid voltage L2–L3",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l2_l3",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_voltage_l2_l3",
+      "unit_of_measurement": "V",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_voltage_l3": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_voltage_l3",
+      "device_class": "voltage",
+      "name": "Grid voltage L3",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l3",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_voltage_l3",
+      "unit_of_measurement": "V",
+      "value_template": "{{ value_json.val }}"
+    },
+    "grid_voltage_l3_l1": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_box_grid_voltage_l3_l1",
+      "device_class": "voltage",
+      "name": "Grid voltage L3–L1",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l3_l1",
+      "unique_id": "eebus_fedcba9876543210fedcba9876543210fedcba98_grid_voltage_l3_l1",
+      "unit_of_measurement": "V",
+      "value_template": "{{ value_json.val }}"
+    }
+  }
+}
+== homeassistant/device/0123456789abcdef0123456789abcdef01234567/config (bridge serving the grid meter)
+{
+  "device": {
+    "identifiers": [
+      "0123456789abcdef0123456789abcdef01234567"
+    ],
+    "name": "go-eebus2mqtt HEMS",
+    "manufacturer": "SukramJ",
+    "model": "HEMS",
+    "sw_version": "test",
+    "serial_number": "ship-own"
+  },
+  "origin": {
+    "name": "go-eebus2mqtt",
+    "sw_version": "test",
+    "support_url": "https://github.com/SukramJ/go-eebus2mqtt"
+  },
+  "components": {
+    "cs_failsafe_duration_minimum": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_cs_failsafe_duration_minimum",
+      "device_class": "duration",
+      "entity_category": "diagnostic",
+      "name": "Failsafe duration minimum",
+      "platform": "sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/cs/failsafe_duration_minimum",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_cs_failsafe_duration_minimum",
+      "unit_of_measurement": "s",
+      "value_template": "{{ value_json.val }}"
+    },
+    "cs_heartbeat_last": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_cs_heartbeat_last",
+      "device_class": "timestamp",
+      "name": "Last heartbeat",
+      "platform": "sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/cs/heartbeat_last",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_cs_heartbeat_last",
+      "value_template": "{% if value_json is defined and value_json.val %}{{ value_json.val }}{% else %}None{% endif %}"
+    },
+    "cs_heartbeat_ok": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "binary_sensor.eebus_cs_heartbeat_ok",
+      "device_class": "connectivity",
+      "entity_category": "diagnostic",
+      "name": "Heartbeat OK",
+      "payload_off": "false",
+      "payload_on": "true",
+      "platform": "binary_sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/cs/heartbeat_ok",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_cs_heartbeat_ok",
+      "value_template": "{{ value_json.val | lower }}"
+    },
+    "cs_paired": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "binary_sensor.eebus_cs_paired",
+      "entity_category": "diagnostic",
+      "name": "Paired",
+      "payload_off": "false",
+      "payload_on": "true",
+      "platform": "binary_sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/cs/paired",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_cs_paired",
+      "value_template": "{{ value_json.val | lower }}"
+    },
+    "cs_test_limit": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "command_topic": "eebus/set/0123456789abcdef0123456789abcdef01234567/cs/test_limit",
+      "default_entity_id": "number.eebus_cs_test_limit",
+      "device_class": "power",
+      "entity_category": "config",
+      "max": 11000,
+      "min": 0,
+      "mode": "box",
+      "name": "Test limit LPC",
+      "platform": "number",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/cs/test_limit",
+      "step": 1,
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_cs_test_limit",
+      "unit_of_measurement": "W",
+      "value_template": "{{ value_json.val }}"
+    },
+    "cs_test_limit_active": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "binary_sensor.eebus_cs_test_limit_active",
+      "name": "Test limit active",
+      "payload_off": "false",
+      "payload_on": "true",
+      "platform": "binary_sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/cs/test_limit_active",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_cs_test_limit_active",
+      "value_template": "{{ value_json.val | lower }}"
+    },
+    "cs_test_limit_lpp": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "command_topic": "eebus/set/0123456789abcdef0123456789abcdef01234567/cs/test_limit_lpp",
+      "default_entity_id": "number.eebus_cs_test_limit_lpp",
+      "device_class": "power",
+      "entity_category": "config",
+      "max": 10000,
+      "min": 0,
+      "mode": "box",
+      "name": "Test limit LPP",
+      "platform": "number",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/cs/test_limit_lpp",
+      "step": 1,
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_cs_test_limit_lpp",
+      "unit_of_measurement": "W",
+      "value_template": "{{ value_json.val }}"
+    },
+    "cs_trace": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "command_topic": "eebus/set/0123456789abcdef0123456789abcdef01234567/cs/trace",
+      "default_entity_id": "switch.eebus_cs_trace",
+      "entity_category": "config",
+      "name": "Trace",
+      "payload_off": "false",
+      "payload_on": "true",
+      "platform": "switch",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/cs/trace",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_cs_trace",
+      "value_template": "{{ value_json.val | lower }}"
+    },
+    "gcp_reader": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "binary_sensor.eebus_gcp_reader",
+      "entity_category": "diagnostic",
+      "name": "Box reads the grid meter",
+      "payload_off": "false",
+      "payload_on": "true",
+      "platform": "binary_sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/gcp/reader",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_gcp_reader",
+      "value_template": "{{ value_json.val | lower }}"
+    },
+    "gcp_state": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_gcp_state",
+      "device_class": "enum",
+      "entity_category": "diagnostic",
+      "name": "Grid meter for the box",
+      "options": [
+        "waiting",
+        "live",
+        "stale"
+      ],
+      "platform": "sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/gcp/state",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_gcp_state",
+      "value_template": "{% set m = {'waiting': 'waiting', 'live': 'live', 'stale': 'stale'} %}{% if value_json is defined and value_json.val is string %}{{ m.get(value_json.val, 'None') }}{% else %}None{% endif %}"
+    },
+    "lpc_effective_limit": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_lpc_effective_limit",
+      "device_class": "power",
+      "name": "LPC effective limit",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/lpc/effective_limit",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_lpc_effective_limit",
+      "unit_of_measurement": "W",
+      "value_template": "{{ value_json.val }}"
+    },
+    "lpc_failsafe_limit": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_lpc_failsafe_limit",
+      "device_class": "power",
+      "entity_category": "diagnostic",
+      "name": "LPC failsafe limit",
+      "platform": "sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/lpc/failsafe_limit",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_lpc_failsafe_limit",
+      "unit_of_measurement": "W",
+      "value_template": "{{ value_json.val }}"
+    },
+    "lpc_last_verdict": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_lpc_last_verdict",
+      "entity_category": "diagnostic",
+      "name": "Last verdict LPC",
+      "platform": "sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/lpc/last_verdict",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_lpc_last_verdict",
+      "value_template": "{{ value_json.val }}"
+    },
+    "lpc_limit": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_lpc_limit",
+      "device_class": "power",
+      "name": "LPC limit",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/lpc/limit",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_lpc_limit",
+      "unit_of_measurement": "W",
+      "value_template": "{{ value_json.val }}"
+    },
+    "lpc_limit_active": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "binary_sensor.eebus_lpc_limit_active",
+      "name": "LPC limit active",
+      "payload_off": "false",
+      "payload_on": "true",
+      "platform": "binary_sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/lpc/limit_active",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_lpc_limit_active",
+      "value_template": "{{ value_json.val | lower }}"
+    },
+    "lpc_limit_until": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_lpc_limit_until",
+      "device_class": "timestamp",
+      "name": "LPC limit until",
+      "platform": "sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/lpc/limit_until",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_lpc_limit_until",
+      "value_template": "{% if value_json is defined and value_json.val %}{{ value_json.val }}{% else %}None{% endif %}"
+    },
+    "lpc_nominal_max": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_lpc_nominal_max",
+      "device_class": "power",
+      "entity_category": "diagnostic",
+      "name": "LPC nominal max",
+      "platform": "sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/lpc/nominal_max",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_lpc_nominal_max",
+      "unit_of_measurement": "W",
+      "value_template": "{{ value_json.val }}"
+    },
+    "lpc_state": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_lpc_state",
+      "device_class": "enum",
+      "name": "LPC state",
+      "options": [
+        "init",
+        "limited",
+        "unlimited_controlled",
+        "failsafe",
+        "unlimited_autonomous"
+      ],
+      "platform": "sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/lpc/state",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_lpc_state",
+      "value_template": "{% set m = {'init': 'init', 'limited': 'limited', 'unlimited_controlled': 'unlimited_controlled', 'failsafe': 'failsafe', 'unlimited_autonomous': 'unlimited_autonomous'} %}{% if value_json is defined and value_json.val is string %}{{ m.get(value_json.val, 'None') }}{% else %}None{% endif %}"
+    },
+    "lpp_curtailed_percent": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_lpp_curtailed_percent",
+      "name": "Curtailed percent",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/lpp/curtailed_percent",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_lpp_curtailed_percent",
+      "unit_of_measurement": "%",
+      "value_template": "{{ value_json.val }}"
+    },
+    "lpp_effective_limit": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_lpp_effective_limit",
+      "device_class": "power",
+      "name": "LPP effective limit",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/lpp/effective_limit",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_lpp_effective_limit",
+      "unit_of_measurement": "W",
+      "value_template": "{{ value_json.val }}"
+    },
+    "lpp_failsafe_limit": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_lpp_failsafe_limit",
+      "device_class": "power",
+      "entity_category": "diagnostic",
+      "name": "LPP failsafe limit",
+      "platform": "sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/lpp/failsafe_limit",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_lpp_failsafe_limit",
+      "unit_of_measurement": "W",
+      "value_template": "{{ value_json.val }}"
+    },
+    "lpp_last_verdict": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_lpp_last_verdict",
+      "entity_category": "diagnostic",
+      "name": "Last verdict LPP",
+      "platform": "sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/lpp/last_verdict",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_lpp_last_verdict",
+      "value_template": "{{ value_json.val }}"
+    },
+    "lpp_limit": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_lpp_limit",
+      "device_class": "power",
+      "name": "LPP limit",
+      "platform": "sensor",
+      "state_class": "measurement",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/lpp/limit",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_lpp_limit",
+      "unit_of_measurement": "W",
+      "value_template": "{{ value_json.val }}"
+    },
+    "lpp_limit_active": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "binary_sensor.eebus_lpp_limit_active",
+      "name": "LPP limit active",
+      "payload_off": "false",
+      "payload_on": "true",
+      "platform": "binary_sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/lpp/limit_active",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_lpp_limit_active",
+      "value_template": "{{ value_json.val | lower }}"
+    },
+    "lpp_limit_until": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_lpp_limit_until",
+      "device_class": "timestamp",
+      "name": "LPP limit until",
+      "platform": "sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/lpp/limit_until",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_lpp_limit_until",
+      "value_template": "{% if value_json is defined and value_json.val %}{{ value_json.val }}{% else %}None{% endif %}"
+    },
+    "lpp_nominal_max": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_lpp_nominal_max",
+      "device_class": "power",
+      "entity_category": "diagnostic",
+      "name": "LPP nominal max",
+      "platform": "sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/lpp/nominal_max",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_lpp_nominal_max",
+      "unit_of_measurement": "W",
+      "value_template": "{{ value_json.val }}"
+    },
+    "lpp_state": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "sensor.eebus_lpp_state",
+      "device_class": "enum",
+      "name": "LPP state",
+      "options": [
+        "init",
+        "limited",
+        "unlimited_controlled",
+        "failsafe",
+        "unlimited_autonomous"
+      ],
+      "platform": "sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/lpp/state",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_lpp_state",
+      "value_template": "{% set m = {'init': 'init', 'limited': 'limited', 'unlimited_controlled': 'unlimited_controlled', 'failsafe': 'failsafe', 'unlimited_autonomous': 'unlimited_autonomous'} %}{% if value_json is defined and value_json.val is string %}{{ m.get(value_json.val, 'None') }}{% else %}None{% endif %}"
+    }
+  }
+}

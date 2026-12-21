@@ -16,18 +16,23 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/eebus/eebustest"
 )
 
-// newBridgeService is the bridge's service, set up but not started.
-func newBridgeService(t *testing.T) *eebus.Service {
+// newBridgeService is the bridge's service, set up but not started. mods
+// change its options before it is created.
+func newBridgeService(t *testing.T, mods ...func(*eebus.Options)) *eebus.Service {
 	t.Helper()
 	c, err := eebus.NewCertificate("go-eebus2mqtt", "EEBUS2MQTT_TEST")
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := eebus.New(eebus.Options{
+	opts := eebus.Options{
 		Identity:    eebus.Identity{Vendor: "SukramJ", Brand: "go-eebus2mqtt", Model: "Bridge", Serial: "0001"},
 		Certificate: c,
 		Mdns:        mdns.MdnsProviderSelectionTestSetup,
-	}, eebustest.NopReader{})
+	}
+	for _, mod := range mods {
+		mod(&opts)
+	}
+	s, err := eebus.New(opts, eebustest.NopReader{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -57,3 +57,22 @@
   cases, the trusted boxes and the test limits; a pairing page with SKI, QR
   code (SVG), accept/deny/trust/remove, evcc export and certificate import.
   Without `WEB_USER` only loopback and Ingress may see the QR code or act.
+- **Grid data from the box** (`internal/eebus`): if the box offers its grid
+  connection point (MGCP), its values appear raw under `<box>/grid/*` with
+  Home Assistant sensors and converted under `evcc/grid/*` for evcc's
+  grid meter. A value with a wrong or missing unit is not published; an invalid
+  one or a disconnect clears the raw topic and sets the evcc topic to
+  `ErrNotAvailable`.
+- **Grid meter for the box** (`GRID_*`, `docs/grid-meter.md`): the bridge can
+  serve power, energies, phase currents and voltages from MQTT topics to the
+  box (MGCP grid connection point). Off by default; without input for
+  `GRID_TIMEOUT` the box sees the values as invalid.
+
+## Fixed
+
+- **Disconnected box**: `<box>/device/connected` now goes to `false` when the
+  box disconnects; it stayed `true` before.
+- **eebus-go** is replaced by `SukramJ/eebus-go` v0.8.0-sukramj.2, upstream
+  v0.8.0 plus fixes for a crash when a box disconnects twice at once, for a
+  heartbeat that was never subscribed on a box with several guard entities,
+  and for two data races (`notes/fork-diff-facts.md`).

@@ -18,6 +18,7 @@ import (
 	hamodel "sukramj.dev/go-hamqtt/model"
 
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
+	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata/discovery.golden")
@@ -36,6 +37,22 @@ var testBridge = BridgeInfo{
 }
 
 var testBoxInfo = BoxInfo{SKI: testBox, Brand: "Brand", Model: "Box", Serial: "S1"}
+
+// gridKeys are the raw grid keys of plan §6 with the phase-to-phase
+// voltages of notes/s9-guard-spec.md D6, sorted as the coordinator joins
+// them into BoxInfo.Grid.
+var gridKeys = []string{
+	"current_l1", "current_l2", "current_l3",
+	"energy_consumed", "energy_feed_in", "frequency",
+	"power", "power_limitation_factor",
+	"voltage_l1", "voltage_l1_l2", "voltage_l2", "voltage_l2_l3", "voltage_l3", "voltage_l3_l1",
+}
+
+// testBoxGridInfo is the box of a control box that offers every grid key.
+var testBoxGridInfo = BoxInfo{
+	SKI: testBox, Brand: "Brand", Model: "Box", Serial: "S1",
+	Grid: strings.Join(gridKeys, ","),
+}
 
 func bundles(t *testing.T, lang string) (bridge, box *discovery.Bundle) {
 	t.Helper()
@@ -79,12 +96,29 @@ func TestDiscoveryGolden(t *testing.T) {
 	t.Parallel()
 	bridge, box := bundles(t, "en")
 	var out bytes.Buffer
-	for _, b := range []*discovery.Bundle{bridge, box} {
+	withGrid, err := RenderBox("eebus", "en", testBridge, testBoxGridInfo, Origin("test"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	serving := testBridge
+	serving.GridServing = true
+	withGCP, err := RenderBridge("eebus", "en", serving, Origin("test"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, b := range []*discovery.Bundle{bridge, box, withGrid, withGCP} {
 		bs, err := json.MarshalIndent(b, "", "  ")
 		if err != nil {
 			t.Fatal(err)
 		}
-		out.WriteString("== " + BundleConfigTopic("homeassistant", deviceOf(b)) + "\n")
+		out.WriteString("== " + BundleConfigTopic("homeassistant", deviceOf(b)))
+		switch i {
+		case 2:
+			out.WriteString(" (box with grid entities)")
+		case 3:
+			out.WriteString(" (bridge serving the grid meter)")
+		}
+		out.WriteString("\n")
 		out.Write(bs)
 		out.WriteString("\n")
 	}
@@ -139,7 +173,7 @@ func TestIdentityStrings(t *testing.T) {
 	} {
 		ents := BridgeEntities(testBridge)
 		if tc.ski == testBox {
-			ents = BoxEntities(testBox)
+			ents = BoxEntities(testBox, nil)
 		}
 		comps := decode(t, tc.b).Components
 		if len(comps) != len(ents) {
@@ -181,7 +215,7 @@ func TestBundleAvailabilityIsPublished(t *testing.T) {
 	bundles(t, "en") // every shipped entity passes
 	// The check is what refuses the zero Availability: it names the
 	// device's `online` topic, which this daemon never writes.
-	e := BoxEntities(testBox)[0].(*Entity)
+	e := BoxEntities(testBox, nil)[0].(*Entity)
 	e.Description.Availability = hamodel.Availability{}
 	_, err := render("eebus", newRenderContext("eebus", "en", testBox, boxSlug),
 		BoxDevice(BridgeDevice(testBridge), testBoxInfo), []hamodel.Entity{e}, Origin("test"))
@@ -294,5 +328,150 @@ func TestBoxNameFallback(t *testing.T) {
 	dev := BoxDevice(BridgeDevice(testBridge), BoxInfo{SKI: testBox})
 	if got := dev.Name.Default; got != DefaultBoxName {
 		t.Errorf("box name %q", got)
+	}
+}
+
+// TestBoxGridEntities: every offered grid key is a sensor with the class,
+// unit and state class of plan §6; the grid entities keep availability
+// threshold 2 (the box is connected) while `connected` stays at 1 (S7 D1,
+// notes/s9-guard-spec.md §1); a box with no offer has `connected` only.
+func TestBoxGridEntities(t *testing.T) {
+	t.Parallel()
+	type want struct{ class, unit, state string }
+	meas := "measurement"
+	wants := map[string]want{
+		"power":                   {"power", "W", meas},
+		"power_limitation_factor": {"", "%", meas},
+		"frequency":               {"frequency", "Hz", meas},
+		"energy_consumed":         {"energy", "Wh", "total_increasing"},
+		// negative on the wire, falls as feed-in grows: not total_increasing
+		"energy_feed_in": {"energy", "Wh", "total"},
+	}
+	for _, p := range []string{"_l1", "_l2", "_l3"} {
+		wants["current"+p] = want{"current", "A", meas}
+		wants["voltage"+p] = want{"voltage", "V", meas}
+	}
+	for _, p := range []string{"_l1_l2", "_l2_l3", "_l3_l1"} {
+		wants["voltage"+p] = want{"voltage", "V", meas}
+	}
+	if len(wants) != len(gridKeys) {
+		t.Fatalf("test lists %d keys, the fixture offers %d", len(wants), len(gridKeys))
+	}
+
+	box, err := RenderBox("eebus", "en", testBridge, testBoxGridInfo, Origin("test"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	comps := decode(t, box).Components
+	if len(comps) != len(gridKeys)+1 {
+		t.Errorf("%d components, want %d grid sensors and connected", len(comps), len(gridKeys))
+	}
+	for _, k := range gridKeys {
+		c, ok := comps["grid_"+k]
+		if !ok {
+			t.Errorf("no entity for grid key %s", k)
+			continue
+		}
+		w := wants[k]
+		got := want{str(c["device_class"]), str(c["unit_of_measurement"]), str(c["state_class"])}
+		if got != w {
+			t.Errorf("%s: class/unit/state_class = %+v, want %+v", k, got, w)
+		}
+		if c["platform"] != "sensor" {
+			t.Errorf("%s platform = %v, want sensor", k, c["platform"])
+		}
+		if st := StateTopic("eebus", testBox, GroupGrid, k); c["state_topic"] != st {
+			t.Errorf("%s state_topic = %v, want %s", k, c["state_topic"], st)
+		}
+		if got, want := availability(t, c), discovery.ConnectedTemplate(discovery.ConnectedOperational); got != want {
+			t.Errorf("%s availability template %q, want threshold 2 %q", k, got, want)
+		}
+	}
+	if got, want := availability(t, comps["device_connected"]), discovery.ConnectedTemplate(discovery.ConnectedBroker); got != want {
+		t.Errorf("connected availability template %q, want threshold 1 %q", got, want)
+	}
+
+	none, err := RenderBox("eebus", "en", testBridge, testBoxInfo, Origin("test"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if comps := decode(t, none).Components; len(comps) != 1 || comps["device_connected"] == nil {
+		t.Errorf("a box with no offer has %d components, want connected only", len(comps))
+	}
+}
+
+func str(v any) string {
+	s, _ := v.(string)
+	return s
+}
+
+// availability is the value template of the one availability entry.
+func availability(t *testing.T, c map[string]any) string {
+	t.Helper()
+	av, _ := c["availability"].([]any)
+	if len(av) != 1 {
+		t.Fatalf("%d availability entries, want 1: %v", len(av), c["availability"])
+	}
+	entry, _ := av[0].(map[string]any)
+	if entry["topic"] != ConnectedTopic("eebus") {
+		t.Errorf("availability topic %v, want %s", entry["topic"], ConnectedTopic("eebus"))
+	}
+	return str(entry["value_template"])
+}
+
+// TestBridgeGCPEntities: serving the grid meter adds the state sensor (enum,
+// diagnostic, options the states the controller reports) and the reader
+// binary sensor (diagnostic) to the bridge's own device and nothing else;
+// off adds none (notes/s9b-guard-spec.md §7, E10).
+func TestBridgeGCPEntities(t *testing.T) {
+	t.Parallel()
+	render := func(serving bool) map[string]map[string]any {
+		info := testBridge
+		info.GridServing = serving
+		b, err := RenderBridge("eebus", "en", info, Origin("test"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return decode(t, b).Components
+	}
+	off, on := render(false), render(true)
+	for _, k := range []string{KeyState, KeyReader} {
+		if _, ok := off[EntityKey(GroupGCP, k)]; ok {
+			t.Errorf("serving off declares gcp_%s", k)
+		}
+	}
+	if len(on) != len(off)+2 {
+		t.Errorf("serving adds %d entities, want 2", len(on)-len(off))
+	}
+	state, reader := on[EntityKey(GroupGCP, KeyState)], on[EntityKey(GroupGCP, KeyReader)]
+	if state == nil || reader == nil {
+		t.Fatalf("serving declares state %v and reader %v", state != nil, reader != nil)
+	}
+	if state["platform"] != "sensor" || state["device_class"] != "enum" || state["entity_category"] != "diagnostic" {
+		t.Errorf("state entity = %v, want a diagnostic enum sensor", state)
+	}
+	if reader["platform"] != "binary_sensor" || reader["entity_category"] != "diagnostic" {
+		t.Errorf("reader entity = %v, want a diagnostic binary sensor", reader)
+	}
+	for k, c := range map[string]map[string]any{KeyState: state, KeyReader: reader} {
+		if want := StateTopic("eebus", testOwn, GroupGCP, k); c["state_topic"] != want {
+			t.Errorf("%s state_topic = %v, want %s", k, c["state_topic"], want)
+		}
+	}
+	var options []string
+	if raw, ok := state["options"].([]any); ok {
+		for _, o := range raw {
+			options = append(options, str(o))
+		}
+	}
+	want := make([]string, 0, len(eebus.GridServeStates()))
+	for _, s := range eebus.GridServeStates() {
+		want = append(want, string(s))
+	}
+	if !slices.Equal(options, want) {
+		t.Errorf("state options %v, want the controller's states %v", options, want)
+	}
+	if got := gridServeStates(); !slices.Equal(got, want) {
+		t.Errorf("gridServeStates() = %v, want %v", got, want)
 	}
 }

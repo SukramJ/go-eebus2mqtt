@@ -14,6 +14,8 @@ import (
 
 	"github.com/enbility/eebus-go/usecases/cs/lpc"
 	"github.com/enbility/eebus-go/usecases/cs/lpp"
+	"github.com/enbility/eebus-go/usecases/ma/mgcp"
+	"github.com/enbility/eebus-go/usecases/ma/mpc"
 	spineapi "github.com/enbility/spine-go/api"
 	"github.com/enbility/spine-go/model"
 
@@ -37,6 +39,9 @@ type ControllerOptions struct {
 	ConsumptionNominalMax, ProductionNominalMax float64
 	ExitAfterDuration                           bool
 	StateInterval                               time.Duration
+	// GridServe serves a grid meter's values to the box as the MGCP grid
+	// connection point; nil: off. It needs Options.GridConnectionPoint.
+	GridServe *GridServeOptions
 	// Now is the clock of the state machine; nil is time.Now.
 	Now func() time.Time
 	Log *slog.Logger
@@ -56,7 +61,11 @@ type Controller struct {
 	m        *cs.Machine
 	lpc      *lpc.LPC
 	lpp      *lpp.LPP
+	mgcp     *mgcp.MGCP
+	mpc      *mpc.MPC
 	caps     *captures
+	gridRd   gridReader
+	gcp      *gridServer // nil: serving off
 
 	// stateMu is held around {ApproveLimit + ApproveOrDeny…} and around
 	// the flush, so a statement cannot overwrite a limit just ACKed
@@ -67,8 +76,14 @@ type Controller struct {
 	written failsafe.Written
 	values  failsafe.Values
 
+	// gridMu serialises updateGrid: read and store are one step, so an
+	// older snapshot never overwrites a newer one.
+	gridMu sync.Mutex
+
 	boxMu sync.Mutex
 	box   BoxState
+	grid  Grid // the box's grid connection point (MGCP)
+	unit  Grid // a monitored unit of the box's device (MPC, D3)
 
 	wake chan struct{}
 
@@ -141,6 +156,27 @@ func NewController(opts ControllerOptions) (*Controller, error) {
 	if err := c.svc.AddUseCase(c.lpp); err != nil {
 		return nil, fmt.Errorf("eebus: add LPP: %w", err)
 	}
+	// The Monitoring Appliance on the same entity (plan D6), with its own
+	// callback (eebus-go: usecases/ma/mgcp/usecase.go:24, ma/mpc/usecase.go:24).
+	c.gridRd.log = c.log
+	c.mgcp = mgcp.NewMGCP(c.entity, c.onGridEvent)
+	if err := c.svc.AddUseCase(c.mgcp); err != nil {
+		return nil, fmt.Errorf("eebus: add MGCP: %w", err)
+	}
+	c.mpc = mpc.NewMPC(c.entity, c.onGridEvent)
+	if err := c.svc.AddUseCase(c.mpc); err != nil {
+		return nil, fmt.Errorf("eebus: add MPC: %w", err)
+	}
+	if opts.GridServe != nil {
+		g, err := newGridServer(c.svc.GridEntity(), *opts.GridServe, c.now(), c.log, c.onServeEvent)
+		if err != nil {
+			return nil, err
+		}
+		if err := c.svc.AddUseCase(g.uc); err != nil {
+			return nil, fmt.Errorf("eebus: add the grid connection point: %w", err)
+		}
+		c.gcp = g
+	}
 
 	// State the values; the library starts all of them at 0 (eebus-go:
 	// usecases/cs/lpc/usecase.go:309-339). The nominal max always (C5;
@@ -201,6 +237,22 @@ func (c *Controller) Machine() *cs.Machine { return c.m }
 // Status is the observable state of one use case at the controller's clock.
 func (c *Controller) Status(k cs.Kind) cs.Status { return c.m.Status(k, c.now()) }
 
+// Grid is the snapshot of the box's grid connection point (MGCP); empty
+// while no box is connected or the box offers none.
+func (c *Controller) Grid() Grid {
+	c.boxMu.Lock()
+	defer c.boxMu.Unlock()
+	return c.grid.clone()
+}
+
+// MonitoredUnit is the snapshot of a monitored unit on the box's device
+// (MPC). It is read and tested only; no topic carries it (D3).
+func (c *Controller) MonitoredUnit() Grid {
+	c.boxMu.Lock()
+	defer c.boxMu.Unlock()
+	return c.unit.clone()
+}
+
 // Box is what the bridge knows about the connected box.
 func (c *Controller) Box() BoxState {
 	c.boxMu.Lock()
@@ -259,6 +311,11 @@ func (c *Controller) Step(now time.Time) {
 // coordinator, because the statement must follow each tick
 // (notes/s5-s6-guard-spec.md §1, deviation from plan §3).
 func (c *Controller) Run(ctx context.Context) error {
+	if c.gcp != nil {
+		var wg sync.WaitGroup
+		wg.Go(func() { c.runGrid(ctx) })
+		defer wg.Wait()
+	}
 	for {
 		now := c.now()
 		wait := c.interval

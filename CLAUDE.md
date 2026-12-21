@@ -18,8 +18,8 @@ evcc's `hems: type: custom`. It replaces evcc's own `hems: type: eebus`.
 **Status:** scaffold, set up on 2026-12-21. Only `cmd/eebus2mqtt` (flags,
 logging, build banner) and `internal/version` exist. The plan and its slices
 S1–S14 are in [`notes/2026-12-21-plan.md`](notes/2026-12-21-plan.md); the
-library choice is enbility eebus-go / ship-go / spine-go, upstream, with a
-spine-go fix pinned per [`notes/fork-diff-facts.md`](notes/fork-diff-facts.md).
+library choice is enbility eebus-go / ship-go / spine-go, each pinned to a
+SukramJ fork that is the upstream tag plus fixes, per [`notes/fork-diff-facts.md`](notes/fork-diff-facts.md).
 
 ## Key Characteristics
 
@@ -53,7 +53,7 @@ The reference sources of this repository, strongest first:
    from the EEBus Initiative e.V. and **git-ignored**; see
    [EEBus specifications: terms of use](#eebus-specifications-terms-of-use).
 2. **The library source** at its tag: enbility eebus-go v0.8.0, ship-go
-   v0.7.0, spine-go v0.8.0 (and the pinned spine-go fix).
+   v0.7.0, spine-go v0.8.0 (and the fixes pinned in the SukramJ forks).
 3. **evcc** (`evcc-io/evcc`), named with the commit it was read at — the
    reference for behaviour against real control boxes, never above the
    specification.

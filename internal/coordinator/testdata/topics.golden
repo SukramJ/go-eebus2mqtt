@@ -76,3 +76,63 @@ eebus/status/0123456789abcdef0123456789abcdef01234567/lpp/curtailed_percent q0 r
 eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/hems/maxconsumptionpower q0 r=true {"val":0,"ts":1797847330000,"lc":1797847330000}
 eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/hems/curtailedpercent q0 r=true {"val":100,"ts":1797847330000,"lc":1797847330000}
 eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/hems/limit q0 r=true {"val":false,"ts":1797847330000,"lc":1797847330000}
+== grid
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/current_l1 q0 r=true {"val":6.1,"ts":1797847200000,"lc":1797847200000}
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/current_l2 q0 r=true {"val":6.2,"ts":1797847200000,"lc":1797847200000}
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/current_l3 q0 r=true {"val":6.3,"ts":1797847200000,"lc":1797847200000}
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/energy_consumed q0 r=true {"val":12500,"ts":1797847200000,"lc":1797847200000}
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/energy_feed_in q0 r=true {"val":-3250,"ts":1797847200000,"lc":1797847200000}
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/frequency q0 r=true {"val":50.02,"ts":1797847200000,"lc":1797847200000}
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/power q0 r=true {"val":4200,"ts":1797847200000,"lc":1797847200000}
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/power_limitation_factor q0 r=true {"val":70,"ts":1797847200000,"lc":1797847200000}
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l1 q0 r=true {"val":231,"ts":1797847200000,"lc":1797847200000}
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l1_l2 q0 r=true {"val":401,"ts":1797847200000,"lc":1797847200000}
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l2 q0 r=true {"val":232,"ts":1797847200000,"lc":1797847200000}
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l2_l3 q0 r=true {"val":402,"ts":1797847200000,"lc":1797847200000}
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l3 q0 r=true {"val":233,"ts":1797847200000,"lc":1797847200000}
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l3_l1 q0 r=true {"val":403,"ts":1797847200000,"lc":1797847200000}
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/power q0 r=true {"val":4200,"ts":1797847200000,"lc":1797847200000}
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/energy q0 r=true {"val":12.5,"ts":1797847200000,"lc":1797847200000}
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/returnenergy q0 r=true {"val":3.25,"ts":1797847200000,"lc":1797847200000}
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/current_l1 q0 r=true {"val":6.1,"ts":1797847200000,"lc":1797847200000}
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/current_l2 q0 r=true {"val":6.2,"ts":1797847200000,"lc":1797847200000}
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/current_l3 q0 r=true {"val":6.3,"ts":1797847200000,"lc":1797847200000}
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/voltage_l1 q0 r=true {"val":231,"ts":1797847200000,"lc":1797847200000}
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/voltage_l2 q0 r=true {"val":232,"ts":1797847200000,"lc":1797847200000}
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/voltage_l3 q0 r=true {"val":233,"ts":1797847200000,"lc":1797847200000}
+== grid invalid
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/current_l2 q0 r=true 
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/power q0 r=true 
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/power q0 r=true ErrNotAvailable
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/current_l2 q0 r=true ErrNotAvailable
+== grid disconnected
+eebus/connected q0 r=true 1
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/device/connected q0 r=true {"val":false,"ts":1797847200000,"lc":1797847200000}
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/current_l1 q0 r=true 
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/current_l3 q0 r=true 
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/energy_consumed q0 r=true 
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/energy_feed_in q0 r=true 
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/frequency q0 r=true 
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/power_limitation_factor q0 r=true 
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l1 q0 r=true 
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l1_l2 q0 r=true 
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l2 q0 r=true 
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l2_l3 q0 r=true 
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l3 q0 r=true 
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/grid/voltage_l3_l1 q0 r=true 
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/energy q0 r=true ErrNotAvailable
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/returnenergy q0 r=true ErrNotAvailable
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/current_l1 q0 r=true ErrNotAvailable
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/current_l3 q0 r=true ErrNotAvailable
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/voltage_l1 q0 r=true ErrNotAvailable
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/voltage_l2 q0 r=true ErrNotAvailable
+eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/grid/voltage_l3 q0 r=true ErrNotAvailable
+== gcp off
+== gcp waiting
+eebus/status/0123456789abcdef0123456789abcdef01234567/gcp/state q0 r=true {"val":"waiting","ts":1797847200000,"lc":1797847200000}
+eebus/status/0123456789abcdef0123456789abcdef01234567/gcp/reader q0 r=true {"val":false,"ts":1797847200000,"lc":1797847200000}
+== gcp live
+eebus/status/0123456789abcdef0123456789abcdef01234567/gcp/state q0 r=true {"val":"live","ts":1797847200000,"lc":1797847200000}
+eebus/status/0123456789abcdef0123456789abcdef01234567/gcp/reader q0 r=true {"val":true,"ts":1797847200000,"lc":1797847200000}
+== gcp stale
+eebus/status/0123456789abcdef0123456789abcdef01234567/gcp/state q0 r=true {"val":"stale","ts":1797847200000,"lc":1797847200000}
