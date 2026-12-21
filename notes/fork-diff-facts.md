@@ -1,6 +1,14 @@
 # evcc's eeBUS forks against upstream — fact note and verdict
 
-Read on 2026-12-21. Question (owner's decision "Upstream + Fork-Diff"): the
+> **Specification notice.** The EEBus specifications cited in this note are
+> © EEBus Initiative e.V. (Cologne). They are not included in this repository
+> and can be obtained from <https://www.eebus.org>. Statements about them are
+> **our reading in our own words**, not the specification text; only passages
+> in quotation marks next to a document, version and section are verbatim.
+> Document short names and versions are those of `lpc-lpp-facts.md`.
+
+Read on 2026-12-21; §3 and §4 were checked against the specifications in the
+owner's `spec/` directory on the same day. Question (owner's decision "Upstream + Fork-Diff"): the
 bridge builds on upstream `enbility/eebus-go v0.8.0`, `ship-go v0.7.0`,
 `spine-go v0.8.0`; evcc replaces two of them with forks. What do the forks
 carry that upstream lacks, and does our scope (CS LPC/LPP, MA MGCP/MPC,
@@ -93,8 +101,31 @@ maintainer answers "The EG is not allowed to delete value or send a full
 write without value set … The changes to the CS usecases, though, I think are
 wrong in general" (enbility/eebus-go#255, comments of 2026-07-28). The device
 that triggered the change was a heat pump acting as CS read by evcc as EG
-(the EG-side getters), not a control box. Neither specification was
-available here: **unverified** which side is right.
+(the EG-side getters), not a control box.
+
+What the specifications say (our reading, 2026-12-21):
+
+- The limit list is written with the partial option, which a CS must
+  support (LPC TS V1.0.0 §3.2.2.2, Table 21); in a partial write only the
+  elements present are overwritten (§3.4.1.4). A deactivation that carries
+  `isLimitActive` alone is therefore regular and **leaves the stored value
+  in place** — the test specification lists such message shapes
+  (HL-LPC V1.0.2 §6.11.4).
+- In the limit data the value is marked as changeable, not as something the
+  client may create or delete (LPC TS §3.2.2.2, Table 23, with the meaning
+  of the mark in §3.1.3); and a **full** transfer has to carry the mandatory
+  elements of a value, number and scale (SPINE IG V1.0.0 §3.3). A full-list
+  write without `value` is thus outside what the specifications describe —
+  upstream's maintainer reads them correctly on the wire format.
+- With `isLimitActive` false the limit's time period and value are to be
+  ignored by the receiver (LPC TS and LPP TS, Table 23) — andig reads the
+  receiver's duty correctly: a reader that fails on a missing value of an
+  **inactive** limit is stricter than the rule.
+
+So both sides are right about their half: the write is malformed, and the
+reader should still not trip over it. A tolerant reader is the conforming
+choice for a receiver and costs nothing. Whether any control box sends such
+a write remains **unverified**.
 
 **Our scope:** affected in principle (CS LPC and LPP getters), probability
 unknown (the box vendor is unknown). **No fork needed**: the adapter reads
@@ -105,7 +136,9 @@ the limit itself through the exported server helper —
 fork's rule: inactive without value is `IsActive false, Value 0`; active
 without value is an error. About 30 lines, covered by a fake-box test that
 sends the value-less full-list write as a raw SPINE write
-(`spineapi.SenderInterface.Write`, `spine-go: api/sender.go:34`).
+(`spineapi.SenderInterface.Write`, `spine-go: api/sender.go:34`). The
+partial shapes of HL-LPC §6.11.4 are sent through the same helper, so the
+reader is also proven on the regular case (stored value kept, flag changed).
 
 ## 4. spine-go `668005b`: requests that arrive before discovery
 
@@ -138,6 +171,29 @@ side the state machine would see heartbeats but never a limit, go
 `init → unlimited/autonomous` after 120 s and report "no limit" while the
 grid operator believes it can dim. There is no application-level workaround:
 the rejection happens inside `DeviceLocal.ProcessCmd`.
+
+What the specifications say (our reading, 2026-12-21): the pre-scenario
+steps — discovery, binding, subscription — are to be performed again after
+every reconnection (LPC TS V1.0.0 §3.3), the client binds before it writes
+(§3.3.3), and both partners have to cope with messages arriving in another
+order than the specification's sequence shows (§3.1.7). Subscriptions are
+to be kept persistently by both partners and bindings should be (SPINE
+V1.3.0 §7.4.1, §7.3.1), which makes a peer that re-uses addresses it already
+knows plausible. As soon as the SHIP connection is in data exchange, an
+incoming SPINE message has to be processed without waiting for anything
+else (SHIP IG V1.0.0 §2.1 — written about access-method requests, not about
+discovery). **None of the passages read says that a server must hold a
+binding or subscription request until it has read the requester's discovery
+data, or that it may reject it** — the specification is silent on the exact
+case, so the fork's queue is a robustness measure, consistent with §3.1.7,
+not a requirement. SPINE IG §2.6 recommends that a peer whose request went
+unanswered retries after delays (30 s, 5 min, 15 min as examples) before it
+resets the connection — but that is for a timeout; a request answered with
+an error is a completed exchange that "SHALL NOT trigger a retry mechanism"
+(SPINE IG V1.0.0 §2.6.1). Our inference, not a statement of the guide: a
+box that follows it and gets `invalid addresses` as an error result has no
+reason to retry, which makes the fix more important, not less. What a real
+box does stays **unverified**.
 
 Whether a first connection can hit it: a peer needs our feature addresses to
 address the request, which it normally has only after reading our discovery
@@ -206,8 +262,9 @@ drop the `replace` and keep the behaviour test.
 
 ## Unverified
 
-- Which reading of the specification is right for a value-less inactive
-  limit (§3).
+- Whether any control box sends a full-list limit write without value
+  (§3). Which reading of the specification is right is resolved there: the
+  write is malformed, the tolerant reader is still correct.
 - What a real control box does after an `invalid addresses` result, and
   whether it sends early requests at all (§4).
 - That evcc users run the pinned spine tree against real control boxes
