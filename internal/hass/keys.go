@@ -43,8 +43,9 @@ const (
 
 // Command keys under [GroupCS] ("<name>/set/<own>/cs/<key>").
 const (
-	CmdTrace     = "trace"      // true / false
-	CmdTestLimit = "test_limit" // W, 0 clears; expires after TEST_LIMIT_TTL
+	CmdTrace        = "trace"          // true / false
+	CmdTestLimit    = "test_limit"     // LPC, W, 0 clears; expires after TEST_LIMIT_TTL
+	CmdTestLimitLPP = "test_limit_lpp" // LPP, positive feed-in W, 0 clears; same TTL
 )
 
 // UseCaseKeys are the eight keys of each use-case group, in publish order.

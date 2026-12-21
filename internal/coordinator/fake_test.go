@@ -200,7 +200,6 @@ func (f *fakeSource) takeCalls() []string {
 // beyond being plausible.
 const testYAML = `
 MQTT_SERVER: broker
-EVCC_ENABLE: true
 CONTRACTUAL_CONSUMPTION_NOMINAL_MAX: 11000
 FAILSAFE_CONSUMPTION_ACTIVE_POWER_LIMIT: 4200
 PRODUCTION_NOMINAL_MAX: 10000

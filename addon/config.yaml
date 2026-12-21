@@ -41,7 +41,6 @@ options:
   mqtt_stats_interval: 60
   hass_enable: true
   hass_birth_topic: ""
-  evcc_enable: false
   ship_port: 4712
   ship_interfaces: []
   remote_ski: ""
@@ -70,7 +69,6 @@ schema:
   mqtt_stats_interval: int(0,86400)
   hass_enable: bool
   hass_birth_topic: "str?"
-  evcc_enable: "bool?"
   ship_port: int(1,65535)
   ship_interfaces:
     - "str?"

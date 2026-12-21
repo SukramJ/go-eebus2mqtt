@@ -66,19 +66,19 @@ func (c *Coordinator) publishAll(ctx context.Context) {
 			c.status(ctx, now, hass.StateTopic(c.root, box.SKI, hass.GroupDevice, it.key), it.val)
 		}
 	}
-	if c.deps.Cfg.EVCCEnable {
-		row := evcc.Derive(lpc.Effective, lpp.Effective, c.deps.Cfg.ProductionNominalMax)
-		for _, k := range hemsOrder(row) {
-			c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupEVCCHEMS, k), row[k])
+	// The evcc profile is always on (owner, 2026-12-21; plan §5): its
+	// topics exist from the first start.
+	row := evcc.Derive(lpc.Effective, lpp.Effective, c.deps.Cfg.ProductionNominalMax)
+	for _, k := range hemsOrder(row) {
+		c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupEVCCHEMS, k), row[k])
+	}
+	if c.deps.Guards != nil {
+		fs := c.failsafeRow(lpc, lpp)
+		wills := make(map[string]any, len(fs))
+		for k, v := range fs {
+			wills[hass.StateTopic(c.root, c.own, hass.GroupEVCCHEMS, k)] = v
 		}
-		if c.deps.Guards != nil {
-			fs := c.failsafeRow(lpc, lpp)
-			wills := make(map[string]any, len(fs))
-			for k, v := range fs {
-				wills[hass.StateTopic(c.root, c.own, hass.GroupEVCCHEMS, k)] = v
-			}
-			c.deps.Guards.Hold(wills)
-		}
+		c.deps.Guards.Hold(wills)
 	}
 }
 

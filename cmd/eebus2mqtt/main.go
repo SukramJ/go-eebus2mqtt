@@ -176,18 +176,15 @@ func run(args []string, stdout, stderr io.Writer) error {
 		StatePlane:   statePlane,
 		Instance:     instance,
 	}
-	var guards *coordinator.Guards
-	if cfg.EVCCEnable {
-		guards = coordinator.NewGuards(ctx, coordinator.GuardConfig{
-			Base:           base,
-			ClientIDPrefix: clientID + "-guard-",
-			// The broker published this guard's Will when its previous
-			// connection dropped: the current values go out again.
-			OnConnect: func(ctx context.Context) { c.Republish(ctx) },
-			Logger:    logger,
-		})
-		deps.Guards = guards
-	}
+	guards := coordinator.NewGuards(ctx, coordinator.GuardConfig{
+		Base:           base,
+		ClientIDPrefix: clientID + "-guard-",
+		// The broker published this guard's Will when its previous
+		// connection dropped: the current values go out again.
+		OnConnect: func(ctx context.Context) { c.Republish(ctx) },
+		Logger:    logger,
+	})
+	deps.Guards = guards
 	c = coordinator.New(deps)
 
 	// Registered before Start so the first connect announces too.
@@ -202,9 +199,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		stopCtx, stopCancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer stopCancel()
 		c.PublishOffline(stopCtx)
-		if guards != nil {
-			guards.Stop(stopCtx)
-		}
+		guards.Stop(stopCtx)
 		_ = mqttLifecycle.Stop(stopCtx)
 	}()
 	go func() { _ = instance.RunStats(ctx) }()

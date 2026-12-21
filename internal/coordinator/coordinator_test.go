@@ -208,6 +208,19 @@ func TestCommands(t *testing.T) {
 	})
 	set(hass.CmdTestLimit, `{"val": 0}`)
 	wait("clear lpc")
+	eventually(t, "test_limit_active false", func() bool {
+		v, _ := f.broker.val(f.topic(hass.GroupCS, hass.KeyTestLimitActive))
+		return v == false
+	})
+	set(hass.CmdTestLimitLPP, "2500")
+	wait("set lpp 2500 15m0s")
+	eventually(t, "test_limit_active by LPP", func() bool {
+		v, _ := f.broker.val(f.topic(hass.GroupCS, hass.KeyTestLimitActive))
+		return v == true
+	})
+	set(hass.CmdTestLimitLPP, "0")
+	wait("clear lpp")
+	set(hass.CmdTestLimitLPP, "-1")
 	set(hass.CmdTestLimit, "-1")
 	set(hass.CmdTestLimit, "abc")
 	set(hass.CmdTrace, "on")

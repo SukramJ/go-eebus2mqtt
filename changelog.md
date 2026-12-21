@@ -38,5 +38,6 @@
   evcc does. Not wired to eeBUS yet.
 - **MQTT and evcc** (`internal/coordinator`, `docs/evcc.md`): state of
   both use cases as retained status objects, the evcc `hems` topics from the
-  first start, one guard connection per evcc topic whose Last Will writes the
-  failsafe value, and the commands `cs/test_limit` and `cs/trace`.
+  first start (always on, no `EVCC_ENABLE`), one guard connection per evcc
+  topic whose Last Will writes the failsafe value, and the commands
+  `cs/test_limit`, `cs/test_limit_lpp` and `cs/trace`.

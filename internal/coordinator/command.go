@@ -15,7 +15,7 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/hass"
 )
 
-// The two commands of plan §6. No command changes a limit, a failsafe
+// The three commands of plan §6. No command changes a limit, a failsafe
 // value or trust: the test limit is cs's simulated limit (D8), which only
 // ever tightens and expires after TEST_LIMIT_TTL.
 var (
@@ -36,7 +36,9 @@ func (c *Coordinator) onSet(_ context.Context, cmd publisher.Command, v publishe
 	case group == hass.GroupCS[0] && key == hass.CmdTrace:
 		err = c.setTrace(v)
 	case group == hass.GroupCS[0] && key == hass.CmdTestLimit:
-		err = c.setTestLimit(v)
+		err = c.setTestLimit(cs.LPC, v)
+	case group == hass.GroupCS[0] && key == hass.CmdTestLimitLPP:
+		err = c.setTestLimit(cs.LPP, v)
 	default:
 		err = errUnknownCommand
 	}
@@ -62,7 +64,7 @@ func (c *Coordinator) setTrace(v publisher.SetValue) error {
 	return nil
 }
 
-func (c *Coordinator) setTestLimit(v publisher.SetValue) error {
+func (c *Coordinator) setTestLimit(k cs.Kind, v publisher.SetValue) error {
 	// Read unclamped: Number clamps to its bounds, and a negative value
 	// clamped to 0 would clear the limit instead of being refused.
 	w, err := v.Number(-math.MaxFloat64, math.MaxFloat64, 0)
@@ -73,9 +75,9 @@ func (c *Coordinator) setTestLimit(v publisher.SetValue) error {
 	case w < 0:
 		return errNegativeLimit
 	case w == 0:
-		c.deps.Source.ClearTestLimit(cs.LPC)
+		c.deps.Source.ClearTestLimit(k)
 	default:
-		if !c.deps.Source.SetTestLimit(cs.LPC, w, c.deps.Cfg.TestLimitTTL) {
+		if !c.deps.Source.SetTestLimit(k, w, c.deps.Cfg.TestLimitTTL) {
 			return errTestLimitRefuse
 		}
 	}

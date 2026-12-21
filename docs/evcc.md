@@ -5,7 +5,7 @@ go-eebus2mqtt is the controllable system (LPC, LPP) toward a control box
 MQTT. evcc reads it through its `custom` HEMS; the `relay` HEMS is the
 fallback.
 
-Enable it with `EVCC_ENABLE: true` (env `EEBUS_EVCC_ENABLE`).
+The profile is always on: its topics exist from the bridge's first start.
 
 ## Topics
 
@@ -28,7 +28,7 @@ changes. evcc reads every value with `jq: .val`.
 | start (`init`), `failsafe` | failsafe consumption limit | failsafe feed-in limit, `100` without one | `true` |
 | `limited` | the box's limit | the box's feed-in limit as a share, at most `100` | `true` |
 | unlimited | `0` | `100` | `false` |
-| test limit (`set/<own SKI>/cs/test_limit`, W, `0` clears) | the stricter of both | unchanged | `true` |
+| test limit (`set/<own SKI>/cs/test_limit` for consumption, `…/cs/test_limit_lpp` for feed-in, W, `0` clears, expires after `TEST_LIMIT_TTL`) | the stricter of both | the stricter of both | `true` with a consumption test limit |
 | bridge stopped | as `failsafe`, published before it disconnects | as `failsafe` | `true` |
 | bridge killed, host down | as `failsafe`, by the broker (Last Will) | as `failsafe` | `true` |
 

@@ -220,8 +220,7 @@ func New(d Deps) *Coordinator {
 func (c *Coordinator) Run(ctx context.Context) error {
 	c.log.Info("coordinator.starting",
 		slog.String("ski", c.own),
-		slog.Bool("hass", c.deps.Cfg.HASSEnable),
-		slog.Bool("evcc", c.deps.Cfg.EVCCEnable))
+		slog.Bool("hass", c.deps.Cfg.HASSEnable))
 	if err := c.installInbound(ctx); err != nil {
 		return err
 	}
@@ -383,14 +382,12 @@ func (c *Coordinator) PublishOffline(ctx context.Context) {
 	c.pubMu.Lock()
 	defer c.pubMu.Unlock()
 	c.stopped = true
-	if c.deps.Cfg.EVCCEnable {
-		lpc := c.deps.Source.Status(cs.LPC)
-		lpp := c.deps.Source.Status(cs.LPP)
-		now := c.deps.Now()
-		row := c.failsafeRow(lpc, lpp)
-		for _, k := range hemsOrder(row) {
-			c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupEVCCHEMS, k), row[k])
-		}
+	lpc := c.deps.Source.Status(cs.LPC)
+	lpp := c.deps.Source.Status(cs.LPP)
+	now := c.deps.Now()
+	row := c.failsafeRow(lpc, lpp)
+	for _, k := range hemsOrder(row) {
+		c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupEVCCHEMS, k), row[k])
 	}
 	if err := c.ha().AnnounceOffline(ctx); err != nil {
 		c.log.Warn("coordinator.offline_failed", slog.String("err", err.Error()))

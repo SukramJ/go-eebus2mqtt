@@ -42,9 +42,6 @@ LANGUAGE: en
 # General
 DEBUG: false # Verbose debug messages
 
-# evcc (https://evcc.io) profile, off by default
-# EVCC_ENABLE: false
-
 # SHIP / mDNS
 SHIP_PORT: 4712 # SHIP/WebSocket listen port (1..65535)
 SHIP_ID: "" # SHIP identifier; empty = generated once and persisted
