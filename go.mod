@@ -6,6 +6,7 @@ require (
 	github.com/enbility/eebus-go v0.8.0
 	github.com/enbility/ship-go v0.7.0
 	github.com/enbility/spine-go v0.8.0
+	golang.org/x/sync v0.25.0
 	gopkg.in/yaml.v3 v3.0.1
 	sukramj.dev/go-hamqtt v0.45.0
 	sukramj.dev/go-mqtt v1.9.1

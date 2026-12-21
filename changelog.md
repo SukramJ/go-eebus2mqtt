@@ -36,3 +36,7 @@
   failsafe duration minimum and, by default, until the heartbeat returns;
   with the heartbeat back but no limit it is released after 120 s, as
   evcc does. Not wired to eeBUS yet.
+- **MQTT and evcc** (`internal/coordinator`, `docs/evcc.md`): state of
+  both use cases as retained status objects, the evcc `hems` topics from the
+  first start, one guard connection per evcc topic whose Last Will writes the
+  failsafe value, and the commands `cs/test_limit` and `cs/trace`.

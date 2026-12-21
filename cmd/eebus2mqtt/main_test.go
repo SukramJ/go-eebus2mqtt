@@ -6,6 +6,8 @@ package main
 import (
 	"bytes"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -24,13 +26,18 @@ func TestRunVersionPrintsBanner(t *testing.T) {
 	}
 }
 
-func TestRunWithoutBridgeReportsNotImplemented(t *testing.T) {
+func TestRunWithoutAdapterStopsBeforeTheBroker(t *testing.T) {
 	t.Parallel()
 
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	cfg := "MQTT_SERVER: 127.0.0.1\nCONTRACTUAL_CONSUMPTION_NOMINAL_MAX: 11000\nFAILSAFE_CONSUMPTION_ACTIVE_POWER_LIMIT: 4200\n"
+	if err := os.WriteFile(path, []byte(cfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	var stdout, stderr bytes.Buffer
-	err := run(nil, &stdout, &stderr)
-	if !errors.Is(err, errNotImplemented) {
-		t.Fatalf("run = %v, want errNotImplemented", err)
+	err := run([]string{"--config", path}, &stdout, &stderr)
+	if !errors.Is(err, errSourceNotWired) {
+		t.Fatalf("run = %v, want errSourceNotWired", err)
 	}
 	if !strings.Contains(stderr.String(), "eebus2mqtt.boot") {
 		t.Errorf("boot line missing from log: %q", stderr.String())

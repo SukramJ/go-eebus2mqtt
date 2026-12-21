@@ -27,6 +27,18 @@ func HEMSKeys() []string {
 	return []string{KeyMaxConsumptionPower, KeyCurtailedPercent, KeyLimit}
 }
 
+// GridKeys are the keys under evcc/grid that evcc's custom grid meter
+// reads (plan §6). They carry MGCP data and are published from S9 on;
+// until then docs/evcc.md names them and nothing publishes them.
+func GridKeys() []string {
+	return []string{
+		"power", "energy", "returnenergy",
+		"current_l1", "current_l2", "current_l3",
+		"voltage_l1", "voltage_l2", "voltage_l3",
+		"power_l1", "power_l2", "power_l3",
+	}
+}
+
 // Derive computes the evcc values from the effective LPC and LPP limits
 // (cs.Status.Effective: the failsafe limit in init and failsafe, the box's
 // limit when limited, none when unlimited, a stricter test limit on top —
