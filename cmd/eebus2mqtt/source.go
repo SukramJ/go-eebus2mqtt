@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"fmt"
 	"log/slog"
 
@@ -35,8 +36,16 @@ type eebusSide struct {
 	svc   *eebus.Service
 	// shipID is the bridge's SHIP id, configured or generated once.
 	shipID string
-	stop   func()
+	// id is the loaded identity, for the evcc export of the pairing page.
+	id *identity.Identity
+	// store is the trust store, read here for the Pairing Service secret.
+	store *trust.Store
+	stop  func()
 }
+
+// secret is the Pairing Service secret as hex, the form trust.json keeps
+// it in; read-only.
+func (s *eebusSide) secret() string { return hex.EncodeToString(s.store.Secret()) }
 
 // newEEBus composes the Controllable System: the identity (certificate,
 // key and SHIP id, created once and never regenerated), the trust store,
@@ -130,5 +139,5 @@ func newEEBus(_ context.Context, cfg *config.Config, logger *slog.Logger) (*eebu
 		ctrl.Close()
 		svc.Shutdown()
 	}
-	return &eebusSide{ctrl: ctrl, trust: mgr, svc: svc, shipID: id.ShipID, stop: stop}, nil
+	return &eebusSide{ctrl: ctrl, trust: mgr, svc: svc, shipID: id.ShipID, id: id, store: store, stop: stop}, nil
 }

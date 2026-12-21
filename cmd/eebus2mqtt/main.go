@@ -26,6 +26,7 @@ import (
 	"syscall"
 	"time"
 
+	"golang.org/x/sync/errgroup"
 	"sukramj.dev/go-hamqtt/publisher"
 	hagomqtt "sukramj.dev/go-hamqtt/publisher/gomqtt"
 	"sukramj.dev/go-mqtt"
@@ -34,6 +35,7 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/coordinator"
 	"github.com/SukramJ/go-eebus2mqtt/internal/hass"
 	"github.com/SukramJ/go-eebus2mqtt/internal/version"
+	"github.com/SukramJ/go-eebus2mqtt/internal/web"
 )
 
 const clientIDBase = "eebus2mqtt-"
@@ -208,7 +210,31 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}()
 	go func() { _ = instance.RunStats(ctx) }()
 
-	return c.Run(ctx)
+	if !cfg.WebEnable {
+		return c.Run(ctx)
+	}
+	// --- web: dashboard and pairing page (go-keba2mqtt: main.go:328-343) ---
+	webSrv := web.New(web.Deps{
+		Cfg:      cfg,
+		Source:   src,
+		Trust:    side.trust,
+		Identity: side.id,
+		QRText:   side.svc.QRCodeText,
+		Secret:   side.secret,
+		// A certificate import takes effect only with a new service: the
+		// certificate is fixed at NewConfiguration. Ending the run is the
+		// restart; the supervisor starts the daemon again.
+		Restart: func() {
+			logger.Warn("eebus2mqtt.restart_required", slog.String("reason", "certificate imported"))
+			cancel()
+		},
+		Version: version.Version,
+		Logger:  logger,
+	})
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error { return c.Run(gctx) })
+	g.Go(func() error { return webSrv.Run(gctx) })
+	return g.Wait()
 }
 
 // startMQTT retries the first broker connect with bounded backoff
