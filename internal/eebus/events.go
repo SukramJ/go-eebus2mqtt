@@ -248,6 +248,12 @@ func (c *Controller) updateBox() {
 		sort.Strings(b.UseCases)
 	}
 	c.boxMu.Lock()
+	if device == nil {
+		// A disconnected box stays known (BoxState.SKI is "empty until a
+		// box is paired"), so the coordinator can state connected=false.
+		b = c.box
+		b.Connected = false
+	}
 	c.box = b
 	c.boxMu.Unlock()
 }
@@ -330,6 +336,8 @@ func (c *Controller) onGridEvent(_ string, _ spineapi.DeviceRemoteInterface, _ s
 // updateGrid reads the grid connection point and the monitored unit of the
 // box's device only (D8); another trusted device's is logged, not read.
 func (c *Controller) updateGrid() {
+	c.gridMu.Lock()
+	defer c.gridMu.Unlock()
 	c.boxMu.Lock()
 	ski := c.box.SKI
 	c.boxMu.Unlock()
@@ -342,7 +350,8 @@ func (c *Controller) updateGrid() {
 		}
 	}
 	for _, d := range c.svc.LocalDevice().RemoteDevices() {
-		if d.Ski() == ski {
+		// without a known box nothing is "another" device yet
+		if ski == "" || d.Ski() == ski {
 			continue
 		}
 		for _, e := range d.Entities() {

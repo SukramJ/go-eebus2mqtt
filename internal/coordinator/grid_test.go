@@ -251,3 +251,49 @@ func TestBoxDocumentGrowsWithTheOffer(t *testing.T) {
 		return ok && strings.Contains(string(raw), `"grid_power"`) && strings.Contains(string(raw), `"grid_frequency"`)
 	})
 }
+
+// TestGridBoxDisconnect: a box that disconnects states connected=false, its
+// raw values are cleared, evcc reads ErrNotAvailable and its document keeps
+// the grid entities.
+func TestGridBoxDisconnect(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, hassYAML)
+	ctx := context.Background()
+	trusted := []string{boxSKI}
+	f.c.deps.TrustedBoxes = func() []string { return trusted }
+	box := linkedBox(boxSKI)
+	f.src.set(initStatus(cs.LPC), initStatus(cs.LPP), box)
+	f.src.setGrid(fullGrid())
+	f.c.publishAll(ctx)
+	f.c.syncBox(ctx)
+	offered := f.c.box.info
+
+	box.Connected = false
+	f.src.set(initStatus(cs.LPC), initStatus(cs.LPP), box)
+	f.src.setGrid(eebus.Grid{})
+	f.c.publishAll(ctx)
+	f.c.syncBox(ctx)
+	if v, _ := f.broker.val(hass.StateTopic(f.c.root, boxSKI, hass.GroupDevice, hass.KeyConnected)); v != false {
+		t.Errorf("device/connected = %v, want false", v)
+	}
+	if v, ok := f.broker.val(f.rawGrid(boxSKI, "power")); ok {
+		t.Errorf("raw power still retained: %v", v)
+	}
+	if p, _ := f.broker.retainedPayload(f.evccGrid("power")); string(p) != evcc.NotAvailable {
+		t.Errorf("evcc power = %q, want %q", p, evcc.NotAvailable)
+	}
+	if f.c.box == nil || f.c.box.info != offered {
+		t.Errorf("document changed on a disconnect: %+v, want %+v", f.c.box, offered)
+	}
+
+	// the trust is removed: everything of the box goes
+	trusted = nil
+	f.c.publishAll(ctx)
+	f.c.syncBox(ctx)
+	if p, ok := f.broker.retainedPayload(f.evccGrid("power")); ok {
+		t.Errorf("evcc power after the trust was removed: %q", p)
+	}
+	if f.c.box != nil {
+		t.Errorf("document of an untrusted box: %+v", f.c.box.info)
+	}
+}

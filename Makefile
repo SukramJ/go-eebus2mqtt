@@ -96,8 +96,9 @@ install: ## go install the binaries to $(go env GOPATH)/bin
 	$(GO) install $(GO_BUILD_FLAGS) ./cmd/eebus2mqtt
 
 .PHONY: test
-test: ## run the full test suite with race detector
+test: ## run the full test suite with race detector, then the tests it skips
 	CGO_ENABLED=1 $(GO) test -race -count=1 -timeout=60s ./...
+	$(GO) test -count=1 -timeout=60s ./internal/eebus/...
 
 .PHONY: test-cover
 test-cover: ## run tests + coverage report

@@ -72,6 +72,10 @@ type Controller struct {
 	written failsafe.Written
 	values  failsafe.Values
 
+	// gridMu serialises updateGrid: read and store are one step, so an
+	// older snapshot never overwrites a newer one.
+	gridMu sync.Mutex
+
 	boxMu sync.Mutex
 	box   BoxState
 	grid  Grid // the box's grid connection point (MGCP)
@@ -219,7 +223,6 @@ func (c *Controller) Machine() *cs.Machine { return c.m }
 // Status is the observable state of one use case at the controller's clock.
 func (c *Controller) Status(k cs.Kind) cs.Status { return c.m.Status(k, c.now()) }
 
-// Box is what the bridge knows about the connected box.
 // Grid is the snapshot of the box's grid connection point (MGCP); empty
 // while no box is connected or the box offers none.
 func (c *Controller) Grid() Grid {
@@ -236,6 +239,7 @@ func (c *Controller) MonitoredUnit() Grid {
 	return c.unit.clone()
 }
 
+// Box is what the bridge knows about the connected box.
 func (c *Controller) Box() BoxState {
 	c.boxMu.Lock()
 	defer c.boxMu.Unlock()

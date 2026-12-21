@@ -28,7 +28,7 @@ func (c *Coordinator) publishAll(ctx context.Context) {
 	}
 	now := c.deps.Now()
 	src := c.deps.Source
-	lpc, lpp, box := src.Status(cs.LPC), src.Status(cs.LPP), src.Box()
+	lpc, lpp, box := src.Status(cs.LPC), src.Status(cs.LPP), c.knownBox()
 
 	level := discovery.ConnectedBroker
 	if box.Connected {

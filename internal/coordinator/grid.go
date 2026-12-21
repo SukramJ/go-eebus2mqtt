@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
@@ -32,8 +33,9 @@ type gridState struct {
 //     evcc.NotAvailable (D2);
 //   - a key never received has no topic.
 //
-// A new box SKI evicts what was published for the old one, the evcc keys
-// included (they are not under the box prefix).
+// Another box, or the removal of the trust (knownBox), evicts what was
+// published for the old one, the evcc keys included (they are not under the
+// box prefix).
 func (c *Coordinator) publishGrid(ctx context.Context, now time.Time, box eebus.BoxState, g eebus.Grid) {
 	st := &c.grid
 	if st.ski != "" && st.ski != box.SKI {
@@ -81,6 +83,19 @@ func (c *Coordinator) publishGrid(ctx context.Context, now time.Time, box eebus.
 			c.notAvailable(ctx, topic)
 		}
 	}
+}
+
+// knownBox is the source's box. The source keeps a disconnected box; one
+// whose trust was removed is gone.
+func (c *Coordinator) knownBox() eebus.BoxState {
+	box := c.deps.Source.Box()
+	if box.Connected || c.deps.TrustedBoxes == nil {
+		return box
+	}
+	if slices.ContainsFunc(c.deps.TrustedBoxes(), func(ski string) bool { return strings.EqualFold(ski, box.SKI) }) {
+		return box
+	}
+	return eebus.BoxState{}
 }
 
 // gridOffline marks every published evcc/grid key not available; the

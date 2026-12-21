@@ -133,7 +133,7 @@ func (g *gridReader) readMeasurement(out Grid, meas *client.Measurement, ec *cli
 		if d.MeasurementId == nil {
 			continue
 		}
-		key, ok := s.key, true
+		key := s.key
 		var param *model.ElectricalConnectionParameterDescriptionDataType
 		if ec != nil {
 			if ps, err := ec.GetParameterDescriptionsForFilter(model.ElectricalConnectionParameterDescriptionDataType{
@@ -146,8 +146,8 @@ func (g *gridReader) readMeasurement(out Grid, meas *client.Measurement, ec *cli
 			if param == nil {
 				continue
 			}
-			var suffix string
-			if suffix, ok = phaseSuffix(param); !ok {
+			suffix, ok := phaseSuffix(param)
+			if !ok {
 				continue
 			}
 			key += suffix
@@ -218,9 +218,8 @@ func phaseSuffix(p *model.ElectricalConnectionParameterDescriptionDataType) (str
 	if p.AcMeasuredInReferenceTo != nil {
 		ref = *p.AcMeasuredInReferenceTo
 	}
-	switch ref {
-	case ph, model.ElectricalConnectionPhaseNameTypeNeutral, model.ElectricalConnectionPhaseNameTypeGround,
-		model.ElectricalConnectionPhaseNameTypeNone:
+	if ref == ph || ref == model.ElectricalConnectionPhaseNameTypeNeutral ||
+		ref == model.ElectricalConnectionPhaseNameTypeGround || ref == model.ElectricalConnectionPhaseNameTypeNone {
 		s, ok := single[ph]
 		return s, ok
 	}

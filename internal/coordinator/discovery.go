@@ -62,11 +62,17 @@ func (c *Coordinator) bridgeInfo() hass.BridgeInfo {
 // box SKI is trusted (configured or paired)"). Brand, model and serial
 // are only the linked box's.
 func (c *Coordinator) wantBox() hass.BoxInfo {
-	box := c.deps.Source.Box()
+	box := c.knownBox()
 	if box.SKI != "" {
 		var offered []string
+		// A disconnect empties the offer and a reconnect rebuilds it piece
+		// by piece; what the same box offered before stays, so its entities
+		// do not come and go.
+		if c.box != nil && c.box.info.SKI == box.SKI && c.box.info.Grid != "" {
+			offered = strings.Split(c.box.info.Grid, ",")
+		}
 		for k, v := range c.deps.Source.Grid() {
-			if v.Offered {
+			if v.Offered && !slices.Contains(offered, k) {
 				offered = append(offered, k)
 			}
 		}

@@ -773,6 +773,10 @@ func TestGrid_Disconnect(t *testing.T) {
 	r.waitGrid(snap, "values", validAt("power", 4200))
 
 	r.link.Unlink()
+	eventually(t, 5*time.Second, "the box known but disconnected", func() bool {
+		b := r.ctl.Box()
+		return !b.Connected && b.SKI == r.box.SKI()
+	})
 	r.waitGrid(snap, "snapshot empty after the unlink", func(g eebus.Grid) bool { return len(g) == 0 })
 	b := r.ctl.Box()
 	t.Logf("box after the unlink: %+v", b)
