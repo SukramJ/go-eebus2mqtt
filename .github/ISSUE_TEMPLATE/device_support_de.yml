@@ -1,0 +1,51 @@
+name: Geräteunterstützung (Deutsch)
+description: Ein eeBUS-Gerät oder eine seiner Funktionen wird nicht oder nur teilweise unterstützt — ein Wert fehlt, ist falsch oder erscheint als unbekannt.
+labels: [device-support]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Dieses Formular ist für eeBUS-Geräte und Funktionen, die die Bridge noch nicht gut abbildet.
+        Am meisten hilft das **unveränderte Debug-Log**, während sich die Bridge mit dem Gerät
+        verbindet, als Datei angehängt: Es zeigt, was das Gerät anbietet und sendet.
+
+        Das Log sind Rohdaten, keine Analyse: Bitte keine KI-generierten Analysen oder
+        Zuordnungsvorschläge beifügen; siehe [AI_POLICY.md](https://github.com/SukramJ/go-eebus2mqtt/blob/main/AI_POLICY.md).
+  - type: input
+    id: model
+    validations:
+      required: true
+    attributes:
+      label: eeBUS-Gerät
+      placeholder: "z. B.: Hersteller, Modell, Firmware"
+      description: Hersteller, Modell und Firmware des Geräts, wie das Gerät oder seine App sie anzeigt.
+  - type: textarea
+    id: problem
+    validations:
+      required: true
+    attributes:
+      label: Was fehlt oder falsch ist
+      description: >-
+        In Deinen eigenen Worten: Welcher Wert oder welche Funktion fehlt oder ist falsch, was hast
+        Du erwartet? Wenn Du weißt, wie die App des Geräts es anzeigt, schreib es dazu.
+  - type: input
+    id: version
+    validations:
+      required: true
+    attributes:
+      label: go-eebus2mqtt-Version
+      placeholder: 0.1.0
+  - type: textarea
+    id: raw_log
+    attributes:
+      label: Debug-Log (Datei)
+      placeholder: Log-Datei hierher ziehen.
+      description: >-
+        Debug-Logging einschalten (Add-on-Option `debug: true`, sonst `--debug` oder
+        `EEBUS_DEBUG=true`), die Bridge neu starten, damit sie sich mit dem Gerät verbindet, und
+        das Log **als Datei** anhängen, nicht gekürzt oder gefiltert.
+  - type: textarea
+    id: extra
+    attributes:
+      label: Weitere Informationen
+      description: Screenshots aus der App des Geräts, alles Weitere, was hilft.

@@ -1,0 +1,35 @@
+# Home Assistant add-on manifest for go-eebus2mqtt.
+#
+# version MUST equal the published image tag (ghcr.io/sukramj/go-eebus2mqtt-addon-{arch})
+# and is bumped in the release commit that cuts the matching git tag.
+name: go-eebus2mqtt
+version: "0.0.0"
+slug: go-eebus2mqtt
+description: >-
+  Bridges eeBUS devices to MQTT, with Home Assistant MQTT discovery.
+url: https://github.com/SukramJ/go-eebus2mqtt
+arch:
+  - amd64
+  - aarch64
+
+# Per-arch add-on image (HA base + bashio + run.sh) published by
+# .github/workflows/addon-image.yml. The Supervisor substitutes {arch}
+# (amd64/aarch64) and pulls <image>:<version>. This is distinct from the
+# distroless daemon image (ghcr.io/sukramj/go-eebus2mqtt), which runs the binary
+# directly and is NOT a valid add-on image (no run.sh to apply options).
+# Remove this key to build addon/Dockerfile locally instead.
+image: "ghcr.io/sukramj/go-eebus2mqtt-addon-{arch}"
+
+# The HA base image ships s6-overlay as its init; don't let the Supervisor
+# inject its own init on top.
+init: false
+
+# Soft dependency: use the Supervisor's MQTT broker (core-mosquitto) when present.
+services:
+  - mqtt:want
+
+options:
+  debug: false
+
+schema:
+  debug: bool

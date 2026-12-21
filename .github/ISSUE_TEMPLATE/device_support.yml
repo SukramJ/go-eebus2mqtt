@@ -1,0 +1,51 @@
+name: Device support
+description: An eeBUS device or one of its functions is not supported, or only partly — a value is missing, wrong or shown as unknown.
+labels: [device-support]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is for eeBUS devices and functions the bridge does not map well yet. What helps
+        most is the **unmodified debug log** of the bridge connecting to the device, attached as a
+        file: it shows what the device announces and sends.
+
+        The log is raw data, not an analysis: please do not add AI-generated analyses or proposed
+        mappings; see [AI_POLICY.md](https://github.com/SukramJ/go-eebus2mqtt/blob/main/AI_POLICY.md).
+  - type: input
+    id: model
+    validations:
+      required: true
+    attributes:
+      label: eeBUS device
+      placeholder: "e.g.: manufacturer, model, firmware"
+      description: The device's manufacturer, model and firmware as the device or its app shows them.
+  - type: textarea
+    id: problem
+    validations:
+      required: true
+    attributes:
+      label: What is missing or wrong
+      description: >-
+        In your own words: which value or function is missing or wrong, what you expected. If you
+        know how the device's app shows it, say so.
+  - type: input
+    id: version
+    validations:
+      required: true
+    attributes:
+      label: go-eebus2mqtt version
+      placeholder: 0.1.0
+  - type: textarea
+    id: raw_log
+    attributes:
+      label: Debug log (file)
+      placeholder: Drag-and-drop the log file here.
+      description: >-
+        Enable debug logging (add-on option `debug: true`; otherwise `--debug` or
+        `EEBUS_DEBUG=true`), restart the bridge so it connects to the device, then attach the log
+        **as a file**, not shortened or filtered.
+  - type: textarea
+    id: extra
+    attributes:
+      label: Additional information
+      description: Screenshots of the device's app, anything else that helps.
