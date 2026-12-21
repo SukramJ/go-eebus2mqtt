@@ -53,6 +53,9 @@ type Options struct {
 	// HeartbeatTimeout is the local heartbeat timeout; 0 means
 	// HeartbeatTimeout.
 	HeartbeatTimeout time.Duration
+	// ShipID is the SHIP identifier announced by mDNS; empty leaves the
+	// library's default (evcc sets it, server/eebus/eebus.go:228).
+	ShipID string
 }
 
 // Service is the bridge's eeBUS service.
@@ -93,6 +96,9 @@ func New(opts Options, reader eebusapi.ServiceReaderInterface) (*Service, error)
 	cfg.SetMdnsProviderSelection(opts.Mdns)
 	if len(opts.Interfaces) > 0 {
 		cfg.SetInterfaces(opts.Interfaces)
+	}
+	if opts.ShipID != "" {
+		cfg.SetAlternateIdentifier(opts.ShipID)
 	}
 
 	svc := service.NewService(cfg, reader)

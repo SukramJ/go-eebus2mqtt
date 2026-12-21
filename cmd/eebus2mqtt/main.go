@@ -38,10 +38,6 @@ import (
 
 const clientIDBase = "eebus2mqtt-"
 
-// errSourceNotWired is returned while the controllable-system adapter is
-// not composed here yet (see newSource).
-var errSourceNotWired = errors.New("the eeBUS adapter is not wired into the daemon yet")
-
 func main() {
 	if err := run(os.Args[1:], os.Stdout, os.Stderr); fatalErr(err) {
 		if errors.Is(err, flag.ErrHelp) {
@@ -96,10 +92,11 @@ func run(args []string, stdout, stderr io.Writer) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
-	src, err := newSource(ctx, cfg, logger)
+	src, stopSource, err := newSource(ctx, cfg, logger)
 	if err != nil {
 		return err
 	}
+	defer stopSource()
 	logger.Info("eebus2mqtt.identity", slog.String("ski", src.SKI()))
 
 	// --- Home Assistant plane ---
@@ -205,18 +202,6 @@ func run(args []string, stdout, stderr io.Writer) error {
 	go func() { _ = instance.RunStats(ctx) }()
 
 	return c.Run(ctx)
-}
-
-// newSource composes the controllable-system adapter (eebus.Controller)
-// over the eeBUS service.
-//
-// TODO(S5/S6): wire it — identity.LoadOrCreate (a credential path, owned
-// by the coordinating session), eebus.New with a service reader,
-// RegisterRemote(REMOTE_SKI, REMOTE_IP), eebus.NewController with the
-// failsafe store and the presets of cfg, Service.Start. Until then the
-// daemon stops here, before it touches the broker.
-func newSource(_ context.Context, _ *config.Config, _ *slog.Logger) (coordinator.Source, error) {
-	return nil, errSourceNotWired
 }
 
 // startMQTT retries the first broker connect with bounded backoff
