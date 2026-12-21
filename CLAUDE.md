@@ -8,10 +8,18 @@ is a member of the `go-*2mqtt` bridge family (go-mtec2mqtt, go-keba2mqtt,
 go-zendure2mqtt, …) and follows its conventions; go-mtec2mqtt is the
 reference for the repository setup (CI, release, add-on, issue forms).
 
+**Purpose** (owner, 2026-12-21): the home's side of a German §14a EnWG
+installation. The bridge is the *Controllable System* for LPC and LPP towards
+the grid operator's control box (the box is the *Energy Guard*), the
+*Monitoring Appliance* for MGCP/MPC, owns the §14a state machine (heartbeat,
+failsafe) and publishes the *effective* limit — for Home Assistant and for
+evcc's `hems: type: custom`. It replaces evcc's own `hems: type: eebus`.
+
 **Status:** scaffold, set up on 2026-12-21. Only `cmd/eebus2mqtt` (flags,
-logging, build banner) and `internal/version` exist. The eeBUS stack, the
-MQTT side and the configuration are not implemented yet; no choice of an
-eeBUS library has been made.
+logging, build banner) and `internal/version` exist. The plan and its slices
+S1–S14 are in [`notes/2026-12-21-plan.md`](notes/2026-12-21-plan.md); the
+library choice is enbility eebus-go / ship-go / spine-go, upstream, with a
+spine-go fix pinned per [`notes/fork-diff-facts.md`](notes/fork-diff-facts.md).
 
 ## Key Characteristics
 
@@ -36,14 +44,80 @@ A statement about eeBUS (SHIP/SPINE) behaviour, a device's behaviour or
 Home Assistant discovery that lands in this repo — a comment, a docstring,
 a `changelog.md` line — is cited later as fact. It comes from the
 specification, a recorded device exchange or the library source, with the
-source named; anything else is labelled unverified. The model split and the
-sub-agent rules of the family (go-fabric's and go-mtec2mqtt's `CLAUDE.md`)
-apply here as well.
+source named; anything else is labelled unverified.
+
+The reference sources of this repository, strongest first:
+
+1. **The EEBus specifications** in `spec/` (LPC, LPP, MGCP, MPC use-case and
+   test specifications, SHIP, SPINE, the SHIP Pairing Service). Licensed
+   from the EEBus Initiative e.V. and **git-ignored**; see
+   [EEBus specifications: terms of use](#eebus-specifications-terms-of-use).
+2. **The library source** at its tag: enbility eebus-go v0.8.0, ship-go
+   v0.7.0, spine-go v0.8.0 (and the pinned spine-go fix).
+3. **evcc** (`evcc-io/evcc`), named with the commit it was read at — the
+   reference for behaviour against real control boxes, never above the
+   specification.
+4. **A recorded device exchange** (a SHIP/SPINE trace), once one exists.
+
+The fact notes [`notes/lpc-lpp-facts.md`](notes/lpc-lpp-facts.md) and
+[`notes/fork-diff-facts.md`](notes/fork-diff-facts.md) hold what was read
+from these, with the source per row; a comment or `changelog.md` line cites
+the fact note or the source directly.
+
+### EEBus specifications: terms of use
+
+The specifications are © EEBus Initiative e.V. (Cologne) and used under its
+Terms of Use (eebus.org). Binding for every session and every agent:
+
+- Using the information and building this bridge on it is allowed.
+- The files in `spec/` are **never** committed, uploaded, attached, pasted
+  into an issue or pull request, or sent to any external service.
+- Nothing from them is published changed, edited or as a distorting
+  extract: a quote is verbatim, short (one requirement sentence at most),
+  in quotation marks, with document, version and section or requirement ID.
+  Everything else is written in our own words and marked as our reading.
+- A note that rests on the specifications says so at the top: the
+  specifications are © EEBus Initiative e.V., not included here, obtainable
+  from eebus.org, and the note is our reading.
+
+## Which model does which work
+
+The family's split applies unchanged: go-mtec2mqtt's `CLAUDE.md`,
+[Which model does which work](https://github.com/SukramJ/go-mtec2mqtt/blob/main/CLAUDE.md#which-model-does-which-work),
+set by the owner on 2026-10-10 and re-cut on 2026-11-15. Read here:
+"`registers.yaml`, a recorded device response or go-hamqtt" becomes "the
+EEBus specifications, the library source at its tag, evcc at its commit, a
+recorded device exchange or go-hamqtt at its tag". **Fable** plans, reads
+the reference and judges; **Opus** coordinates, implements and reviews;
+**Sonnet** does what a test or formatter checks at once; **Haiku** returns
+lists. Every reference statement comes from Fable.
+
+## Sub-Agent Delegation
+
+As in go-mtec2mqtt. The agents in `.claude/agents/` carry the defaults:
+
+| Agent | Default model | Use for |
+|---|---|---|
+| `impl` | Opus | scoped implementation with a stated acceptance command |
+| `guard` | Sonnet | tests from a caller-written guard spec, plus the bite proof |
+| `sweep` | Haiku | read-only inventories and grep sweeps, high fan-out |
+| `hunt` | Fable | adversarial read-only defect hunt, ranked candidates |
+
+Never delegated to an agent, implemented in the coordinating session: the
+eeBUS semantics (the §14a state machine in `internal/cs`, the use-case
+mapping of LPC, LPP, MGCP and MPC), the topic layout (mqtt-smarthome 2.0,
+ADR 0083, and the evcc profile), and credential handling (certificate,
+private key, trust store, MQTT and web passwords). *Which* guard gets built
+is Fable's. CPU-bound fan-out is sized from the host and pinned
+(`GOMAXPROCS=<share> go test -p <share> …`); no sub-agent runs `make check`.
 
 ## Repository Structure
 
 ```
 cmd/eebus2mqtt/        daemon entry point (main.go)
+notes/                 plan (YYYY-MM-DD-topic.md) and fact notes (*-facts.md)
+spec/                  EEBus specifications — local only, git-ignored, never published
+.claude/agents/        impl, guard, sweep, hunt (adapted from go-mtec2mqtt)
 internal/version/      build-info package (Version/Commit/BuildDate, set via ldflags)
 addon/                 Home Assistant add-on packaging (Dockerfile, config.yaml, DOCS.md, CHANGELOG.md)
 script/                run.sh (add-on entrypoint), extract-release-notes.sh
