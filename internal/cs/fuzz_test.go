@@ -20,7 +20,8 @@ var allowed = map[State]map[State]bool{
 
 // FuzzInvariants drives the machine with random inputs and checks the
 // invariants of plan §4 after every one: the effective limit is never
-// negative; in init and failsafe it is the failsafe limit; a NACK never
+// negative; in init and failsafe it is the failsafe limit, or a stricter
+// test limit; a NACK never
 // changes the stored limit; states change only along the table; failsafe
 // is never left for unlimited_autonomous before the failsafe duration
 // minimum; after a tick no deadline lies in the past (C4).
@@ -36,7 +37,7 @@ func FuzzInvariants(f *testing.F) {
 		failsafeSince := [2]time.Time{}
 
 		for i := 0; i+1 < len(ops); i += 2 {
-			op, arg := ops[i]%7, ops[i+1]
+			op, arg := ops[i]%8, ops[i+1]
 			k := Kind(arg & 1)
 			now = now.Add(time.Duration(arg) * 7 * time.Second)
 			value := float64(int(arg)-20) * 100 // includes negatives
@@ -74,6 +75,8 @@ func FuzzInvariants(f *testing.F) {
 				}
 			case 6:
 				m.TakeDeactivations()
+			case 7:
+				m.SetTestLimit(k, value, now.Add(time.Duration(arg)*time.Minute), now)
 			}
 
 			check(t, m, now, &prev, &failsafeSince)
@@ -94,15 +97,19 @@ func check(t *testing.T, m *Machine, now time.Time, prev *[2]State, failsafeSinc
 			if ok {
 				want = Effective{Active: true, Value: fs}
 			}
-			if st.Effective != want {
-				t.Fatalf("%s in %s: effective %+v, want failsafe %+v", kk, st.State, st.Effective, want)
+			// never looser than the failsafe limit; only a test limit
+			// may tighten it (F6)
+			if st.TestLimit == nil && st.Effective != want ||
+				st.TestLimit != nil && ok && (!st.Effective.Active || st.Effective.Value > fs) {
+				t.Fatalf("%s in %s: effective %+v, failsafe %+v, test %v", kk, st.State, st.Effective, want, st.TestLimit)
 			}
 		}
 		if p := prev[kk]; p != st.State {
 			if !allowed[p][st.State] {
 				t.Fatalf("%s: %s → %s not in the table", kk, p, st.State)
 			}
-			if p == Failsafe && st.State == UnlimitedAutonomous &&
+			// T6c: without heartbeat, never before the minimum (T5 may, F1)
+			if p == Failsafe && st.State == UnlimitedAutonomous && !m.heartbeatOK(now) &&
 				st.Since.Sub(failsafeSince[kk]) < m.cfg.FailsafeDuration {
 				t.Fatalf("%s left failsafe after %s < minimum %s", kk, st.Since.Sub(failsafeSince[kk]), m.cfg.FailsafeDuration)
 			}

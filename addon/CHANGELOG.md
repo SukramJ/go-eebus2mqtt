@@ -32,6 +32,7 @@
   System — init, limited, unlimited/controlled, failsafe,
   unlimited/autonomous — with the verdicts on limit and failsafe writes,
   after the table in `notes/2026-12-21-plan.md` §4. Timer rules fire at
-  their deadline; failsafe is held at least for the failsafe duration
-  minimum and, by default, until the heartbeat returns. Not wired to
-  eeBUS yet.
+  their deadline. Without heartbeat, failsafe is held at least for the
+  failsafe duration minimum and, by default, until the heartbeat returns;
+  with the heartbeat back but no limit it is released after 120 s, as
+  evcc does. Not wired to eeBUS yet.

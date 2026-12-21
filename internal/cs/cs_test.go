@@ -18,6 +18,8 @@ import (
 const (
 	specHeartbeatTimeout = 120 * time.Second
 	specReleaseTimeout   = 120 * time.Second
+	// evcc's limit-write window, 5 s above the specification's 60 s (C1).
+	specLimitWriteWindow = 65 * time.Second
 )
 
 var t0 = time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
@@ -171,17 +173,55 @@ func failsafe(t *testing.T, c Config) (*harness, time.Time) {
 	return h, entered
 }
 
-// T5 with T6c: heartbeat back without a limit releases after 120 s, but
-// never before the failsafe duration minimum has elapsed.
-func TestT5HeartbeatBackReleasesOnlyAfterTheDurationMinimum(t *testing.T) {
+// T5, [LPC-921]: heartbeat back without a limit releases 120 s after its
+// return, also before the failsafe duration minimum (owner, F1).
+func TestT5HeartbeatBackReleasesAfter120s(t *testing.T) {
 	h, entered := failsafe(t, cfg())
-	h.m.Heartbeat(entered.Add(time.Minute))
-	h.want(LPC, entered.Add(3*time.Minute), Failsafe, fs4200) // 120 s back, minimum not elapsed
-	keepAlive(h, entered.Add(time.Minute), entered.Add(2*time.Hour))
-	h.want(LPC, entered.Add(2*time.Hour), UnlimitedAutonomous, none)
+	back := entered.Add(time.Minute)
+	keepAlive(h, back, back.Add(time.Minute))
+	if d, _ := h.m.NextDeadline(back.Add(time.Minute)); !d.Equal(back.Add(specReleaseTimeout)) {
+		t.Fatalf("NextDeadline %v, want heartbeat return + 120s", d)
+	}
+	h.want(LPC, back.Add(specReleaseTimeout-time.Millisecond), Failsafe, fs4200)
+	h.want(LPC, back.Add(specReleaseTimeout), UnlimitedAutonomous, none)
 }
 
-// keepAlive sends heartbeats every 60 s in [from, to].
+// T5: the release clock starts again when the heartbeat goes missing in
+// between (the "returned" mark is cleared, evcc eebus.go:275-278).
+func TestT5ReturnMarkClearedOnHeartbeatLoss(t *testing.T) {
+	h, entered := failsafe(t, cfg())
+	a := entered.Add(time.Minute)
+	h.m.Heartbeat(a)
+	h.m.Tick(a.Add(specHeartbeatTimeout)) // lost again
+	b := a.Add(10 * time.Minute)
+	h.m.Heartbeat(b)
+	h.want(LPC, b.Add(time.Minute), Failsafe, fs4200)
+}
+
+// F2: a gap no tick observed is still taken as failsafe when the next
+// heartbeat arrives.
+func TestUnobservedHeartbeatGapEntersFailsafe(t *testing.T) {
+	h := limited(t, cfg())
+	h.m.Heartbeat(at(300 * time.Second))
+	st := h.m.Status(LPC, at(300*time.Second))
+	if st.State != Failsafe || st.Effective != fs4200 {
+		t.Fatalf("state %s effective %+v, want failsafe", st.State, st.Effective)
+	}
+	if want := at(time.Second).Add(specHeartbeatTimeout); !st.Since.Equal(want) {
+		t.Fatalf("failsafe since %v, want last heartbeat + 120s %v", st.Since, want)
+	}
+}
+
+// T4, C4: evaluated late, failsafe still begins at last heartbeat + 120 s.
+func TestT4FailsafeBeginsAtTheDeadlineWhenEvaluatedLate(t *testing.T) {
+	h := limited(t, cfg())
+	h.m.Tick(at(200 * time.Second))
+	if got, want := h.m.Status(LPC, at(200*time.Second)).Since, at(time.Second).Add(specHeartbeatTimeout); !got.Equal(want) {
+		t.Fatalf("failsafe since %v, want %v", got, want)
+	}
+}
+
+// keepAlive sends heartbeats every 60 s in [from, to], in order.
 func keepAlive(h *harness, from, to time.Time) {
 	for t := from; !t.After(to); t = t.Add(time.Minute) {
 		h.m.Heartbeat(t)
@@ -252,7 +292,7 @@ func TestT9T10ActivationAndRelease(t *testing.T) {
 	h.want(LPC, at(32*time.Second), Limited, Effective{Active: true, Value: 4500})
 }
 
-// T11, CSTransition4_001: an elapsed duration releases and is stated
+// T11, CSTransition6_001: an elapsed duration releases and is stated
 // deactivated; every received limit restarts the clock.
 func TestT11DurationExpiry(t *testing.T) {
 	h := start(t, cfg())
@@ -264,6 +304,9 @@ func TestT11DurationExpiry(t *testing.T) {
 	h.want(LPC, at(110*time.Second), Limited, Effective{Active: true, Value: 5000})
 	if d, _ := h.m.NextDeadline(at(52 * time.Second)); !d.Equal(at(111 * time.Second)) {
 		t.Fatalf("NextDeadline %v, want +111s", d)
+	}
+	if u := h.m.Status(LPC, at(52*time.Second)).Until; !u.Equal(at(111 * time.Second)) {
+		t.Fatalf("Until %v, want +111s", u)
 	}
 	h.want(LPC, at(111*time.Second), UnlimitedControlled, none)
 	if got := h.m.TakeDeactivations(); got[LPC] != 5000 {
@@ -313,7 +356,8 @@ func TestActiveLPPLimitWithoutNominalMaxIsDenied(t *testing.T) {
 	}
 }
 
-// Verdicts "while controlled" (CSLimited_002) and the 65 s window (CSFS_001, C1).
+// Verdicts "while controlled" (CSLimited_002) and the 65 s window from
+// unlimited_autonomous (NT_CSUnlAuto_001, C1).
 func TestLimitWriteWindow(t *testing.T) {
 	h := limited(t, cfg())
 	if v := h.m.ApproveLimit(LPC, active(4000), at(91*time.Second)); !v.Accept {
@@ -323,8 +367,13 @@ func TestLimitWriteWindow(t *testing.T) {
 	h = autonomous(t)
 	hb := at(3 * time.Minute)
 	h.m.Heartbeat(hb)
-	if v := h.m.ApproveLimit(LPC, active(4000), hb.Add(LimitWriteWindow)); !v.Accept {
+	if v := h.m.ApproveLimit(LPC, active(4000), hb.Add(specLimitWriteWindow)); !v.Accept {
 		t.Fatalf("not controlled, at the window's end: %+v", v)
+	}
+	h = autonomous(t)
+	h.m.Heartbeat(hb)
+	if v := h.m.ApproveLimit(LPC, active(4000), hb.Add(specLimitWriteWindow+time.Millisecond)); v.Accept {
+		t.Fatalf("not controlled, after the window: %+v", v)
 	}
 	h = autonomous(t)
 	h.m.Heartbeat(hb)
@@ -383,4 +432,71 @@ func TestTestLimitOnlyTightens(t *testing.T) {
 	h = autonomous(t)
 	h.m.SetTestLimit(LPC, 2000, at(10*time.Minute), at(3*time.Minute))
 	h.want(LPC, at(4*time.Minute), UnlimitedAutonomous, Effective{Active: true, Value: 2000})
+}
+
+// Verdict "invalid": a NACK outside the window does not count as written.
+func TestNACKOutsideTheWindowDoesNotCount(t *testing.T) {
+	h := autonomous(t)
+	hb := at(3 * time.Minute)
+	h.m.Heartbeat(hb)
+	h.m.ApproveLimit(LPC, active(-1), hb.Add(90*time.Second))
+	h.want(LPC, hb.Add(90*time.Second), UnlimitedAutonomous, none)
+}
+
+// The C6 NACK counts as written like an invalid one (evcc events.go:234-237).
+func TestNoNominalMaxNACKCountsAsWritten(t *testing.T) {
+	c := cfg()
+	c.ProductionNominalMax = 0
+	h := start(t, c)
+	h.m.Heartbeat(at(time.Second))
+	h.m.ApproveLimit(LPP, active(3000), at(2*time.Second))
+	h.want(LPP, at(2*time.Second), UnlimitedControlled, none)
+}
+
+// F8: an active LPP limit with duration 0 is a deactivation and accepted
+// without a nominal max.
+func TestLPPZeroDurationAcceptedWithoutNominalMax(t *testing.T) {
+	c := cfg()
+	c.ProductionNominalMax = 0
+	h := start(t, c)
+	h.m.Heartbeat(at(time.Second))
+	if v := h.write(LPP, Limit{Value: 3000, Active: true, HasDuration: true}, at(2*time.Second)); !v.Accept {
+		t.Fatalf("verdict %+v", v)
+	}
+	h.want(LPP, at(2*time.Second), UnlimitedControlled, none)
+}
+
+// A stored active LPP limit is never applied without a nominal max, even if
+// it arrives without an approval (evcc eebus.go:394-396).
+func TestLPPLimitNotAppliedWithoutNominalMax(t *testing.T) {
+	c := cfg()
+	c.ProductionNominalMax = 0
+	h := start(t, c)
+	h.m.Heartbeat(at(time.Second))
+	h.m.LimitReceived(LPP, active(3000), at(2*time.Second))
+	h.want(LPP, at(2*time.Second), UnlimitedControlled, none)
+}
+
+// F7: invalid failsafe values change nothing.
+func TestSetFailsafeRefusesInvalidValues(t *testing.T) {
+	h := start(t, cfg())
+	for _, tc := range []struct {
+		c float64
+		p *float64
+		d time.Duration
+	}{{-5, nil, 2 * time.Hour}, {3000, ptr(-1.0), 2 * time.Hour}, {3000, nil, time.Hour}} {
+		if h.m.SetFailsafe(tc.c, tc.p, tc.d, at(time.Second)) {
+			t.Errorf("accepted %+v", tc)
+		}
+	}
+	h.want(LPC, at(time.Second), Init, fs4200)
+}
+
+// F6: the test limit tightens below the failsafe limit, never above it.
+func TestTestLimitInFailsafe(t *testing.T) {
+	h := start(t, cfg())
+	h.m.SetTestLimit(LPC, 1000, at(time.Minute), t0)
+	h.want(LPC, at(time.Second), Init, Effective{Active: true, Value: 1000})
+	h.m.SetTestLimit(LPC, 9000, at(time.Minute), at(2*time.Second))
+	h.want(LPC, at(3*time.Second), Init, fs4200)
 }

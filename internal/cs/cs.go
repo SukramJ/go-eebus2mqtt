@@ -118,8 +118,10 @@ type Status struct {
 	State       State
 	Since       time.Time
 	Effective   Effective
-	Stored      Limit // the box's limit as stored
-	Applied     bool  // the stored limit is in force
+	Stored      Limit     // the box's limit as stored
+	StoredAt    time.Time // when it was received
+	Until       time.Time // end of its duration; zero without one
+	Applied     bool      // the stored limit is in force
 	Failsafe    *float64
 	Duration    time.Duration // failsafe duration minimum
 	Heartbeat   time.Time     // last heartbeat, zero if none
@@ -169,6 +171,9 @@ func New(cfg Config, now time.Time) *Machine {
 func (m *Machine) Heartbeat(now time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	// Evaluate the gap first: a missing heartbeat no tick observed must
+	// still be taken (T4) before this heartbeat ends it.
+	m.evaluate(now)
 	if !m.heartbeatOK(now) {
 		m.heartbeatFrom = now
 	}
@@ -196,7 +201,9 @@ func (m *Machine) ApproveLimit(k Kind, l Limit, now time.Time) Verdict {
 	switch {
 	case invalid(l.Value):
 		v = Verdict{Reason: ReasonInvalidLimit}
-	case k == LPP && l.Active && m.cfg.ProductionNominalMax <= 0:
+	// C6; an active limit with duration 0 is a deactivation (facts §2) and
+	// is accepted (owner, 2026-12-21, F8).
+	case k == LPP && l.Active && !(l.HasDuration && l.Duration == 0) && m.cfg.ProductionNominalMax <= 0:
 		v = Verdict{Reason: ReasonNoNominalMax}
 	case !m.acceptsLimitWrite(uc, now):
 		v = Verdict{Reason: ReasonNoPrecedingHeartbeat}
@@ -278,18 +285,26 @@ func (m *Machine) ApproveConfig(w ConfigWrite, now time.Time) ConfigVerdict {
 }
 
 // SetFailsafe replaces the failsafe values in force, after the adapter has
-// stored what the box wrote. In init and failsafe the new limit applies at once.
-func (m *Machine) SetFailsafe(consumption float64, production *float64, duration time.Duration, now time.Time) {
+// stored what the box wrote. In init and failsafe the new limit applies at
+// once. Invalid values are refused and change nothing (evcc drops them too,
+// hems/eebus/events.go).
+func (m *Machine) SetFailsafe(consumption float64, production *float64, duration time.Duration, now time.Time) bool {
+	if invalid(consumption) || production != nil && invalid(*production) ||
+		duration < MinFailsafeDuration || duration > MaxFailsafeDuration {
+		return false
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.cfg.FailsafeConsumption = consumption
 	m.cfg.FailsafeProduction = production
 	m.cfg.FailsafeDuration = duration
 	m.evaluate(now)
+	return true
 }
 
 // SetTestLimit sets a simulated limit until until (D8). It only ever
-// tightens: the effective limit is the stricter of the real and the test one.
+// tightens: the effective limit is the stricter of the real and the test
+// one, in every state — in init and failsafe too (owner, 2026-12-21, F6).
 func (m *Machine) SetTestLimit(k Kind, value float64, until, now time.Time) bool {
 	if invalid(value) || !until.After(now) {
 		return false
@@ -342,12 +357,19 @@ func (m *Machine) Status(k Kind, now time.Time) Status {
 	s := Status{
 		Kind: k, State: uc.state, Since: uc.since,
 		Effective: m.effective(uc, now),
-		Stored:    uc.stored, Applied: uc.applied,
+		Stored:    uc.stored, StoredAt: uc.storedAt, Applied: uc.applied,
 		Duration:  m.cfg.FailsafeDuration,
 		Heartbeat: m.lastHeartbeat, LastVerdict: uc.verdict,
 	}
 	if fs, ok := m.failsafeLimit(k); ok {
 		s.Failsafe = &fs
+	}
+	if uc.stored.HasDuration && uc.stored.Duration > 0 {
+		start := uc.storedAt
+		if uc.applied {
+			start = uc.appliedSince
+		}
+		s.Until = start.Add(uc.stored.Duration)
 	}
 	if uc.testValue != nil && now.Before(uc.testUntil) {
 		v := *uc.testValue
@@ -376,12 +398,11 @@ func (m *Machine) NextDeadline(now time.Time) (time.Time, bool) {
 		case Init:
 			add(uc.since.Add(ReleaseTimeout))
 		case Failsafe:
-			minEnd := uc.since.Add(m.cfg.FailsafeDuration)
 			switch {
 			case hb && !m.returnedAt.IsZero():
-				add(later(m.returnedAt.Add(ReleaseTimeout), minEnd))
+				add(m.returnedAt.Add(ReleaseTimeout))
 			case !hb && m.cfg.ExitAfterDuration:
-				add(minEnd)
+				add(uc.since.Add(m.cfg.FailsafeDuration))
 			}
 		case Limited:
 			if uc.stored.HasDuration && uc.stored.Duration > 0 {
@@ -451,15 +472,18 @@ func (m *Machine) updateState(uc *useCase, hb bool, now time.Time) bool {
 
 	if uc.state.failsafe() {
 		written := m.follows(uc)
-		minElapsed := !now.Before(uc.since.Add(m.cfg.FailsafeDuration))
 		switch {
 		case written: // T2
 		case uc.state == Init && !now.Before(uc.since.Add(ReleaseTimeout)): // T3
-		// T5, held at least for the failsafe duration minimum (T6c).
+		// T5: heartbeat back for 120 s without a limit; [LPC-921] permits
+		// this before the failsafe duration minimum, as evcc does (owner,
+		// 2026-12-21, F1).
 		case uc.state == Failsafe && hb && !m.returnedAt.IsZero() &&
-			!now.Before(m.returnedAt.Add(ReleaseTimeout)) && minElapsed:
-		// T6b, only with the switch (D4); T6 otherwise.
-		case uc.state == Failsafe && !hb && m.cfg.ExitAfterDuration && minElapsed:
+			!now.Before(m.returnedAt.Add(ReleaseTimeout)):
+		// T6b, only with the switch (D4) and never before the failsafe
+		// duration minimum (T6c); T6 otherwise.
+		case uc.state == Failsafe && !hb && m.cfg.ExitAfterDuration &&
+			!now.Before(uc.since.Add(m.cfg.FailsafeDuration)):
 		default:
 			return false
 		}
@@ -491,8 +515,10 @@ func (m *Machine) applyLimit(uc *useCase, now time.Time) {
 		switch {
 		case !uc.stored.Active: // T10
 			uc.applied = false
+		// T11; at the deadline itself (evcc: strictly after, on its 10 s
+		// loop), so the tick at NextDeadline takes it (C4).
 		case uc.stored.HasDuration && uc.stored.Duration > 0 &&
-			!now.Before(uc.appliedSince.Add(uc.stored.Duration)): // T11
+			!now.Before(uc.appliedSince.Add(uc.stored.Duration)):
 			uc.applied = false
 			m.deactivate(uc)
 		}
@@ -513,7 +539,7 @@ func (m *Machine) set(uc *useCase, s State, now time.Time) {
 // deactivate marks the stored limit inactive and without duration, to be
 // stated so to the box.
 func (m *Machine) deactivate(uc *useCase) {
-	if uc.stored.Active || uc.stored.HasDuration {
+	if uc.stored.Active || uc.stored.Duration > 0 {
 		uc.stored.Active, uc.stored.Duration, uc.stored.HasDuration = false, 0, false
 		uc.deactivated = true
 	}
@@ -547,11 +573,4 @@ func (m *Machine) effective(uc *useCase, now time.Time) Effective {
 
 func invalid(v float64) bool {
 	return math.IsNaN(v) || math.IsInf(v, 0) || v < 0
-}
-
-func later(a, b time.Time) time.Time {
-	if a.After(b) {
-		return a
-	}
-	return b
 }
