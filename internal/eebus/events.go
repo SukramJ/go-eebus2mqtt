@@ -4,6 +4,7 @@
 package eebus
 
 import (
+	"cmp"
 	"log/slog"
 	"maps"
 	"math"
@@ -12,11 +13,13 @@ import (
 	"time"
 
 	eebusapi "github.com/enbility/eebus-go/api"
+	"github.com/enbility/eebus-go/features/client"
 	ucapi "github.com/enbility/eebus-go/usecases/api"
 	"github.com/enbility/eebus-go/usecases/cs/lpc"
 	"github.com/enbility/eebus-go/usecases/cs/lpp"
 	spineapi "github.com/enbility/spine-go/api"
 	"github.com/enbility/spine-go/model"
+	"github.com/enbility/spine-go/spine"
 
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
 )
@@ -45,9 +48,9 @@ func (c *Controller) onEvent(ski string, _ spineapi.DeviceRemoteInterface, _ spi
 	// both use cases raise it for a duration write and both must answer
 	// (notes/lpc-lpp-facts.md §3)
 	case lpc.ConfigurationWriteApprovalRequired:
-		c.approveConfigs(c.lpc.PendingDeviceConfigurations(), c.lpc.ApproveOrDenyDeviceConfiguration)
+		c.approveConfigs(cs.LPC, ski, c.lpc.PendingDeviceConfigurations(), c.lpc.ApproveOrDenyDeviceConfiguration)
 	case lpp.ConfigurationWriteApprovalRequired:
-		c.approveConfigs(c.lpp.PendingDeviceConfigurations(), c.lpp.ApproveOrDenyDeviceConfiguration)
+		c.approveConfigs(cs.LPP, ski, c.lpp.PendingDeviceConfigurations(), c.lpp.ApproveOrDenyDeviceConfiguration)
 	case lpc.DataUpdateFailsafeConsumptionActivePowerLimit:
 		c.takeOverFailsafe(failsafeConsumption)
 	case lpp.DataUpdateFailsafeProductionActivePowerLimit:
@@ -97,14 +100,20 @@ func (c *Controller) approveLimits(k cs.Kind, ski string) {
 			continue
 		}
 		now := c.now()
+		st := c.m.Status(k, now)
 		v := c.m.ApproveLimit(k, l, now)
+		// before the answer: the library applies an accepted write as soon
+		// as it is approved, and the change it causes must follow its verdict
+		c.recordVerdict(VerdictRecord{
+			Kind: k, At: now, Verdict: v, Limit: l,
+			SKI: ski, State: st.State, Effective: st.Effective,
+		})
 		c.approveOrDenyLimit(k, counter, v)
 		c.stateMu.Unlock()
 
 		c.log.Debug("eebus: limit write answered", "kind", k.String(), "msg", uint64(counter),
 			"value", l.Value, "active", l.Active, "duration", l.Duration, "has_duration", l.HasDuration,
 			"accept", v.Accept, "reason", v.Reason)
-		c.recordVerdict(VerdictRecord{Kind: k, At: now, Verdict: v, Limit: l})
 	}
 }
 
@@ -112,7 +121,7 @@ func (c *Controller) approveLimits(k cs.Kind, ski string) {
 // raw message; without it, the upstream pending value.
 func (c *Controller) pendingOf(k cs.Kind, ski string, counter model.MsgCounterType, upstream ucapi.LoadLimit) cs.Limit {
 	fallback := fallbackLimit(k, upstream.Value, upstream.IsActive, upstream.Duration)
-	_, id, err := limitID(c.entity, k)
+	lc, id, err := limitID(c.entity, k)
 	if err != nil {
 		c.log.Warn("eebus: pending limit: falling back to the upstream value", "kind", k.String(), "error", err)
 		return fallback
@@ -128,6 +137,11 @@ func (c *Controller) pendingOf(k cs.Kind, ski string, counter model.MsgCounterTy
 	if err != nil {
 		c.log.Warn("eebus: pending limit: stored limit unreadable", "kind", k.String(), "error", err)
 		stored = cs.Limit{Value: math.NaN()}
+	}
+	if partial {
+		if d, err := lc.GetLimitDataForId(id); err == nil && d != nil {
+			item.Value = mergeNumber(item.Value, d.Value)
+		}
 	}
 	return pendingLimit(k, item, partial, deletesPeriod, stored)
 }
@@ -168,12 +182,20 @@ func (c *Controller) flush() {
 // approveConfigs answers pending device configuration writes, oldest first
 // (evcc: hems/eebus/events.go:284-285), on the interface that raised them.
 func (c *Controller) approveConfigs(
+	k cs.Kind, ski string,
 	pending map[model.MsgCounterType][]ucapi.PendingDeviceConfiguration,
 	answer func(model.MsgCounterType, bool, string),
 ) {
 	for _, counter := range slices.Sorted(maps.Keys(pending)) {
 		w := configWrite(pending[counter])
-		v := c.m.ApproveConfig(w, c.now())
+		now := c.now()
+		st := c.m.Status(k, now)
+		v := c.m.ApproveConfig(w, now)
+		c.recordVerdict(VerdictRecord{
+			Kind: k, At: now, Verdict: v.Verdict,
+			SKI: ski, State: st.State, Effective: st.Effective,
+			Config: true, Write: w,
+		})
 		if v.ClampDuration {
 			// above the maximum the maximum becomes the failsafe duration
 			// minimum (evcc: hems/eebus/events.go:304-309); persisted like
@@ -181,7 +203,7 @@ func (c *Controller) approveConfigs(
 			c.clampDuration()
 		}
 		answer(counter, v.Accept, v.Reason)
-		c.log.Debug("eebus: configuration write answered", "msg", uint64(counter),
+		c.log.Debug("eebus: configuration write answered", "kind", k.String(), "msg", uint64(counter),
 			"accept", v.Accept, "reason", v.Reason, "clamp", v.ClampDuration)
 	}
 }
@@ -246,6 +268,7 @@ func (c *Controller) updateBox() {
 			}
 		}
 		sort.Strings(b.UseCases)
+		c.readClassification(device, &b)
 	}
 	c.boxMu.Lock()
 	if device == nil {
@@ -253,9 +276,66 @@ func (c *Controller) updateBox() {
 		// box is paired"), so the coordinator can state connected=false.
 		b = c.box
 		b.Connected = false
+	} else if c.box.SKI == b.SKI {
+		// What the box said before stays until it says it again: a
+		// reconnect is a new remote device without data.
+		b.Brand = cmp.Or(b.Brand, c.box.Brand)
+		b.Model = cmp.Or(b.Model, c.box.Model)
+		b.Serial = cmp.Or(b.Serial, c.box.Serial)
+		b.ShipID = c.box.ShipID
 	}
 	c.box = b
 	c.boxMu.Unlock()
+}
+
+// readClassification fills brand, model and serial from the manufacturer
+// data on the box's device information entity — the fields spine-go states
+// them in for its own devices (spine-go: spine/device_local.go:581-592) —
+// and asks for the data while it is missing. No use case of the bridge
+// reads it; the answer comes back as a data change (boxWatcher).
+func (c *Controller) readClassification(device spineapi.DeviceRemoteInterface, b *BoxState) {
+	e := device.Entity([]model.AddressEntityType{model.AddressEntityType(spine.DeviceInformationEntityId)})
+	if e == nil {
+		return
+	}
+	dc, err := client.NewDeviceClassification(c.entity, e)
+	if err != nil {
+		c.log.Debug("eebus: the box offers no device classification", "ski", b.SKI, "error", err)
+		return
+	}
+	d, err := dc.GetManufacturerDetails()
+	if err != nil {
+		if _, err := dc.RequestManufacturerDetails(); err != nil {
+			c.log.Debug("eebus: requesting the manufacturer data failed", "ski", b.SKI, "error", err)
+		}
+		return
+	}
+	b.Brand = cmp.Or(str(d.BrandName), str(d.VendorName))
+	b.Model = cmp.Or(str(d.DeviceName), str(d.DeviceCode))
+	b.Serial = str(d.SerialNumber)
+}
+
+func str[T ~string](p *T) string {
+	if p == nil {
+		return ""
+	}
+	return string(*p)
+}
+
+// boxWatcher takes the manufacturer data a remote device sent.
+type boxWatcher struct{ c *Controller }
+
+var _ spineapi.EventHandlerInterface = boxWatcher{}
+
+func (w boxWatcher) HandleEvent(p spineapi.EventPayload) {
+	c := w.c
+	if p.EventType != spineapi.EventTypeDataChange || p.ChangeType != spineapi.ElementChangeUpdate ||
+		p.Function != model.FunctionTypeDeviceClassificationManufacturerData || !c.enter() {
+		return
+	}
+	defer c.inflight.Done()
+	c.updateBox()
+	c.notify()
 }
 
 // isEnergyGuard reports whether a remote device announces LPC or LPP in the

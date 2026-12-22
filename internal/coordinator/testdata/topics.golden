@@ -8,6 +8,7 @@ eebus/status/0123456789abcdef0123456789abcdef01234567/cs/test_limit_active q0 r=
 eebus/status/0123456789abcdef0123456789abcdef01234567/cs/test_limit q0 r=true {"val":0,"ts":1797847200000,"lc":1797847200000}
 eebus/status/0123456789abcdef0123456789abcdef01234567/cs/test_limit_lpp q0 r=true {"val":0,"ts":1797847200000,"lc":1797847200000}
 eebus/status/0123456789abcdef0123456789abcdef01234567/cs/trace q0 r=true {"val":false,"ts":1797847200000,"lc":1797847200000}
+eebus/status/0123456789abcdef0123456789abcdef01234567/cs/limit_log_ok q0 r=true {"val":true,"ts":1797847200000,"lc":1797847200000}
 eebus/status/0123456789abcdef0123456789abcdef01234567/lpc/state q0 r=true {"val":"init","ts":1797847200000,"lc":1797847200000}
 eebus/status/0123456789abcdef0123456789abcdef01234567/lpc/effective_limit q0 r=true {"val":4200,"ts":1797847200000,"lc":1797847200000}
 eebus/status/0123456789abcdef0123456789abcdef01234567/lpc/limit q0 r=true {"val":0,"ts":1797847200000,"lc":1797847200000}

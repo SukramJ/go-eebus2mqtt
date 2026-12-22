@@ -1,8 +1,8 @@
 # GitHub Actions CI for go-eebus2mqtt.
 #
-# Four jobs: lint (gofumpt + go vet), test (matrix across the OS
+# Five jobs: lint (gofumpt + go vet), test (matrix across the OS
 # triplet the daemon supports — race detector on, so CGo enabled for
-# this single step), build (sanity-check that the binary produces a
+# this single step), fuzz (every fuzz target for 10 s), build (sanity-check that the binary produces a
 # version banner), audit (govulncheck + go-licenses, so `make vuln` /
 # `make licenses` actually run somewhere instead of only locally).
 # Concurrency cancels stale runs on the same ref so a fast-pushing
@@ -84,12 +84,38 @@ jobs:
         env:
           # Race detector requires CGo; re-enable just for this step.
           CGO_ENABLED: "1"
-        run: go test -race -count=1 -timeout=120s ./...
+        shell: bash
+        # without the conformance gate, which has its own step below
+        run: go test -race -count=1 -timeout=300s $(go list ./... | grep -v /internal/conformance)
       - name: go test (skipped under -race)
         # The eeBUS libraries race in their own notify and link paths; the
         # tests that hit it skip under -race (eebustest.SkipLibraryRace)
         # and run here.
-        run: go test -count=1 -timeout=120s ./internal/eebus/... ./internal/coordinator/...
+        run: go test -count=1 -timeout=300s ./internal/eebus/... ./internal/coordinator/...
+      - name: conformance gate
+        # Runs the tests its coverage table names, this module's and the
+        # eeBUS libraries', in go test processes of its own.
+        run: go test -count=1 -timeout=600s ./internal/conformance/
+
+  fuzz:
+    name: fuzz
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - name: fuzz
+        run: make fuzz FUZZTIME=10s
+      - name: keep the failing input
+        # commit it under the same path: every go test then runs it
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: fuzz-input
+          path: internal/**/testdata/fuzz/
+          if-no-files-found: ignore
 
   build:
     name: build

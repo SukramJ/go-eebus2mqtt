@@ -12,6 +12,7 @@ package eebustest
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -78,8 +79,9 @@ type Box struct {
 	mpc             *mumpc.MPC
 	reader          *readerState
 
-	mu      sync.Mutex
-	results map[resultKey]Result
+	mu         sync.Mutex
+	results    map[resultKey]Result
+	heartbeats []time.Time
 }
 
 // Result is the answer to a write: the error number and description of the
@@ -186,6 +188,9 @@ func New(tb testing.TB, opts Options) *Box {
 		t.Fatal("box: no Generic client")
 	}
 	generic.AddResultCallback(b.onResult)
+	if err := b.svc.LocalDevice().Events().Subscribe(b); err != nil {
+		t.Fatal(err)
+	}
 	if opts.NoHeartbeat {
 		b.Heartbeat(false)
 	}
@@ -376,6 +381,7 @@ func (d DeleteForm) String() string {
 // wire value (LPP limits are negative on the wire).
 type Write struct {
 	Value          *float64
+	Scaled         *model.ScaledNumberType // sent as it is, instead of Value
 	Active         *bool
 	Duration       *time.Duration
 	DeleteDuration DeleteForm
@@ -390,6 +396,9 @@ func (b *Box) WriteLimit(k cs.Kind, w Write) Result {
 	item := model.LoadControlLimitDataType{LimitId: &id, IsLimitActive: w.Active}
 	if w.Value != nil {
 		item.Value = model.NewScaledNumberType(*w.Value)
+	}
+	if w.Scaled != nil {
+		item.Value = w.Scaled
 	}
 	if w.Duration != nil {
 		item.TimePeriod = &model.TimePeriodType{EndTime: model.NewAbsoluteOrRelativeTimeTypeFromDuration(*w.Duration)}
@@ -555,6 +564,43 @@ func (b *Box) HeartbeatSeen() bool {
 	return r != nil && b.lpc.IsHeartbeatWithinDuration(r)
 }
 
+// HandleEvent records when a heartbeat notify of the bridge arrives.
+func (b *Box) HandleEvent(p spineapi.EventPayload) {
+	if _, ok := p.Data.(*model.DeviceDiagnosisHeartbeatDataType); !ok || p.EventType != spineapi.EventTypeDataChange ||
+		p.CmdClassifier == nil || *p.CmdClassifier != model.CmdClassifierTypeNotify {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.heartbeats = append(b.heartbeats, time.Now())
+}
+
+// HeartbeatTimes is the wall-clock receipt of every heartbeat notify of the
+// bridge.
+func (b *Box) HeartbeatTimes() []time.Time {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Clone(b.heartbeats)
+}
+
+// Characteristics are the bridge's ElectricalConnection characteristics as
+// the box's view holds them.
+func (b *Box) Characteristics() []model.ElectricalConnectionCharacteristicDataType {
+	r := b.Remote()
+	if r == nil {
+		return nil
+	}
+	f := r.FeatureOfTypeAndRole(model.FeatureTypeTypeElectricalConnection, model.RoleTypeServer)
+	if f == nil {
+		return nil
+	}
+	d, ok := f.DataCopy(model.FunctionTypeElectricalConnectionCharacteristicListData).(*model.ElectricalConnectionCharacteristicListDataType)
+	if !ok || d == nil {
+		return nil
+	}
+	return d.ElectricalConnectionCharacteristicData
+}
+
 // Clock is a manual clock for ControllerOptions.Now.
 type Clock struct {
 	mu sync.Mutex
@@ -569,6 +615,13 @@ func (c *Clock) Now() time.Time {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.t
+}
+
+// Set sets the clock.
+func (c *Clock) Set(t time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.t = t
 }
 
 // Advance moves the clock forward.

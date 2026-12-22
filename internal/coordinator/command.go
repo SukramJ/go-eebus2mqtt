@@ -13,6 +13,7 @@ import (
 
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
 	"github.com/SukramJ/go-eebus2mqtt/internal/hass"
+	"github.com/SukramJ/go-eebus2mqtt/internal/trace"
 )
 
 // The three commands of plan §6. No command changes a limit, a failsafe
@@ -22,6 +23,7 @@ var (
 	errUnknownCommand  = errors.New("unknown command")
 	errNegativeLimit   = errors.New("a test limit is a positive power in W, 0 clears it")
 	errTestLimitRefuse = errors.New("test limit refused")
+	errNoTrace         = errors.New("no trace available")
 )
 
 // onSet handles `<name>/set/<own>/cs/<key>` (pattern go-keba2mqtt:
@@ -58,10 +60,15 @@ func (c *Coordinator) setTrace(v publisher.SetValue) error {
 	if err != nil {
 		return err
 	}
-	// TODO(S10): switch the SHIP/SPINE trace file (internal/trace); until
-	// then only the state is accepted and published.
-	c.trace.Store(on)
-	return nil
+	if c.deps.Trace == nil {
+		return errNoTrace
+	}
+	err = c.deps.Trace.Set(on, "mqtt")
+	if errors.Is(err, trace.ErrNotSaved) {
+		c.log.Warn("coordinator.trace_not_saved", slog.String("err", err.Error()))
+		return nil
+	}
+	return err
 }
 
 func (c *Coordinator) setTestLimit(k cs.Kind, v publisher.SetValue) error {

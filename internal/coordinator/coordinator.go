@@ -55,8 +55,12 @@ type Source interface {
 	// OnChange registers the change signal; it is coalesced, the receiver
 	// re-reads Status.
 	OnChange(func())
-	// OnVerdict registers the receiver of every answer to a limit write.
+	// OnVerdict registers the receiver of every answer to a write of a
+	// limit or of failsafe values.
 	OnVerdict(func(eebus.VerdictRecord))
+	// OnLimitChange registers the receiver of every change of the state or
+	// the limit in force.
+	OnLimitChange(func(eebus.LimitChange))
 	// SetTestLimit sets the simulated limit of D8 for ttl.
 	SetTestLimit(k cs.Kind, w float64, ttl time.Duration) bool
 	// ClearTestLimit removes it.
@@ -121,6 +125,12 @@ type Deps struct {
 	// Paired reports whether a box is trusted (plan §6 cs/paired: at least
 	// one trusted identity). Optional; nil falls back to a known box SKI.
 	Paired func() bool
+	// LimitLog takes a row per change of the limit in force and per answer
+	// to the box. Optional; without it cs/limit_log_ok is not published.
+	LimitLog LimitLog
+	// Trace is the trace switch behind cs/trace. Optional; without it the
+	// command is refused and the topic states false.
+	Trace TraceSwitch
 	// ShipID is the bridge's SHIP id, the serial number of its Home
 	// Assistant device when DEVICE_SERIAL is empty.
 	ShipID string
@@ -189,8 +199,6 @@ type Coordinator struct {
 
 	// wake is the coalesced change signal (capacity 1).
 	wake chan struct{}
-	// trace is the state of cs/trace; the trace file itself is S10.
-	trace atomic.Bool
 
 	// pubMu serialises snapshots, so two of them cannot interleave their
 	// writes of one topic, and orders the graceful stop after the last one.
@@ -230,7 +238,6 @@ func New(d Deps) *Coordinator {
 		hassStatus: rt.BirthTopic(),
 		discWake:   make(chan struct{}, 1),
 	}
-	c.trace.Store(d.Cfg.TraceEnable)
 	c.haRuntime.Store(rt)
 	// The router subscribes and dispatches, never publishes
 	// (go-keba2mqtt: coordinator.go:246-256).
@@ -261,6 +268,13 @@ func (c *Coordinator) Run(ctx context.Context) error {
 	}
 	c.deps.Source.OnChange(c.Wake)
 	c.deps.Source.OnVerdict(c.onVerdict)
+	c.deps.Source.OnLimitChange(c.onLimitChange)
+	if c.deps.LimitLog != nil {
+		c.deps.LimitLog.OnHealth(c.Wake)
+	}
+	if c.deps.Trace != nil {
+		c.deps.Trace.OnChange(c.Wake)
+	}
 	c.publishAll(ctx)
 
 	g, runCtx := errgroup.WithContext(ctx)
@@ -449,17 +463,26 @@ func (c *Coordinator) PublishOffline(ctx context.Context) {
 	}
 }
 
-// onVerdict logs every answer to a limit write. The limitation log is S10.
+// onVerdict records every answer to a write of the box: in the limitation
+// log and in the daemon's log.
 func (c *Coordinator) onVerdict(v eebus.VerdictRecord) {
-	// TODO(S10): append to internal/limitlog.
+	r := verdictRecord(v)
+	if c.deps.LimitLog != nil {
+		c.deps.LimitLog.Append(r)
+	}
 	attrs := []slog.Attr{
 		slog.String("kind", v.Kind.String()),
+		slog.Bool("config", v.Config),
 		slog.Bool("accept", v.Verdict.Accept),
-		slog.Float64("value", v.Limit.Value),
-		slog.Bool("active", v.Limit.Active),
 	}
-	if v.Limit.HasDuration {
-		attrs = append(attrs, slog.Duration("duration", v.Limit.Duration))
+	if r.Value != nil {
+		attrs = append(attrs, slog.Float64("value", *r.Value))
+	}
+	if r.Active != nil {
+		attrs = append(attrs, slog.Bool("active", *r.Active))
+	}
+	if r.Duration != nil {
+		attrs = append(attrs, slog.Duration("duration", *r.Duration))
 	}
 	if !v.Verdict.Accept {
 		attrs = append(attrs, slog.String("reason", v.Verdict.Reason))

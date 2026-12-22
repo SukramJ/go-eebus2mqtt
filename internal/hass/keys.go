@@ -17,6 +17,7 @@ const (
 	KeyTestLimit               = "test_limit"                // W, the LPC test limit in force, 0 = none (S7 D2)
 	KeyTestLimitLPP            = "test_limit_lpp"            // W, the LPP test limit in force, 0 = none (S7 D2)
 	KeyTrace                   = "trace"                     // bool, trace file on/off
+	KeyLimitLogOK              = "limit_log_ok"              // bool, the limitation log can be written (S10 F4)
 )
 
 // Keys under [GroupLPC] and [GroupLPP] ("the same eight keys").

@@ -96,9 +96,21 @@ install: ## go install the binaries to $(go env GOPATH)/bin
 	$(GO) install $(GO_BUILD_FLAGS) ./cmd/eebus2mqtt
 
 .PHONY: test
-test: ## run the full test suite with race detector, then the tests it skips
-	CGO_ENABLED=1 $(GO) test -race -count=1 -timeout=60s ./...
-	$(GO) test -count=1 -timeout=60s ./internal/eebus/... ./internal/coordinator/...
+test: ## run the full test suite with race detector, then the tests it skips and the conformance gate
+	CGO_ENABLED=1 $(GO) test -race -count=1 -timeout=300s $$($(GO) list ./... | grep -v /internal/conformance)
+	$(GO) test -count=1 -timeout=300s ./internal/eebus/... ./internal/coordinator/...
+	$(GO) test -count=1 -timeout=600s ./internal/conformance/
+
+# go test takes one fuzz target per call, hence the loop.
+FUZZTIME ?= 10s
+
+.PHONY: fuzz
+fuzz: ## run every fuzz target for FUZZTIME (default 10s) each
+	@$(GO) test -list '^Fuzz' ./... | awk '/^Fuzz/ {n[++i] = $$1} /^ok/ {for (; i > 0; i--) print $$2, n[i]}' | \
+	while read -r pkg name; do \
+	  echo "== $$pkg $$name"; \
+	  $(GO) test -run '^$$' -fuzz "^$$name\$$" -fuzztime $(FUZZTIME) "$$pkg" </dev/null; \
+	done
 
 .PHONY: test-cover
 test-cover: ## run tests + coverage report

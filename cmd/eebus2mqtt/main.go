@@ -14,6 +14,7 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
@@ -33,7 +34,11 @@ import (
 
 	"github.com/SukramJ/go-eebus2mqtt/internal/config"
 	"github.com/SukramJ/go-eebus2mqtt/internal/coordinator"
+	"github.com/SukramJ/go-eebus2mqtt/internal/diag"
+	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
 	"github.com/SukramJ/go-eebus2mqtt/internal/hass"
+	"github.com/SukramJ/go-eebus2mqtt/internal/limitlog"
+	"github.com/SukramJ/go-eebus2mqtt/internal/trace"
 	"github.com/SukramJ/go-eebus2mqtt/internal/version"
 	"github.com/SukramJ/go-eebus2mqtt/internal/web"
 )
@@ -76,13 +81,14 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if *debug {
 		level.Set(slog.LevelDebug)
 	}
-	logger := slog.New(slog.NewTextHandler(stderr, &slog.HandlerOptions{Level: level}))
+	logger, capture := newLogger(stderr, level)
 	logger.Info("eebus2mqtt.boot", "version", version.Version, "commit", version.Commit, "built", version.BuildDate)
 
 	cfg, err := loadConfig(*configPath, logger)
 	if err != nil {
 		return err
 	}
+	capture.Redactor().AddSecret(cfg.MQTTPassword, cfg.WebPassword)
 	if cfg.Debug {
 		level.Set(slog.LevelDebug)
 	}
@@ -94,7 +100,38 @@ func run(args []string, stdout, stderr io.Writer) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
-	side, err := newEEBus(ctx, cfg, logger)
+	own, err := openIdentity(cfg, logger)
+	if err != nil {
+		return err
+	}
+	pairingSecret := own.store.Secret()
+	capture.Redactor().AddSecret(hex.EncodeToString(pairingSecret), strings.ToUpper(hex.EncodeToString(pairingSecret)))
+
+	// --- limitation log and trace: before the eeBUS service, whose set-up
+	// the trace shows, and with or without the web server ---
+	limits := limitlog.Open(limitlog.Options{Dir: cfg.DataDir, Retention: cfg.LimitLogRetention, Log: logger})
+	recorder := trace.Open(trace.Options{
+		Dir:      cfg.DataDir,
+		MaxSize:  int64(cfg.TraceMaxSize) << 20,
+		MaxFiles: cfg.TraceMaxFiles,
+		Always:   cfg.TraceEnable,
+		Header:   traceHeader(own.id.SKI),
+		Withhold: eebus.Withhold(pairingSecret),
+		Scrub:    capture.Redactor().Text,
+		Log:      logger,
+	})
+	defer func() {
+		// Bounded, so a hung disk cannot block shutdown; after the eeBUS
+		// side, whose last changes belong in both.
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer stopCancel()
+		if err := errors.Join(limits.Close(stopCtx), recorder.Close(stopCtx)); err != nil {
+			logger.Warn("eebus2mqtt.log_close", slog.String("err", err.Error()))
+		}
+	}()
+	eebus.InstallLogging(recorder, logger)
+
+	side, err := newEEBus(cfg, own, logger)
 	if err != nil {
 		return err
 	}
@@ -179,6 +216,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 		TrustedBoxes: side.trust.TrustedSKIs,
 		Paired:       side.trust.Paired,
 		ShipID:       side.shipID,
+		LimitLog:     limits,
+		Trace:        recorder,
 	}
 	guards := coordinator.NewGuards(ctx, coordinator.GuardConfig{
 		Base:           base,
@@ -228,8 +267,27 @@ func run(args []string, stdout, stderr io.Writer) error {
 			logger.Warn("eebus2mqtt.restart_required", slog.String("reason", "certificate imported"))
 			cancel()
 		},
-		Version: version.Version,
-		Logger:  logger,
+		Version:  version.Version,
+		Logger:   logger,
+		LimitLog: limits,
+		Trace:    recorder,
+		Written:  side.failsafe.Load,
+		Events:   capture.Records,
+		Report: func(w io.Writer) error {
+			return diag.WriteReport(w, diag.ReportOptions{
+				Inputs:    diag.Inputs{Source: src, LimitLog: limits, Trace: recorder, Written: side.failsafe.Load},
+				Cfg:       cfg,
+				Identity:  side.id,
+				TraceFile: recorder,
+				Trust:     side.trust,
+				GridServe: src.GridServe,
+				Interfaces: func() any {
+					return web.HostInterfaces(cfg.ShipInterfaces)()
+				},
+				Events: capture.Records,
+				Now:    time.Now,
+			})
+		},
 	})
 	g, gctx := errgroup.WithContext(ctx)
 	g.Go(func() error { return c.Run(gctx) })

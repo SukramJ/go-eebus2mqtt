@@ -4,7 +4,6 @@
 package main
 
 import (
-	"context"
 	"encoding/hex"
 	"fmt"
 	"log/slog"
@@ -40,19 +39,25 @@ type eebusSide struct {
 	id *identity.Identity
 	// store is the trust store, read here for the Pairing Service secret.
 	store *trust.Store
-	stop  func()
+	// failsafe holds what the box wrote.
+	failsafe *failsafe.Store
+	stop     func()
+}
+
+// identityBase is what exists before the eeBUS service: who the bridge is
+// and whom it trusts.
+type identityBase struct {
+	id    *identity.Identity
+	store *trust.Store
 }
 
 // secret is the Pairing Service secret as hex, the form trust.json keeps
 // it in; read-only.
 func (s *eebusSide) secret() string { return hex.EncodeToString(s.store.Secret()) }
 
-// newEEBus composes the Controllable System: the identity (certificate,
-// key and SHIP id, created once and never regenerated), the trust store,
-// the eeBUS service with every trusted box registered, and the controller
-// over the failsafe store. The service is started before it returns; stop
-// shuts both down.
-func newEEBus(_ context.Context, cfg *config.Config, logger *slog.Logger) (*eebusSide, error) {
+// openIdentity loads the identity (certificate, key and SHIP id, created
+// once and never regenerated) and the trust store.
+func openIdentity(cfg *config.Config, logger *slog.Logger) (*identityBase, error) {
 	id, err := identity.LoadOrCreate(identity.Options{
 		DataDir:  cfg.DataDir,
 		CertPath: cfg.CertPath(),
@@ -77,6 +82,14 @@ func newEEBus(_ context.Context, cfg *config.Config, logger *slog.Logger) (*eebu
 	if err != nil {
 		return nil, err
 	}
+	return &identityBase{id: id, store: store}, nil
+}
+
+// newEEBus composes the Controllable System: the eeBUS service with every
+// trusted box registered, and the controller over the failsafe store. The
+// service is started before it returns; stop shuts both down.
+func newEEBus(cfg *config.Config, base *identityBase, logger *slog.Logger) (*eebusSide, error) {
+	id, store := base.id, base.store
 	mgr := trust.NewManager(store, cfg.RemoteSKI, cfg.RemoteIP, logger)
 	var pairing *shipapi.PairingConfig
 	var ring shipapi.RingBufferPersistence
@@ -109,9 +122,10 @@ func newEEBus(_ context.Context, cfg *config.Config, logger *slog.Logger) (*eebu
 		return nil, err
 	}
 
+	written := failsafe.NewStore(cfg.DataDir)
 	ctrl, err := eebus.NewController(eebus.ControllerOptions{
 		Service: svc,
-		Store:   failsafe.NewStore(cfg.DataDir),
+		Store:   written,
 		Preset: failsafe.Values{
 			ConsumptionLimit: cfg.FailsafeConsumptionActivePowerLimit,
 			ProductionLimit:  cfg.FailsafeProductionActivePowerLimit,
@@ -142,7 +156,7 @@ func newEEBus(_ context.Context, cfg *config.Config, logger *slog.Logger) (*eebu
 		ctrl.Close()
 		svc.Shutdown()
 	}
-	return &eebusSide{ctrl: ctrl, trust: mgr, svc: svc, shipID: id.ShipID, id: id, store: store, stop: stop}, nil
+	return &eebusSide{ctrl: ctrl, trust: mgr, svc: svc, shipID: id.ShipID, id: id, store: store, failsafe: written, stop: stop}, nil
 }
 
 // gridServe is what the bridge serves to the box as its grid connection

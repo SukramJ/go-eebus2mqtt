@@ -24,9 +24,10 @@ import (
 // or may not trust, which is what the pairing tests need. No multicast is
 // used by the peer.
 type ShipPeer struct {
-	hub  *hub.Hub
-	ski  string
-	mdns *stubMdns
+	hub   *hub.Hub
+	ski   string
+	mdns  *stubMdns
+	setup setupFunc // nil: the peer speaks no SPINE
 
 	mu           sync.Mutex
 	connected    map[string]bool
@@ -34,9 +35,16 @@ type ShipPeer struct {
 	states       map[string][]shipapi.ConnectionState
 }
 
+type setupFunc func(shipapi.ServiceIdentity, shipapi.ShipConnectionDataWriterInterface) shipapi.ShipConnectionDataReaderInterface
+
 // NewShipPeer creates and starts the peer on a free port; it is shut down
 // by the test's cleanup.
 func NewShipPeer(tb testing.TB) *ShipPeer {
+	tb.Helper()
+	return newShipPeer(tb, nil)
+}
+
+func newShipPeer(tb testing.TB, setup setupFunc) *ShipPeer {
 	tb.Helper()
 	c, err := cert.CreateCertificate("", "Demo", "DE", "SHIPPEER")
 	if err != nil {
@@ -58,7 +66,7 @@ func NewShipPeer(tb testing.TB) *ShipPeer {
 	if err != nil {
 		tb.Fatal(err)
 	}
-	p := &ShipPeer{ski: ski, mdns: newStubMdns(), connected: map[string]bool{}, states: map[string][]shipapi.ConnectionState{}}
+	p := &ShipPeer{ski: ski, setup: setup, mdns: newStubMdns(), connected: map[string]bool{}, states: map[string][]shipapi.ConnectionState{}}
 	// No pairing config: the peer is a plain SHIP client (hub/hub.go:120-127).
 	h, err := hub.NewHub(p, p.mdns, FreePort(tb), c, local, nil, nil)
 	if err != nil {
@@ -141,9 +149,12 @@ func (p *ShipPeer) RemoteServiceDisconnected(id shipapi.ServiceIdentity) {
 	delete(p.connected, id.SKI)
 }
 
-// SetupRemoteService implements the hub reader: the peer speaks no SPINE,
-// so the bridge's SPINE messages are dropped.
-func (p *ShipPeer) SetupRemoteService(shipapi.ServiceIdentity, shipapi.ShipConnectionDataWriterInterface) shipapi.ShipConnectionDataReaderInterface {
+// SetupRemoteService implements the hub reader; without SPINE the bridge's
+// messages are dropped.
+func (p *ShipPeer) SetupRemoteService(id shipapi.ServiceIdentity, w shipapi.ShipConnectionDataWriterInterface) shipapi.ShipConnectionDataReaderInterface {
+	if p.setup != nil {
+		return p.setup(id, w)
+	}
 	return dropReader{}
 }
 

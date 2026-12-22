@@ -1,0 +1,9 @@
+time,use_case,kind,value_w,active,duration_s,state_before,state_after,effective_w,box_ski,reason,basis
+2026-12-21T10:00:00.000Z,lpc,init,,,,,init,4200,,T1,
+2026-12-21T10:00:00.000Z,lpp,init,,,,,init,3000,,T1,
+2026-12-21T10:00:00.000Z,lpc,ack,4200,true,60,init,init,4200,BOX,,mqtt
+2026-12-21T10:00:00.000Z,lpc,limit,4200,true,60,init,limited,4200,BOX,T2,
+2026-12-21T10:01:00.000Z,lpc,expired,4200,false,,limited,unlimited_controlled,,BOX,T11,
+2026-12-21T10:01:00.000Z,lpc,nack,-1000,true,,unlimited_controlled,unlimited_controlled,,BOX,invalid limit,
+2026-12-21T10:02:00.000Z,lpc,failsafe,4200,false,,unlimited_controlled,failsafe,4200,BOX,T4,
+2026-12-21T10:03:00.000Z,lpp,release,,,,init,unlimited_autonomous,,BOX,T3,

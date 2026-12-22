@@ -58,8 +58,13 @@ func (c *Controller) takeOverFailsafe(key failsafeKey) {
 
 	now := c.now()
 	c.written.Updated = now.UTC()
-	if err := c.store.Save(c.written); err != nil {
-		c.log.Error("eebus: persisting the failsafe values failed", "error", err)
+	// This runs on the library's event goroutine, for a clamped duration
+	// before the box has its answer: the disk is the saver's.
+	w := c.written
+	c.unsaved = &w
+	select {
+	case c.save <- struct{}{}:
+	default:
 	}
 	if !c.m.SetFailsafe(c.values.ConsumptionLimit, c.values.ProductionLimit, c.values.DurationMinimum, now) {
 		c.log.Error("eebus: failsafe values refused by the state machine",
@@ -82,3 +87,39 @@ func (c *Controller) clampDuration() {
 }
 
 func invalidWatts(v float64) bool { return math.IsNaN(v) || math.IsInf(v, 0) || v < 0 }
+
+// defaultSaveRetry is when a failed save is tried again.
+const defaultSaveRetry = 30 * time.Second
+
+// saver persists the newest failsafe values the box wrote until Close, the
+// last ones included. A failed save is repeated until one succeeds.
+func (c *Controller) saver() {
+	defer close(c.saved)
+	var retry <-chan time.Time
+	for ended := false; !ended; {
+		select {
+		case <-c.save:
+		case <-retry:
+		case <-c.done:
+			ended = true
+		}
+		c.fsMu.Lock()
+		w := c.unsaved
+		c.unsaved = nil
+		c.fsMu.Unlock()
+		if w == nil {
+			continue
+		}
+		retry = nil
+		if err := c.store.Save(*w); err != nil {
+			c.log.Error("eebus: persisting the failsafe values failed", "error", err)
+			c.fsMu.Lock()
+			if c.unsaved == nil {
+				c.unsaved = w
+			}
+			wait := c.saveRetry
+			c.fsMu.Unlock()
+			retry = time.After(wait)
+		}
+	}
+}

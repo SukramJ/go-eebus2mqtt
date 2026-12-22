@@ -3,7 +3,8 @@
 
 // Package web is this bridge's side of go-bridgeui, the dashboard every
 // go-*2mqtt bridge embeds: an adapter presenting the controller's state as
-// go-bridgeui's Backend, and the pairing page with its routes, served
+// go-bridgeui's Backend, and the pairing and the commissioning page with their
+// routes, served
 // through Options.Routes behind the same auth and headers
 // (notes/s7-s8-guard-spec.md §3). The server, the API, the hardening and
 // the single-page app are go-bridgeui's (v0.7.0). The construction follows
@@ -13,14 +14,18 @@ package web
 
 import (
 	"embed"
+	"io"
 	"log/slog"
+	"net/http"
 	"time"
 
 	"github.com/SukramJ/go-bridgeui"
+	"github.com/SukramJ/go-bridgeui/diagreport"
 
 	"github.com/SukramJ/go-eebus2mqtt/internal/config"
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
 	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
+	"github.com/SukramJ/go-eebus2mqtt/internal/failsafe"
 	"github.com/SukramJ/go-eebus2mqtt/internal/identity"
 	"github.com/SukramJ/go-eebus2mqtt/internal/trust"
 )
@@ -77,6 +82,17 @@ type Deps struct {
 	Logger     *slog.Logger
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
+
+	// The commissioning page's sources. What is nil is shown as missing and
+	// its download answers 503.
+	LimitLog LimitLog
+	Trace    Trace
+	// Written is what the box wrote of the failsafe values.
+	Written func() (failsafe.Written, error)
+	// Events are the newest n records of the daemon's log, redacted.
+	Events func(n int) []diagreport.LogRecord
+	// Report writes the diagnostic report, a zip.
+	Report func(io.Writer) error
 }
 
 // layout is the bridge's page: the two use cases and the controllable
@@ -90,10 +106,14 @@ var layout = bridgeui.Layout{
 		{ID: "lpp", Title: "section.lpp", Nav: "nav.lpp", Groups: []string{groupLPP}},
 		{ID: "cs", Title: "section.cs", Nav: "nav.cs", Groups: []string{groupCS}, Tables: []string{tableBoxes}},
 	},
-	Links: []bridgeui.Link{{Href: "pairing.html", Title: "link.pairing"}},
+	Links: []bridgeui.Link{
+		{Href: "pairing.html", Title: "link.pairing"},
+		{Href: "commissioning.html", Title: "link.commissioning"},
+	},
 }
 
-// New builds the dashboard with the pairing page beside it. It does not
+// New builds the dashboard with the pairing and the commissioning page
+// beside it. It does not
 // bind a socket — call Run on the result.
 func New(d Deps) *bridgeui.Server {
 	if d.Logger == nil {
@@ -103,7 +123,7 @@ func New(d Deps) *bridgeui.Server {
 		d.Now = time.Now
 	}
 	if d.Interfaces == nil {
-		d.Interfaces = hostInterfaces(d.Cfg.ShipInterfaces)
+		d.Interfaces = HostInterfaces(d.Cfg.ShipInterfaces)
 	}
 	tr, err := bridgeui.LoadTranslations(i18nFS, "i18n")
 	if err != nil {
@@ -111,7 +131,9 @@ func New(d Deps) *bridgeui.Server {
 		panic("web: " + err.Error())
 	}
 	a := newAdapter(&d)
-	p := &pairing{d: &d, authOn: d.Cfg.WebUser != "" || d.Cfg.WebPassword != ""}
+	guard := access{authOn: d.Cfg.WebUser != "" || d.Cfg.WebPassword != ""}
+	p := &pairing{d: &d, access: guard}
+	c := &commissioning{d: &d, access: guard}
 	return bridgeui.New(bridgeui.Options{
 		Bind:         d.Cfg.WebBind,
 		User:         d.Cfg.WebUser,
@@ -121,6 +143,9 @@ func New(d Deps) *bridgeui.Server {
 		Language:     d.Cfg.Language,
 		Layout:       layout,
 		Translations: tr,
-		Routes:       p.register,
+		Routes: func(mux *http.ServeMux) {
+			p.register(mux)
+			c.register(mux)
+		},
 	}, a)
 }

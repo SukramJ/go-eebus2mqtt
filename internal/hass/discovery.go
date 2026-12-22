@@ -64,6 +64,7 @@ var (
 	classTimestamp    = hamodel.DeviceClass(hacatalog.SensorDeviceClassTimestamp)
 	classDuration     = hamodel.DeviceClass(hacatalog.SensorDeviceClassDuration)
 	classConnectivity = hamodel.DeviceClass(hacatalog.BinarySensorDeviceClassConnectivity)
+	classProblem      = hamodel.DeviceClass(hacatalog.BinarySensorDeviceClassProblem)
 	classNumberPower  = hamodel.DeviceClass(hacatalog.NumberDeviceClassPower)
 	classCurrent      = hamodel.DeviceClass(hacatalog.SensorDeviceClassCurrent)
 	classVoltage      = hamodel.DeviceClass(hacatalog.SensorDeviceClassVoltage)
@@ -272,7 +273,9 @@ func render(root string, ctx RenderContext, dev *hamodel.Device, entities []hamo
 
 var (
 	boolSensorFields = discovery.BinarySensorFields{PayloadOn: discovery.PayloadTrue, PayloadOff: discovery.PayloadFalse}
-	boolSwitchFields = discovery.SwitchFields{PayloadOn: discovery.PayloadTrue, PayloadOff: discovery.PayloadFalse}
+	// for a value that is true while all is well, shown as a problem
+	invertedSensorFields = discovery.BinarySensorFields{PayloadOn: discovery.PayloadFalse, PayloadOff: discovery.PayloadTrue}
+	boolSwitchFields     = discovery.SwitchFields{PayloadOn: discovery.PayloadTrue, PayloadOff: discovery.PayloadFalse}
 )
 
 // States are the options of the two `state` enum sensors: the five states
@@ -324,6 +327,7 @@ type spec struct {
 	options  []string
 	writable bool
 	max      float64 // number only
+	inverted bool    // binary sensor only: "on" is false on the wire
 }
 
 func entityFor(ski string, s *spec) *Entity {
@@ -354,6 +358,9 @@ func entityFor(ski string, s *spec) *Entity {
 	switch s.platform {
 	case platformBinarySensor:
 		e.PlatformFields = boolSensorFields
+		if s.inverted {
+			e.PlatformFields = invertedSensorFields
+		}
 	case platformSwitch:
 		e.PlatformFields = boolSwitchFields
 	case platformNumber:
@@ -377,6 +384,7 @@ func BridgeEntities(info BridgeInfo) []hamodel.Entity {
 		{group: GroupCS, key: KeyFailsafeDurationMinimum, platform: platformSensor, class: classDuration, unit: unitSeconds, category: categoryDiagnostic, en: "Failsafe duration minimum", de: "Failsafe-Mindestdauer"},
 		{group: GroupCS, key: KeyTestLimitActive, platform: platformBinarySensor, en: "Test limit active", de: "Testlimit aktiv"},
 		{group: GroupCS, key: KeyTrace, platform: platformSwitch, category: categoryConfig, writable: true, en: "Trace", de: "Trace"},
+		{group: GroupCS, key: KeyLimitLogOK, platform: platformBinarySensor, class: classProblem, category: categoryDiagnostic, inverted: true, en: "Limitation log", de: "Limitierungsprotokoll"},
 		{group: GroupCS, key: KeyTestLimit, platform: platformNumber, class: classNumberPower, unit: unitW, category: categoryConfig, writable: true, max: info.ConsumptionNominalMax, en: "Test limit LPC", de: "Testlimit LPC"},
 		{group: GroupCS, key: KeyTestLimitLPP, platform: platformNumber, class: classNumberPower, unit: unitW, category: categoryConfig, writable: true, max: info.ProductionNominalMax, en: "Test limit LPP", de: "Testlimit LPP"},
 	}

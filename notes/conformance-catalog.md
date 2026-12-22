@@ -129,7 +129,7 @@ row of its LPC namesake in §1, read with these substitutions:
 | `ATC_LPP_COM_NT_CSUnlAuto_001` | HL-LPP §8.2.7 | yes | as the LPC row | cs + box |
 | `ATC_LPP_COM_PT_CSUnlAuto_002` | HL-LPP §8.2.7 | partly | as the LPC row, for production | `open`, as LPC |
 | `ATC_LPP_COM_PT_CSTransition1_001`, `1_002`, `2_001`, `3_001`, `3_002`, `4_001`, `5_001`, `6_001`, `6_002`, `7_001`, `8_001`, `8_002`, `9_001`, `10_001`, `10_002`, `11_001`, `11_002`, `12_001` | HL-LPP §8.2.8–§8.2.19 | yes | as the LPC rows | cs + box |
-| `ATC_LPP_INS1_PT_CSTransition1_001` | HL-LPP §8.3 | yes, as "never" | as the LPC row | `not-applicable` with the reason |
+| `ATC_LPP_INS1_PT_CSTransition1_001` | HL-LPP §8.3 | yes, as "never" | as the LPC row | `open`: whether the refusal without `PRODUCTION_NOMINAL_MAX` is one the id means |
 | `ATC_LPP_INS2_PT_CSTransition1_001` | HL-LPP §8.4 | no — not a CEM | — | `not-applicable` |
 
 One LPP particularity the LPC tests do not have and the catalog cannot
@@ -181,7 +181,7 @@ Spec column is HL-MGCP chapter 7 unless stated. The tests run through the
 whole path: an MQTT message on a `GRID_*_TOPIC`, the coordinator, the real
 controller, the pipe link and the fake box as Monitoring Appliance; the box
 reads with the library's getters (`coordinator.TestATC_MGCP_GCP`, the list in
-`coordinator.TestATC_Coverage`).
+`internal/conformance/testdata/coverage.tsv`).
 
 | Test ID | Spec | Applies to us | Short summary (own words) | Planned test (slice) |
 | --- | --- | --- | --- | --- |
@@ -245,7 +245,12 @@ Consequences:
   for `CSTransition10_001` (the test accepts staying in failsafe). Both are
   resolved in facts §5.
 - The page's `SHIP_…` and `SPINE_…` ids have no counterpart in the four
-  use-case test specifications; they stay classified `library`. Their test
-  specifications were not in `spec/`: **unverified** what they contain.
+  use-case test specifications. The SHIP, SPINE and Pairing Service test
+  specifications have been read since; their ids for our roles are in
+  [`s11-transport-ids.md`](s11-transport-ids.md).
+- HL-MPC also has 20 ids for the Monitored Unit, which is not a role of the
+  bridge; they are not in the catalog.
+- `ATC_LPP_COM_PT_CSConnection_007` runs five limit values in step 4, its
+  HL-LPC namesake four (`s11-guard-spec.md` P2).
 - Not compared: whether the page's ids for the tabs outside our role
   ("LPC client", "MGCP server", …) match the specifications.

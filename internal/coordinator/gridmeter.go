@@ -5,6 +5,7 @@ package coordinator
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"math"
@@ -77,6 +78,13 @@ func (c *Coordinator) subscribeGridMeter(ctx context.Context) error {
 	return nil
 }
 
+// maxWireValue is the largest magnitude every value below it can be stated
+// with on the wire: spine-go scales by up to 10^4 and converts to int64
+// (spine-go: model/commondatatypes_additions.go:357-383).
+const maxWireValue = float64(1<<63) / 1e4
+
+var errNotStatable = errors.New("the value is too large to be stated to the control box")
+
 // gridMeterHandler reads one topic's messages. A payload that is no number
 // changes nothing and does not count as input; it is logged once per topic
 // until a good one arrives.
@@ -90,6 +98,10 @@ func (c *Coordinator) gridMeterHandler(in gridInput) func(*mqtt.Message) {
 		var n float64
 		if err == nil {
 			n, err = v.Number(-math.MaxFloat64, math.MaxFloat64, 0)
+		}
+		w := in.convert(n)
+		if err == nil && !(math.Abs(w) < maxWireValue) { // NaN too
+			err = errNotStatable
 		}
 		mu.Lock()
 		logRefused := err != nil && !refused
@@ -107,6 +119,6 @@ func (c *Coordinator) gridMeterHandler(in gridInput) func(*mqtt.Message) {
 			c.log.Warn("coordinator.grid_meter_sign", slog.String("topic", in.topic), slog.Float64("value", n),
 				slog.String("hint", "the exported energy is expected as a positive counter; its magnitude is used"))
 		}
-		c.deps.Source.FeedGridMeter(in.key, in.convert(n), !msg.Retain)
+		c.deps.Source.FeedGridMeter(in.key, w, !msg.Retain)
 	}
 }

@@ -4,6 +4,7 @@
 package web
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"crypto/tls"
@@ -29,12 +30,17 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/SukramJ/go-bridgeui"
+	"github.com/SukramJ/go-bridgeui/diagreport"
 
 	"github.com/SukramJ/go-eebus2mqtt/internal/config"
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
+	"github.com/SukramJ/go-eebus2mqtt/internal/diag"
 	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
 	"github.com/SukramJ/go-eebus2mqtt/internal/eebus/eebustest"
+	"github.com/SukramJ/go-eebus2mqtt/internal/failsafe"
 	"github.com/SukramJ/go-eebus2mqtt/internal/identity"
+	"github.com/SukramJ/go-eebus2mqtt/internal/limitlog"
+	"github.com/SukramJ/go-eebus2mqtt/internal/trace"
 	"github.com/SukramJ/go-eebus2mqtt/internal/trust"
 )
 
@@ -77,8 +83,8 @@ func (f *fakeSource) ClearTestLimit(k cs.Kind) {
 	f.cleared = append(f.cleared, k)
 }
 
-// rig is a web server over a real identity, trust store and eeBUS service
-// (Setup only, no Start) in a temp data directory.
+// rig is a web server over a real identity, trust store, limitation log,
+// trace and eeBUS service (Setup only, no Start) in a temp data directory.
 type rig struct {
 	t        *testing.T
 	cfg      *config.Config
@@ -89,10 +95,20 @@ type rig struct {
 	srv      *bridgeui.Server
 	restarts int
 	mu       sync.Mutex
+
+	limits *limitlog.Log
+	trace  *trace.Recorder
+	// events is what the daemon's log holds; eventsN the count last asked for.
+	events  []diagreport.LogRecord
+	eventsN int
 }
 
 type rigOpts struct {
 	user, password, remoteSKI string
+
+	noLimitLog, brokenLimitLog, noTrace bool
+	openRows                            limitlog.OpenFunc
+	report                              func(io.Writer) error
 }
 
 func newRig(t *testing.T, o rigOpts) *rig {
@@ -127,7 +143,22 @@ func newRig(t *testing.T, o rigOpts) *rig {
 		t.Fatal(err)
 	}
 	r := &rig{t: t, cfg: cfg, id: id, store: store, mgr: mgr, src: &fakeSource{ski: id.SKI}}
-	r.srv = New(Deps{
+	if o.brokenLimitLog {
+		// A file where the directory belongs: no row can be written.
+		if err := os.WriteFile(filepath.Join(dir, "limitlog"), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.limits = limitlog.Open(limitlog.Options{Dir: dir, Now: func() time.Time { return t0 }, Open: o.openRows, Log: log})
+	r.trace = trace.Open(trace.Options{Dir: dir, Withhold: eebus.Withhold(store.Secret()), Log: log})
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = r.limits.Close(ctx) // a broken log reports its error again
+		_ = r.trace.Close(ctx)
+	})
+	written := failsafe.NewStore(dir)
+	d := Deps{
 		Cfg: cfg, Source: r.src, Trust: mgr, Identity: id,
 		QRText:  svc.QRCodeText,
 		Secret:  func() string { return hex.EncodeToString(store.Secret()) },
@@ -135,7 +166,36 @@ func newRig(t *testing.T, o rigOpts) *rig {
 		Version: "0.0.0-test", Logger: log,
 		Interfaces: func() []Interface { return []Interface{{Name: "eth0", Addresses: []string{"192.0.2.10"}}} },
 		Now:        func() time.Time { return t0 },
-	})
+		Written:    written.Load,
+		Events: func(n int) []diagreport.LogRecord {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			r.eventsN = n
+			return r.events
+		},
+	}
+	// The collaborators are left out as interfaces, not as nil pointers.
+	in := diag.Inputs{Source: r.src, Written: written.Load}
+	var traceFile diag.TraceFile
+	if !o.noLimitLog {
+		d.LimitLog, in.LimitLog = r.limits, r.limits
+	}
+	if !o.noTrace {
+		d.Trace, in.Trace, traceFile = r.trace, r.trace, r.trace
+	}
+	// The report as cmd/eebus2mqtt/main.go builds it.
+	d.Report = func(w io.Writer) error {
+		return diag.WriteReport(w, diag.ReportOptions{
+			Inputs: in, Cfg: cfg, Identity: id, TraceFile: traceFile, Trust: mgr,
+			Interfaces: func() any { return d.Interfaces() },
+			Events:     d.Events,
+			Now:        time.Now,
+		})
+	}
+	if o.report != nil {
+		d.Report = o.report
+	}
+	r.srv = New(d)
 	return r
 }
 
@@ -167,7 +227,15 @@ func (r *rig) do(method, path, from, body string, hdr ...string) *httptest.Respo
 	return rec
 }
 
-// postRoutes are every mutating route of the pairing page.
+// downloadRoutes are the downloads of the commissioning page.
+var downloadRoutes = []string{
+	"/api/commissioning/limitlog.csv",
+	"/api/commissioning/trace.jsonl",
+	"/api/commissioning/report.zip",
+}
+
+// postRoutes are every mutating route of the pairing and the commissioning
+// page.
 func postRoutes(t *testing.T) []string {
 	t.Helper()
 	p := &pairing{d: &Deps{Trust: &trust.Manager{}}}
@@ -180,7 +248,7 @@ func postRoutes(t *testing.T) []string {
 	if len(out) != 6 {
 		t.Fatalf("mutating routes = %v, want the six of notes/s7-s8-guard-spec.md §3", out)
 	}
-	return out
+	return append(out, "/api/commissioning/trace")
 }
 
 // D7: the private key and the secret leave only when asked; the export
@@ -245,6 +313,9 @@ func TestMutatingRoutesAreSameOrigin(t *testing.T) {
 func TestCredentialRoutesNeedAuth(t *testing.T) {
 	r := newRig(t, rigOpts{})
 	credential := append(postRoutes(t), "GET /api/pairing/qr.svg")
+	for _, path := range downloadRoutes {
+		credential = append(credential, "GET "+path)
+	}
 	call := func(route, from string, hdr ...string) int {
 		method, path := http.MethodPost, route
 		if m, p, ok := strings.Cut(route, " "); ok {
@@ -301,7 +372,25 @@ func TestSecretStaysOnThePairingPage(t *testing.T) {
 	r := newRig(t, rigOpts{})
 	r.src.box = eebus.BoxState{Connected: true, SKI: strings.Repeat("ab", 20)}
 	low, up := r.secretHex(), strings.ToUpper(r.secretHex())
-	for _, path := range []string{"/api/status", "/api/snapshot", "/api/config", "/api/items", "/api/health", "/api/ui", "/i18n/en.json"} {
+	r.events = []diagreport.LogRecord{{Time: t0, Level: "INFO", Message: "web.test_event"}}
+	if err := r.trace.Set(true, "web"); err != nil {
+		t.Fatal(err)
+	}
+	r.trace.Message("recv", "peer", `{"data":1}`)
+	zipped := r.do(http.MethodGet, "/api/commissioning/report.zip", fromLoopback, "")
+	if zipped.Code != http.StatusOK {
+		t.Fatalf("report.zip: %d", zipped.Code)
+	}
+	members := unzip(t, zipped.Body.Bytes())
+	if members["report.json"] == "" || members["trace.jsonl"] == "" {
+		t.Fatalf("report.zip has %d members, want report.json and trace.jsonl", len(members))
+	}
+	for name, b := range members {
+		if strings.Contains(b, low) || strings.Contains(b, up) {
+			t.Errorf("report.zip member %s carries the pairing secret", name)
+		}
+	}
+	for _, path := range []string{"/api/status", "/api/snapshot", "/api/config", "/api/items", "/api/health", "/api/ui", "/i18n/en.json", "/api/commissioning"} {
 		rec := r.do(http.MethodGet, path, fromLoopback, "")
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s: %d", path, rec.Code)
@@ -318,6 +407,29 @@ func TestSecretStaysOnThePairingPage(t *testing.T) {
 	if !strings.Contains(view.QRText, "SPSEC:"+up) {
 		t.Errorf("privileged QR text %q lacks SPSEC:<secret>", view.QRText)
 	}
+}
+
+// unzip returns the members of a zip by name.
+func unzip(t *testing.T, b []byte) map[string]string {
+	t.Helper()
+	z, err := zip.NewReader(bytes.NewReader(b), int64(len(b)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for _, f := range z.File {
+		rc, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(rc)
+		_ = rc.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		out[f.Name] = string(body)
+	}
+	return out
 }
 
 // D5: the import writes only with the new SKI typed; it keeps backups and
@@ -446,11 +558,11 @@ func TestMultipleBoxesWarn(t *testing.T) {
 // go-bridgeui's (model.go:39-51).
 func TestSnapshotPerUseCase(t *testing.T) {
 	r := newRig(t, rigOpts{})
-	failsafe := 4200.0
+	stored := 4200.0
 	test := 3000.0
 	r.src.lpc = cs.Status{
 		Kind: cs.LPC, State: cs.Limited, Effective: cs.Effective{Active: true, Value: 6000},
-		Stored: cs.Limit{Value: 6000, Active: true}, Until: t0.Add(time.Hour), Failsafe: &failsafe,
+		Stored: cs.Limit{Value: 6000, Active: true}, Until: t0.Add(time.Hour), Failsafe: &stored,
 		Duration: 2 * time.Hour, Heartbeat: t0.Add(-time.Second), LastVerdict: &cs.Verdict{Accept: true},
 		TestLimit: &test,
 	}
@@ -603,6 +715,31 @@ func TestTranslations(t *testing.T) {
 	for k := range tr["de"] {
 		if _, ok := tr["en"][k]; !ok {
 			t.Errorf("en lacks %s", k)
+		}
+	}
+	pageKey := regexp.MustCompile(`data-i18n="([^"]*)"`)
+	pages, err := fs.Glob(assetsFS, "assets/*.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(pages, "assets/commissioning.html") {
+		t.Fatalf("pages = %v, want the commissioning page among them", pages)
+	}
+	for _, page := range pages {
+		b, err := assetsFS.ReadFile(page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		keys := pageKey.FindAllSubmatch(b, -1)
+		if len(keys) == 0 {
+			t.Errorf("%s names no label", page)
+		}
+		for _, m := range keys {
+			for _, lang := range []string{"en", "de"} {
+				if _, ok := tr[lang][string(m[1])]; !ok {
+					t.Errorf("%s: %s lacks %s", page, lang, m[1])
+				}
+			}
 		}
 	}
 	r := newRig(t, rigOpts{})

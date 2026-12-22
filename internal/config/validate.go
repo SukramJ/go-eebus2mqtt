@@ -57,6 +57,8 @@ const (
 	maxHeartbeatTimeout        = 60 * time.Second
 	minLimitLogRetention       = 17520 * time.Hour // 2 years of 365 days
 	skiHexLen                  = 40
+	maxTXTName                 = 32 // bytes, brand and model in the mDNS TXT record
+	maxShipID                  = 63 // bytes
 )
 
 // Validate checks the post-defaults config and returns a
@@ -141,6 +143,20 @@ func Validate(c *Config) error {
 	}
 	if c.DeviceModel == "" {
 		add("DEVICE_MODEL must not be empty")
+	}
+	// The announced TXT record: byte limits of the SHIP test specification
+	// V1.0.0 §4.1.1, TC_SHIP_MDNS_001 (notes/s11-transport-ids.md §7.2).
+	for _, f := range []struct {
+		key, value string
+		limit      int
+	}{
+		{"DEVICE_BRAND", c.DeviceBrand, maxTXTName},
+		{"DEVICE_MODEL", c.DeviceModel, maxTXTName},
+		{"SHIP_ID", c.ShipID, maxShipID},
+	} {
+		if len(f.value) > f.limit {
+			add("%s must be at most %d bytes, got %d", f.key, f.limit, len(f.value))
+		}
 	}
 
 	// --- Power values (W) ---

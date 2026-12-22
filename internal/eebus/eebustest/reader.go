@@ -206,21 +206,34 @@ func (b *Box) PollServed() ([]ServedItem, error) {
 	if feature == nil {
 		return nil, errors.New("eebustest: no client feature")
 	}
-	answer := make(chan *model.MeasurementListDataType, 1)
-	counter, err := mc.RequestData(nil, nil)
-	if err != nil || counter == nil {
-		return nil, fmt.Errorf("eebustest: read: %w", err)
+	remote := b.Remote()
+	if remote == nil {
+		return nil, errors.New("eebustest: no connection")
 	}
-	if err := feature.AddResponseCallback(*counter, func(msg spineapi.ResponseMessage) {
-		list, _ := msg.Data.(*model.MeasurementListDataType)
-		answer <- list
-	}); err != nil {
-		return nil, err
-	}
-	select {
-	case list := <-answer:
+	// The library notes a read as unanswered, and we register for its
+	// answer, only after sending. An answer that is faster is missed, and
+	// its note makes the next read a repetition that is not sent: take the
+	// note back after every read, and read again if the answer was missed.
+	for range 5 {
+		answer := make(chan *model.MeasurementListDataType, 1)
+		counter, err := mc.RequestData(nil, nil)
+		if err != nil || counter == nil {
+			return nil, fmt.Errorf("eebustest: read: %w", err)
+		}
+		if err := feature.AddResponseCallback(*counter, func(msg spineapi.ResponseMessage) {
+			list, _ := msg.Data.(*model.MeasurementListDataType)
+			answer <- list
+		}); err != nil {
+			return nil, err
+		}
+		var list *model.MeasurementListDataType
+		select {
+		case list = <-answer:
+		case <-time.After(time.Second):
+		}
+		remote.Device().Sender().ProcessResponseForMsgCounterReference(counter)
 		if list == nil {
-			return nil, errors.New("eebustest: the answer is no measurement list")
+			continue
 		}
 		return b.servedItems(func(id model.MeasurementIdType) *model.MeasurementDataType {
 			for i := range list.MeasurementData {
@@ -230,7 +243,6 @@ func (b *Box) PollServed() ([]ServedItem, error) {
 			}
 			return nil
 		})
-	case <-time.After(5 * time.Second):
-		return nil, errors.New("eebustest: no answer to the read within 5s")
 	}
+	return nil, errors.New("eebustest: no answer to five reads")
 }

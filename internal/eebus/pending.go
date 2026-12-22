@@ -112,6 +112,26 @@ func limitItem(msg *spineapi.Message, id model.LoadControlLimitIdType) (item mod
 	return item, partial, deletesPeriod, ok
 }
 
+// mergeNumber is the scaled number a partial write leaves stored: an element
+// it omits keeps the stored one, so a number without scale has the stored
+// scale (EEBus SPINE Test Specification V1.1.0 §4.8.5, our reading in
+// notes/s11-transport-ids.md §7.1). The library merges the same way when it
+// applies the write (spine-go v0.8.0:
+// model/collection_operations.go:115-150).
+func mergeNumber(written, stored *model.ScaledNumberType) *model.ScaledNumberType {
+	if written == nil || stored == nil {
+		return written
+	}
+	merged := *written
+	if merged.Number == nil {
+		merged.Number = stored.Number
+	}
+	if merged.Scale == nil {
+		merged.Scale = stored.Scale
+	}
+	return &merged
+}
+
 // pendingLimit is the limit a pending write will leave stored
 // (notes/s5-s6-guard-spec.md §1): in a partial write only the elements
 // present are overwritten (LPC TS §3.4.1.4, notes/lpc-lpp-facts.md §2), a

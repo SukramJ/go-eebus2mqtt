@@ -6,6 +6,7 @@ package eebus_test
 import (
 	"encoding/hex"
 	"log/slog"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -245,11 +246,13 @@ func TestSHIP_DenyAndRemove(t *testing.T) {
 	})
 }
 
+var qrFingerprint = regexp.MustCompile(`FPH256:[0-9A-Fa-f]{64};`)
+
 // The QR text carries the Pairing Service secret as SPSEC (upper-case
-// hex) and the fingerprint only with the service on (ship-go:
+// hex, 32 digits) and the fingerprint (64 digits) only with the service on (ship-go:
 // hub/hub_pairing.go:662-714; evcc f8b532c8a:
 // server/eebus/test/pairing_test.go:144-145). Setup only, no Start.
-func TestQR_SPSECWithServiceOn(t *testing.T) {
+func TestATC_TC_SPS_QR_001_QRText(t *testing.T) {
 	t.Parallel()
 	for _, on := range []bool{true, false} {
 		dir := t.TempDir()
@@ -282,8 +285,10 @@ func TestQR_SPSECWithServiceOn(t *testing.T) {
 		}
 		secret := "SPSEC:" + strings.ToUpper(hex.EncodeToString(store.Secret()))
 		switch {
-		case on && (!strings.Contains(qr, secret) || !strings.Contains(qr, "FPH256:")):
-			t.Errorf("service on: QR %q lacks %s or FPH256:", qr, secret)
+		case on && (!strings.Contains(qr, secret+";") || !qrFingerprint.MatchString(qr) || !strings.Contains(qr, "ID:"+id.ShipID+";")):
+			t.Errorf("service on: QR %q lacks %s, a fingerprint of 64 hex digits or the id", qr, secret)
+		case on && len(store.Secret()) != 16:
+			t.Errorf("the secret has %d bytes, want 16", len(store.Secret()))
 		case !on && (strings.Contains(qr, "SPSEC:") || strings.Contains(qr, "FPH256:")):
 			t.Errorf("service off: QR %q carries the secret or the fingerprint", qr)
 		}

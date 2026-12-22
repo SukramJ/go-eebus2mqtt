@@ -207,3 +207,13 @@ func (s *Service) CancelPairing(id shipapi.ServiceIdentity) { s.svc.CancelPairin
 // the secret as SPSEC (eebus-go: api/api.go:65-71; ship-go:
 // hub/hub_pairing.go:662-714).
 func (s *Service) QRCodeText() (string, error) { return s.svc.QRCodeText() }
+
+// remoteShipID is the SHIP id of a remote service, empty while the hub does
+// not know it (eebus-go: service/service.go:252-254).
+func (s *Service) remoteShipID(ski string) string {
+	d := s.svc.RemoteServiceFor(shipapi.NewServiceIdentity(ski, "", ""))
+	if d == nil {
+		return ""
+	}
+	return d.ShipID()
+}

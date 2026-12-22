@@ -14,6 +14,7 @@
 # Code coverage profiles and other test artifacts
 *.out
 coverage.*
+!/internal/conformance/testdata/coverage.tsv
 *.coverprofile
 profile.cov
 

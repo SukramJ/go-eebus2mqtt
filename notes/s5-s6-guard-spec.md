@@ -333,5 +333,6 @@ v0.8.0-sukramj.1); library lines as read by the implementer.
 5. The EG side never records its own bindings (`HasBinding()` false); tests
    check bindings in the bridge's BindingManager.
 
-Not performable: `CSConnection_006/_007` (APCL range, §6) — missing library
-API, eebus-go v0.8.0 has no limit-constraints setter on the CS side.
+`CSConnection_006/_007` were first called not performable for lack of a
+limit-constraints setter. That was wrong: the ids compare the stated limit
+with the value sent (`s11-guard-spec.md` F-e); S11 has the tests.
