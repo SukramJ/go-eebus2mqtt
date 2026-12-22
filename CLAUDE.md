@@ -15,7 +15,7 @@ the grid operator's control box (the box is the *Energy Guard*), the
 failsafe) and publishes the *effective* limit — for Home Assistant and for
 evcc's `hems: type: custom`. It replaces evcc's own `hems: type: eebus`.
 
-**Status** (2026-12-22): slices S1–S12 and S10b are done (S13 and S14 are open).
+**Status** (2026-12-22): slices S1–S13 and S10b are done (S14 and the 0.1.0 release are open).
 The plan and its slices S1–S14 are in [`notes/2026-12-21-plan.md`](notes/2026-12-21-plan.md); the
 library choice is enbility eebus-go / ship-go / spine-go, each pinned to a
 SukramJ fork that is the upstream tag plus fixes, per [`notes/fork-diff-facts.md`](notes/fork-diff-facts.md).
@@ -129,7 +129,7 @@ internal/diag/         commissioning view, ZIP report, stored reports (start, co
 internal/conformance/  test ids of the EEBus test specifications and the gate that binds them to tests
 internal/config/, identity/, trust/, failsafe/   configuration; certificate and SHIP id; trusted boxes; stored failsafe values
 internal/version/      build-info package (Version/Commit/BuildDate, set via ldflags)
-test/e2e/              the whole chain in containers: controlbox simulator, bridge, mosquitto, evcc
+test/e2e/              the whole chain in containers: controlbox simulator, bridge, mosquitto, evcc; the add-on's image (addon.yaml)
 addon/                 Home Assistant add-on packaging (Dockerfile, config.yaml, DOCS.md, CHANGELOG.md)
 script/                run.sh (add-on entrypoint), extract-release-notes.sh
 .github/workflows/     ci.yml, codeql.yml, docker-build-push.yml, addon-image.yml, release-on-tag.yml, dependabot-auto-merge.yml, issue-guard.yml
@@ -144,6 +144,7 @@ make build          # build bin/eebus2mqtt
 make run            # build, then run with --debug
 make test           # -race over all packages, then what skips under -race, then the conformance gate
 make e2e            # the chain in containers (Docker, ~5 min; not in make check); e2e-up / e2e-down
+make e2e-addon      # the add-on's image with a stand-in for the Supervisor (Docker, ~1 min)
 make fuzz           # every fuzz target for FUZZTIME (10s)
 make vet / fmt / fmt-check / lint
 make vuln           # govulncheck ./...

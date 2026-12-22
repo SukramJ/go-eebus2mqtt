@@ -96,6 +96,14 @@
   in containers, from the pairing to the limit in evcc, including a stopped
   bridge, a power cut and a silent box. `make e2e-up` leaves the set-up
   running for a rehearsal (`docs/rehearsal.md`).
+- **Home Assistant add-on** (`addon/`): runs on the host's network, so that
+  the box finds it. The web page opens through Ingress only, for
+  administrators only, and is always on. On a stop the add-on gets up to 20
+  seconds, so that evcc's failsafe values still go out when the broker hangs.
+  The base images are pinned. `make e2e-addon` runs the image with a stand-in
+  for the Supervisor.
+- **Docker image**: `/data` is a volume that belongs to the daemon's user and
+  is the default for `DATA_DIR`.
 
 ## Changed
 

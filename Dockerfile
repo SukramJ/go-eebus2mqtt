@@ -26,7 +26,8 @@ RUN go build -trimpath \
         -X github.com/SukramJ/go-eebus2mqtt/internal/version.Version=${VERSION} \
         -X github.com/SukramJ/go-eebus2mqtt/internal/version.Commit=${COMMIT} \
         -X github.com/SukramJ/go-eebus2mqtt/internal/version.BuildDate=${BUILD_DATE}" \
-      -o /out/eebus2mqtt ./cmd/eebus2mqtt
+      -o /out/eebus2mqtt ./cmd/eebus2mqtt \
+    && mkdir /out/data
 
 # ---------- Stage 2: runtime ----------
 FROM gcr.io/distroless/static-debian12:nonroot
@@ -34,9 +35,14 @@ WORKDIR /app
 
 COPY --from=builder /out/eebus2mqtt /app/
 
-# /config is the canonical mount point for the operator's configuration.
-VOLUME ["/config"]
-ENV XDG_CONFIG_HOME=/config
+# /config is the canonical mount point for the operator's configuration
+# (/config/eebus2mqtt/config.yaml). /data holds the certificate, the key and
+# the trusted boxes: losing it means pairing again. It belongs to the user the
+# daemon runs as, and a new named volume takes that over.
+COPY --from=builder --chown=nonroot:nonroot /out/data /data
+VOLUME ["/config", "/data"]
+ENV XDG_CONFIG_HOME=/config \
+    EEBUS_DATA_DIR=/data
 
 USER nonroot:nonroot
 ENTRYPOINT ["/app/eebus2mqtt"]

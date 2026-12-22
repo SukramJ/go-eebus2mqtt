@@ -43,10 +43,8 @@ jobs:
         include:
           - arch: amd64
             platform: linux/amd64
-            base: ghcr.io/home-assistant/amd64-base:latest
           - arch: aarch64
             platform: linux/arm64
-            base: ghcr.io/home-assistant/aarch64-base:latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
@@ -120,7 +118,6 @@ jobs:
           # attestations, so disable provenance/SBOM manifests.
           provenance: false
           build-args: |
-            BUILD_FROM=${{ matrix.base }}
             BUILD_ARCH=${{ matrix.arch }}
             BUILD_VERSION=${{ env.VERSION }}
             VERSION=${{ env.VERSION }}

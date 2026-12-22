@@ -122,6 +122,10 @@ e2e: ## run the end-to-end check in containers (needs Docker, about 5 minutes)
 	$(E2E_COMPOSE) build bridge controlbox
 	EEBUS_E2E_COMPOSE=run $(GO) test -count=1 -v -timeout=20m -run '^TestChain$$' ./test/e2e/
 
+.PHONY: e2e-addon
+e2e-addon: ## run the add-on's image with a stand-in for the Supervisor (needs Docker, about 1 minute)
+	EEBUS_E2E_COMPOSE=addon $(GO) test -count=1 -v -timeout=15m -run '^TestAddon$$' ./test/e2e/
+
 .PHONY: e2e-up
 e2e-up: ## start the paired end-to-end set-up and leave it running (docs/rehearsal.md)
 	$(E2E_COMPOSE) build
