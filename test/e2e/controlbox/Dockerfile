@@ -18,9 +18,11 @@ FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809
 ARG CONTROLBOX_COMMIT
 ADD https://github.com/andig/controlbox.git#${CONTROLBOX_COMMIT} /src
 WORKDIR /src/frontend
-# Upstream ignores its lock file; this one pins the versions.
+# Upstream ignores its lock file; this one pins the versions. vue-tsc, a type
+# check this build does not run, is left out: its minimatch has known
+# vulnerabilities.
 COPY package-lock.json ./
-RUN npm ci --ignore-scripts --no-audit --no-fund && npx --no-install vite build
+RUN npm pkg delete devDependencies.vue-tsc && npm ci --ignore-scripts --no-audit --no-fund && npx --no-install vite build
 
 FROM busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028 AS ui
 COPY --from=build-ui /src/frontend/dist /www
