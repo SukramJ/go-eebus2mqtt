@@ -15,8 +15,9 @@ the grid operator's control box (the box is the *Energy Guard*), the
 failsafe) and publishes the *effective* limit — for Home Assistant and for
 evcc's `hems: type: custom`. It replaces evcc's own `hems: type: eebus`.
 
-**Status:** scaffold, set up on 2026-12-21. Only `cmd/eebus2mqtt` (flags,
-logging, build banner) and `internal/version` exist. The plan and its slices
+**Status** (2026-12-22): slices S1–S9b are merged; S10 and S11 are specified
+and not yet implemented. Work in progress and how to resume it on another
+machine: [`notes/handoff.md`](notes/handoff.md). The plan and its slices
 S1–S14 are in [`notes/2026-12-21-plan.md`](notes/2026-12-21-plan.md); the
 library choice is enbility eebus-go / ship-go / spine-go, each pinned to a
 SukramJ fork that is the upstream tag plus fixes, per [`notes/fork-diff-facts.md`](notes/fork-diff-facts.md).
