@@ -207,6 +207,9 @@ specification says (our reading of HL-LPC V1.0.2 §8.2):
 | For an app with `host_network`, the Supervisor takes the hassio network's gateway as the app's address, and the ingress proxy connects to `http://<that address>:<ingress_port>/` | `supervisor: supervisor/docker/app.py:191-194`; `supervisor/api/ingress.py:125-127` | ingress works with `host_network: true` if the web UI listens where the gateway address reaches it |
 | The gateway is the second address of `172.30.32.0/23` | `supervisor: supervisor/docker/network.py:183-185`; `supervisor/const.py:71` | bind the web UI to `172.30.32.1:<port>` in the add-on, not to `0.0.0.0` (which would expose it on the LAN without ingress authentication) |
 | `ingress_port: 0` lets the Supervisor pick a port | `supervisor: supervisor/apps/app.py:1196-1203`; `supervisor/apps/validate.py:294-311` | a fixed port is simpler on the host network; a port clash is a start-up error to report |
+| With `panel_admin: true` the Ingress proxy itself refuses users who are no administrators | `supervisor: supervisor/api/ingress.py:191` at `4774881` | nothing to check in the daemon; whether older Supervisor versions do the same was not read |
+| The watchdog restarts an app that ended, also after a clean exit, but only while the user has it switched on | `supervisor: supervisor/apps/app.py:2231-2255` at `4774881` | DOCS ask for it; a certificate import ends the daemon and relies on it |
+| `backup_exclude` patterns are matched against the full path on the host | `supervisor: supervisor/apps/app.py:1818-1835` at `4774881` | `*/trace/*` keeps the trace out; the rest of `/data` is in the backup |
 
 ## 9. CONFLICT rows — specification against evcc, with verdict
 

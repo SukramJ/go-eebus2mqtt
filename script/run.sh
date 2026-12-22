@@ -4,7 +4,8 @@
 #
 # Reads the user's add-on options (/data/options.json) via bashio, maps them
 # onto the daemon's EEBUS_* environment variables and finally exec's the
-# binary so it becomes PID 1 and receives signals directly. The add-on image
+# binary in its own process: s6-overlay stays PID 1 and hands it the
+# container's SIGTERM (S6_CMD_RECEIVE_SIGNALS, addon/Dockerfile). The image
 # ships no config file — every setting is supplied through EEBUS_* env here
 # (config-template.yaml documents each key).
 #
@@ -123,6 +124,14 @@ EEBUS_GRID_ENERGY_UNIT="$(bashio::config 'grid_energy_unit')"
 EEBUS_GRID_POWER_INVERT="$(bashio::config 'grid_power_invert')"
 EEBUS_GRID_TIMEOUT="$(bashio::config 'grid_timeout_seconds')s"
 export EEBUS_GRID_ENERGY_UNIT EEBUS_GRID_POWER_INVERT EEBUS_GRID_TIMEOUT
+
+# --- Web UI through Ingress ---
+# On the host's network. 172.30.32.1 is the hassio network's gateway, where the
+# Ingress proxy connects to a host-network add-on; 0.0.0.0 would serve the page
+# to the LAN without Home Assistant's login. The port is ingress_port of
+# addon/config.yaml.
+export EEBUS_WEB_ENABLE=true
+export EEBUS_WEB_BIND="172.30.32.1:8471"
 
 # --- Misc ---
 EEBUS_LANGUAGE="$(bashio::config 'language')"

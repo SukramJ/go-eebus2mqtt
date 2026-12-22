@@ -20,17 +20,19 @@
 #   this Dockerfile cannot be built by the stock local-add-on flow. It IS
 #   buildable manually with the repo root as context, e.g.:
 #
-#     docker build \
-#       --build-arg BUILD_FROM=ghcr.io/home-assistant/amd64-base:latest \
+#     docker build --build-arg BUILD_ARCH=amd64 \
 #       -f addon/Dockerfile -t go-eebus2mqtt-addon .
 #
 #   For Home Assistant installs, use the PREFERRED GHCR image path instead.
 
-# BUILD_FROM (the per-arch HA base image) is consumed by the runtime stage's
-# `FROM ${BUILD_FROM}`. An ARG used in a FROM must be declared *before the first
-# FROM* to be a global build arg; declaring it only next to the runtime FROM
-# leaves it blank. The Supervisor (and addon-image.yml) supply it per arch.
-ARG BUILD_FROM
+# BUILD_ARCH (amd64, aarch64) picks the runtime base. Both are pinned by tag
+# and digest, so a rebuild of a tag gives the same base (go-ha2fabric:
+# addon/Dockerfile). An ARG used in a FROM is declared before the first FROM.
+ARG BUILD_ARCH=amd64
+
+# ---------- The per-arch Home Assistant base images ----------
+FROM ghcr.io/home-assistant/amd64-base:3.24-2026.11.1@sha256:d4d8bc2b0b4b6158a2c8c863f2a4d20e84d98f829724bf34c3b165f8e3cee33f AS base-amd64
+FROM ghcr.io/home-assistant/aarch64-base:3.24-2026.11.1@sha256:c1c5c5d83c7b5e75489c0751da127b07314fcf1984c99e24d0dbbe5f1184b4e5 AS base-aarch64
 
 # ---------- Stage 1: build the Go binary ----------
 # Pinned to match the project's Go toolchain (see go.mod / root Dockerfile).
@@ -58,10 +60,7 @@ RUN go build -trimpath \
       -o /out/eebus2mqtt ./cmd/eebus2mqtt
 
 # ---------- Stage 2: Home Assistant add-on runtime ----------
-# BUILD_FROM is passed as a build argument (addon-image.yml, or --build-arg
-# for a manual build); the Supervisor does not supply it.
-ARG BUILD_FROM
-FROM ${BUILD_FROM}
+FROM base-${BUILD_ARCH}
 
 COPY --from=builder /out/eebus2mqtt /usr/bin/eebus2mqtt
 WORKDIR /app
@@ -70,9 +69,19 @@ WORKDIR /app
 COPY script/run.sh /run.sh
 RUN chmod +x /run.sh
 
-# Add-on image labels (BUILD_ARCH / BUILD_VERSION are injected by the
-# Supervisor build; defaults keep manual builds from failing).
-ARG BUILD_ARCH=amd64
+# The container's SIGTERM goes to the daemon at once. Without this s6-overlay
+# ends it last and kills it after 3 s, while it still writes the failsafe
+# values for evcc. The forwarder s6-overlay installs for it calls `kill` with a
+# `--` that the base's busybox refuses ("sh: invalid number '--'"); the sed
+# drops it, and the grep fails the build should the forwarder change
+# (both from go-ha2fabric: addon/Dockerfile).
+ENV S6_CMD_RECEIVE_SIGNALS=1
+RUN cmdsig=/package/admin/s6-overlay/etc/s6-linux-init/skel/CMDSIG \
+ && sed -i 's/ -- "\$pid"/ "$pid"/' "$cmdsig" \
+ && grep -qF 'kill -s "${0##*/SIG}" "$pid"' "$cmdsig"
+
+# Add-on image labels.
+ARG BUILD_ARCH
 ARG BUILD_VERSION=0.0.0
 LABEL \
   io.hass.version="${BUILD_VERSION}" \

@@ -30,8 +30,6 @@ services:
     build: ../..
     environment:
       EEBUS_MQTT_SERVER: mosquitto
-      # in the container's own layer: kept by stop and start, gone with `down`
-      EEBUS_DATA_DIR: /home/nonroot/data
       EEBUS_WEB_ENABLE: "true"
       EEBUS_WEB_BIND: 0.0.0.0:8080
       EEBUS_WEB_USER: e2e

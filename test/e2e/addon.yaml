@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: MIT
+# The Home Assistant add-on's image on its host's network, as the Supervisor
+# starts it, without Home Assistant: a stand-in for the Supervisor answers
+# bashio and plays the Ingress proxy (supervisor/main.go). Driven by
+# addon_test.go (`make e2e-addon`), which fills in the ADDON_* variables from
+# addon/config.yaml.
+#
+# The host is a container too: its network has two sides, the hassio network
+# and a LAN with the control box, and the add-on shares it. So nothing opens a
+# port on this computer or announces itself in your home network, and this
+# computer's firewall plays no part.
+name: eebus2mqtt-addon
+
+networks:
+  # Subnet and the two fixed addresses as the Supervisor sets them up
+  # (supervisor: supervisor/const.py, supervisor/docker/network.py), but for the
+  # gateway, whose address the host container takes. With a real Home Assistant
+  # on this computer the subnet is taken, and Docker refuses.
+  hassio:
+    ipam: { config: [{ subnet: 172.30.32.0/23, gateway: 172.30.32.3, ip_range: 172.30.33.0/24 }] }
+  lan:
+
+volumes:
+  data:
+
+services:
+  host:
+    image: &mosquitto eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
+    command: ["sleep", "infinity"]
+    init: true
+    networks:
+      hassio: { ipv4_address: 172.30.32.1, interface_name: hassio }
+      lan: { interface_name: lan }
+    # On Home Assistant OS the Supervisor's DNS answers these names.
+    extra_hosts: ["supervisor:172.30.32.2", "core-mosquitto:172.30.33.10"]
+
+  mosquitto:
+    image: *mosquitto
+    command: ["mosquitto", "-c", "/mosquitto-no-auth.conf"]
+    networks: { hassio: { ipv4_address: 172.30.33.10 } }
+    ports: ["127.0.0.1:11883:1883"]
+
+  controlbox:
+    build: { context: controlbox, target: box }
+    networks: [lan]
+    ports: ["127.0.0.1:7080:7080"]
+
+  supervisor:
+    build: supervisor
+    networks: { hassio: { ipv4_address: 172.30.32.2 } }
+    ports: ["127.0.0.1:18081:80"]
+    environment: [ADDON_URL, ADDON_OPTIONS]
+
+  addon:
+    build: { context: ../.., dockerfile: addon/Dockerfile }
+    network_mode: service:host
+    stop_grace_period: ${ADDON_TIMEOUT:-10}s
+    volumes: ["data:/data"]
+    depends_on: [host, mosquitto, supervisor]

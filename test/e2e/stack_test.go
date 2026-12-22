@@ -31,12 +31,14 @@ import (
 const (
 	brokerURL    = "tcp://127.0.0.1:11883"
 	boxURL       = "ws://127.0.0.1:7080/ws"
-	bridgeURL    = "http://127.0.0.1:18080"
 	evccURL      = "http://127.0.0.1:17070"
 	evccRelayURL = "http://127.0.0.1:17071"
 
 	root = "eebus" // MQTT_TOPIC's default, as docs/evcc.md uses it
 )
+
+// bridgeURL is compose.yaml's; TestAddon goes through Ingress instead.
+var bridgeURL = "http://127.0.0.1:18080"
 
 func compose(args ...string) (string, error) {
 	cmd := exec.Command("docker", append([]string{"compose", "--ansi=never", "--progress=quiet", "--profile=ui"}, args...)...)
@@ -274,7 +276,7 @@ func bridgeCall(method, path string, body, into any) error {
 	req.SetBasicAuth("e2e", "e2e") // compose.yaml
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Origin", bridgeURL)
+		req.Header.Set("Origin", strings.TrimSuffix(bridgeURL, "/ingress"))
 	}
 	return call(req, into)
 }

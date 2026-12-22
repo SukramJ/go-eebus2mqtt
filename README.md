@@ -31,9 +31,29 @@ make check   # vet + fmt-check + lint + test
 
 - **Binary** archives for linux/amd64, linux/arm64 and darwin/arm64 on each
   GitHub release (`make release`).
-- **Docker image** `ghcr.io/sukramj/go-eebus2mqtt` (distroless).
+- **Docker image** `ghcr.io/sukramj/go-eebus2mqtt` (distroless), see below.
 - **Home Assistant add-on** in [`addon/`](addon/): add this repository under
   Settings → Apps → Install app → Repositories.
+
+The Docker image needs the host's network, so that the control box finds the
+bridge (mDNS) and reaches it (TCP port 4712):
+
+```sh
+docker run -d --name eebus2mqtt --network host --restart unless-stopped \
+  -v eebus2mqtt-data:/data \
+  -e EEBUS_MQTT_SERVER=192.0.2.10 \
+  -e EEBUS_CONTRACTUAL_CONSUMPTION_NOMINAL_MAX=20000 \
+  -e EEBUS_FAILSAFE_CONSUMPTION_ACTIVE_POWER_LIMIT=4200 \
+  ghcr.io/sukramj/go-eebus2mqtt
+```
+
+Replace the three values with your own; every setting is described in
+[config-template.yaml](config-template.yaml). `/data` holds the certificate
+the control box knows the bridge by: back it up, or you have to pair again. A
+folder in place of the volume must belong to user 65532. A firewall on the
+host must let in TCP port 4712 and UDP port 5353. The web page is off until
+you set `EEBUS_WEB_ENABLE=true`; it then listens on this computer only
+(`EEBUS_WEB_BIND`).
 
 ## Reporting issues
 
