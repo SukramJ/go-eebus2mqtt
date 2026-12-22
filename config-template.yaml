@@ -51,7 +51,7 @@ SHIP_ID: "" # SHIP identifier, at most 63 bytes; empty = generated once and pers
 MDNS_PROVIDER: auto # auto (default), avahi or zeroconf
 
 # Files
-DATA_DIR: ./data # Certificate, key, trust store, limitation log, traces
+DATA_DIR: ./data # Certificate, key, trust store, limitation log, traces, reports
 CERT_FILE: "" # Certificate path; empty = <DATA_DIR>/cert.pem
 KEY_FILE: "" # Private key path; empty = <DATA_DIR>/key.pem
 

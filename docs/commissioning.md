@@ -54,3 +54,24 @@ measured.
 without secrets, the latest log rows and the last trace file. It contains no
 passwords and no keys, but it does contain SKIs, serial numbers, network
 addresses and grid values of your home. Read it before you pass it on.
+
+## Stored reports
+
+The dashboard's **Diagnostics** section lists reports the bridge writes by
+itself, each with a diagnosis and what to try:
+
+- one for every start: identity, eeBUS service and the first connection to the
+  MQTT broker;
+- one when the control box is first connected and sends its heartbeat;
+- one per outage, when a trusted box has been disconnected, or connected
+  without a heartbeat, for 120 seconds.
+
+A configuration that cannot be read leaves no report, only a line in the log.
+The newest 20 of each kind are kept in `<DATA_DIR>/diagreports`. The section is
+hidden without `WEB_USER` and `WEB_PASSWORD`, unless you open the page on the
+host itself or through Home Assistant Ingress.
+
+Each report has two forms, both without passwords and keys. The full one is for
+you. The public one, which "Open issue" uses, replaces SKIs, SHIP ids, serial
+numbers, addresses, host and user names and your own topic names by hashes.
+Power values and limits stay readable. Look through it before you publish it.

@@ -11,6 +11,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/SukramJ/go-bridgeui/diagreport"
+
+	"github.com/SukramJ/go-eebus2mqtt/internal/diag"
 	"github.com/SukramJ/go-eebus2mqtt/internal/identity"
 	"github.com/SukramJ/go-eebus2mqtt/internal/version"
 )
@@ -49,6 +52,14 @@ func TestRunWithLostIdentityStopsBeforeTheBroker(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "eebus2mqtt.boot") {
 		t.Errorf("boot line missing from log: %q", stderr.String())
+	}
+	// The failed start is a stored report.
+	reports, err := diagreport.Open(diagreport.Options{Dir: filepath.Join(dir, diag.ReportDir)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l := reports.List(diagreport.KindStartup); len(l) != 1 || l[0].Code != diag.CodeIdentityLost {
+		t.Errorf("stored start reports = %+v, want one identity-lost", l)
 	}
 }
 

@@ -271,3 +271,10 @@ func NormalizeHASSBaseTopic(s string) string {
 	}
 	return s
 }
+
+// Defaults is a configuration in which nothing was set.
+func Defaults() *Config {
+	c := &Config{}
+	applyDefaults(c, map[string]any{})
+	return c
+}

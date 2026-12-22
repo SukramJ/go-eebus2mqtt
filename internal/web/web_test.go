@@ -109,6 +109,7 @@ type rigOpts struct {
 	noLimitLog, brokenLimitLog, noTrace bool
 	openRows                            limitlog.OpenFunc
 	report                              func(io.Writer) error
+	reports                             *diagreport.Store
 }
 
 func newRig(t *testing.T, o rigOpts) *rig {
@@ -192,6 +193,7 @@ func newRig(t *testing.T, o rigOpts) *rig {
 			Now:        time.Now,
 		})
 	}
+	d.Reports = o.reports
 	if o.report != nil {
 		d.Report = o.report
 	}
