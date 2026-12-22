@@ -1,0 +1,12 @@
+time,use_case,kind,value_w,active,duration_s,state_before,state_after,effective_w,box_ski,reason,basis
+2026-12-22T10:15:30.123Z,lpc,init,5000,true,3600,,init,4200,0a1b,T1,
+2026-12-22T10:15:30.123Z,lpc,limit,5000,true,3600,unlimited_controlled,limited,4200,0a1b,T9,
+2026-12-22T10:15:30.123Z,lpc,release,5000,true,3600,limited,unlimited_controlled,4200,0a1b,T10,
+2026-12-22T10:15:30.123Z,lpc,expired,5000,true,3600,limited,unlimited_controlled,4200,0a1b,T11,
+2026-12-22T10:15:30.123Z,lpc,failsafe,5000,true,3600,limited,failsafe,4200,0a1b,T4,
+2026-12-22T10:15:30.123Z,lpc,test,5000,true,3600,limited,limited,4200,0a1b,test,
+2026-12-22T10:15:30.123Z,lpc,ack,5000,true,3600,limited,limited,4200,0a1b,,mqtt
+2026-12-22T10:15:30.123Z,lpp,nack,5000,true,3600,limited,limited,4200,0a1b,invalid limit,
+2026-12-22T10:15:30.123Z,lpp,config_ack,3000,,3600,limited,limited,,0a1b,,
+2026-12-22T10:15:30.123Z,lpp,config_nack,3000,,3600,limited,limited,,0a1b,invalid,
+2026-12-22T10:15:30.123Z,,gap,,,,,,,,976 rows lost,

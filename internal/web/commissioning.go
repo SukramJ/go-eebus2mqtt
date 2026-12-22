@@ -5,6 +5,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/SukramJ/go-eebus2mqtt/internal/diag"
 	"github.com/SukramJ/go-eebus2mqtt/internal/limitlog"
+	"github.com/SukramJ/go-eebus2mqtt/internal/trace"
 )
 
 // LimitLog is the limitation log; *limitlog.Log satisfies it.
@@ -114,7 +116,11 @@ func (c *commissioning) handleTrace(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusServiceUnavailable, "no trace available")
 		return
 	}
-	if err := c.d.Trace.Set(*req.On, "web"); err != nil {
+	err := c.d.Trace.Set(*req.On, "web")
+	switch {
+	case errors.Is(err, trace.ErrNotSaved):
+		c.d.Logger.Warn("web.trace_not_saved", slog.String("err", err.Error()))
+	case err != nil:
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

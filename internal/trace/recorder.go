@@ -6,6 +6,7 @@ package trace
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -46,6 +47,10 @@ const (
 )
 
 var errClosed = errors.New("trace: recorder is closed")
+
+// ErrNotSaved is [Recorder.Set]'s error when the trace was switched but the
+// state could not be written: it holds until the next start only.
+var ErrNotSaved = errors.New("the switch holds until the next start only")
 
 // File is what the recorder needs of an open trace file.
 type File interface {
@@ -220,7 +225,7 @@ func (r *Recorder) Enabled() bool { return r.enabled.Load() }
 
 // Set switches the trace and keeps the state for the next start. Switching on
 // while on starts the time to AutoOff again. The switch takes effect even if
-// the state cannot be written; that error is returned.
+// the state cannot be written; that is [ErrNotSaved].
 func (r *Recorder) Set(on bool, source string) error {
 	r.setMu.Lock()
 	flipped, err := r.set(on, source)
@@ -263,7 +268,10 @@ func (r *Recorder) set(on bool, source string) (flipped bool, err error) {
 	st := savedState{On: on, Until: r.until, Source: r.source}
 	r.mu.Unlock()
 	r.signal()
-	return flipped, saveState(r.dir, st)
+	if err := saveState(r.dir, st); err != nil {
+		return flipped, fmt.Errorf("%w: %w", ErrNotSaved, err)
+	}
+	return flipped, nil
 }
 
 // timer switches the trace off when its time is up.

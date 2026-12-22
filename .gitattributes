@@ -1,0 +1,2 @@
+# golden files and recorded lines are compared byte for byte
+**/testdata/** -text

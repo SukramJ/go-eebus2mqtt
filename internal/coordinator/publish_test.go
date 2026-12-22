@@ -12,6 +12,7 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
 	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
 	"github.com/SukramJ/go-eebus2mqtt/internal/hass"
+	"github.com/SukramJ/go-eebus2mqtt/internal/limitlog"
 )
 
 // The served grid meter's status topics (notes/s9b-guard-spec.md §7, E10):
@@ -73,4 +74,39 @@ func TestOwnTopicsIncludeGCP(t *testing.T) {
 			t.Errorf("ownTopics lacks %s", topic)
 		}
 	}
+}
+
+// cs/limit_log_ok follows the health of the limitation log (owner,
+// 2026-12-22, F4) and is not published without one.
+func TestLimitLogOKTopic(t *testing.T) {
+	t.Parallel()
+	t.Run("follows the health", func(t *testing.T) {
+		t.Parallel()
+		f := newFixture(t, "")
+		f.run(t)
+		topic := f.topic(hass.GroupCS, hass.KeyLimitLogOK)
+		is := func(want bool) func() bool {
+			return func() bool {
+				v, ok := f.broker.val(topic)
+				return ok && v == want
+			}
+		}
+		eventually(t, "limit_log_ok true", is(true))
+		f.limits.setHealth(limitlog.Health{Error: "disk full"})
+		eventually(t, "limit_log_ok false", is(false))
+		f.limits.setHealth(limitlog.Health{OK: true})
+		eventually(t, "limit_log_ok true again", is(true))
+	})
+	t.Run("without a log", func(t *testing.T) {
+		t.Parallel()
+		f := newFixture(t, "")
+		f.c.deps.LimitLog = nil
+		f.c.publishAll(context.Background())
+		if _, ok := f.broker.val(f.topic(hass.GroupCS, hass.KeyTrace)); !ok {
+			t.Fatal("no snapshot published")
+		}
+		if v, ok := f.broker.val(f.topic(hass.GroupCS, hass.KeyLimitLogOK)); ok {
+			t.Errorf("limit_log_ok = %v, want not published", v)
+		}
+	})
 }

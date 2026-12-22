@@ -1,0 +1,87 @@
+== line 3
+eebus/status/<own>/cs/failsafe_duration_minimum q0 r=true {"val":7200,"lc":1797847200000}
+eebus/status/<own>/cs/heartbeat_last q0 r=true {"val":"","lc":1797847200000}
+eebus/status/<own>/cs/heartbeat_ok q0 r=true {"val":false,"lc":1797847200000}
+eebus/status/<own>/cs/paired q0 r=true {"val":false,"lc":1797847200000}
+eebus/status/<own>/cs/test_limit q0 r=true {"val":0,"lc":1797847200000}
+eebus/status/<own>/cs/test_limit_active q0 r=true {"val":false,"lc":1797847200000}
+eebus/status/<own>/cs/test_limit_lpp q0 r=true {"val":0,"lc":1797847200000}
+eebus/status/<own>/cs/trace q0 r=true {"val":false,"lc":1797847200000}
+eebus/status/<own>/evcc/hems/curtailedpercent q0 r=true {"val":30,"lc":1797847200000}
+eebus/status/<own>/evcc/hems/limit q0 r=true {"val":true,"lc":1797847200000}
+eebus/status/<own>/evcc/hems/maxconsumptionpower q0 r=true {"val":4200,"lc":1797847200000}
+eebus/status/<own>/lpc/effective_limit q0 r=true {"val":4200,"lc":1797847200000}
+eebus/status/<own>/lpc/failsafe_limit q0 r=true {"val":4200,"lc":1797847200000}
+eebus/status/<own>/lpc/limit q0 r=true {"val":0,"lc":1797847200000}
+eebus/status/<own>/lpc/limit_active q0 r=true {"val":false,"lc":1797847200000}
+eebus/status/<own>/lpc/limit_until q0 r=true {"val":"","lc":1797847200000}
+eebus/status/<own>/lpc/nominal_max q0 r=true {"val":11000,"lc":1797847200000}
+eebus/status/<own>/lpc/state q0 r=true {"val":"init","lc":1797847200000}
+eebus/status/<own>/lpp/curtailed_percent q0 r=true {"val":30,"lc":1797847200000}
+eebus/status/<own>/lpp/effective_limit q0 r=true {"val":3000,"lc":1797847200000}
+eebus/status/<own>/lpp/failsafe_limit q0 r=true {"val":3000,"lc":1797847200000}
+eebus/status/<own>/lpp/limit q0 r=true {"val":0,"lc":1797847200000}
+eebus/status/<own>/lpp/limit_active q0 r=true {"val":false,"lc":1797847200000}
+eebus/status/<own>/lpp/limit_until q0 r=true {"val":"","lc":1797847200000}
+eebus/status/<own>/lpp/nominal_max q0 r=true {"val":10000,"lc":1797847200000}
+eebus/status/<own>/lpp/state q0 r=true {"val":"init","lc":1797847200000}
+== line 15
+eebus/connected q0 r=true 2
+eebus/status/<own>/cs/paired q0 r=true {"val":true,"lc":1797847200000}
+eebus/status/e247f038ffce8aef8910e05848e596691c539d35/device/connected q0 r=true {"val":true,"lc":1797847200000}
+== line 39
+eebus/status/e247f038ffce8aef8910e05848e596691c539d35/device/brand q0 r=true {"val":"Demo","lc":1797847210000}
+eebus/status/e247f038ffce8aef8910e05848e596691c539d35/device/model q0 r=true {"val":"ControlBox","lc":1797847210000}
+eebus/status/e247f038ffce8aef8910e05848e596691c539d35/device/serial q0 r=true {"val":"e247f038","lc":1797847210000}
+== line 44
+eebus/status/<own>/cs/heartbeat_last q0 r=true {"val":"2026-12-21T10:00:10Z","lc":1797847210000}
+eebus/status/<own>/cs/heartbeat_ok q0 r=true {"val":true,"lc":1797847210000}
+== line 45
+eebus/status/<own>/evcc/hems/maxconsumptionpower q0 r=true {"val":6000,"lc":1797847220000}
+eebus/status/<own>/lpc/effective_limit q0 r=true {"val":6000,"lc":1797847220000}
+eebus/status/<own>/lpc/last_verdict q0 r=true {"val":"ack","lc":1797847220000}
+eebus/status/<own>/lpc/limit q0 r=true {"val":6000,"lc":1797847220000}
+eebus/status/<own>/lpc/limit_active q0 r=true {"val":true,"lc":1797847220000}
+eebus/status/<own>/lpc/limit_until q0 r=true {"val":"2026-12-21T11:00:20Z","lc":1797847220000}
+eebus/status/<own>/lpc/state q0 r=true {"val":"limited","lc":1797847220000}
+== line 48
+eebus/status/<own>/lpc/failsafe_limit q0 r=true {"val":3000,"lc":1797847230000}
+== line 51
+eebus/status/<own>/cs/failsafe_duration_minimum q0 r=true {"val":10800,"lc":1797847240000}
+== line 54
+eebus/status/<own>/evcc/hems/curtailedpercent q0 r=true {"val":50,"lc":1797847250000}
+eebus/status/<own>/lpp/curtailed_percent q0 r=true {"val":50,"lc":1797847250000}
+eebus/status/<own>/lpp/effective_limit q0 r=true {"val":5000,"lc":1797847250000}
+eebus/status/<own>/lpp/last_verdict q0 r=true {"val":"ack","lc":1797847250000}
+eebus/status/<own>/lpp/limit q0 r=true {"val":5000,"lc":1797847250000}
+eebus/status/<own>/lpp/limit_active q0 r=true {"val":true,"lc":1797847250000}
+eebus/status/<own>/lpp/state q0 r=true {"val":"limited","lc":1797847250000}
+== line 57
+eebus/status/<own>/cs/heartbeat_last q0 r=true {"val":"2026-12-21T10:01:00Z","lc":1797847260000}
+== line 58
+eebus/status/<own>/evcc/hems/limit q0 r=true {"val":false,"lc":1797847270000}
+eebus/status/<own>/evcc/hems/maxconsumptionpower q0 r=true {"val":0,"lc":1797847270000}
+eebus/status/<own>/lpc/effective_limit q0 r=true {"val":0,"lc":1797847270000}
+eebus/status/<own>/lpc/limit_active q0 r=true {"val":false,"lc":1797847270000}
+eebus/status/<own>/lpc/limit_until q0 r=true {"val":"","lc":1797847270000}
+eebus/status/<own>/lpc/state q0 r=true {"val":"unlimited_controlled","lc":1797847270000}
+== deadline 2026-12-21T10:03:00Z
+eebus/status/<own>/cs/heartbeat_ok q0 r=true {"val":false,"lc":1797847380000}
+eebus/status/<own>/evcc/hems/curtailedpercent q0 r=true {"val":30,"lc":1797847380000}
+eebus/status/<own>/evcc/hems/limit q0 r=true {"val":true,"lc":1797847380000}
+eebus/status/<own>/evcc/hems/maxconsumptionpower q0 r=true {"val":3000,"lc":1797847380000}
+eebus/status/<own>/lpc/effective_limit q0 r=true {"val":3000,"lc":1797847380000}
+eebus/status/<own>/lpc/state q0 r=true {"val":"failsafe","lc":1797847380000}
+eebus/status/<own>/lpp/curtailed_percent q0 r=true {"val":30,"lc":1797847380000}
+eebus/status/<own>/lpp/effective_limit q0 r=true {"val":3000,"lc":1797847380000}
+eebus/status/<own>/lpp/limit_active q0 r=true {"val":false,"lc":1797847380000}
+eebus/status/<own>/lpp/state q0 r=true {"val":"failsafe","lc":1797847380000}
+== line 62
+eebus/status/<own>/cs/heartbeat_last q0 r=true {"val":"2026-12-21T10:03:10Z","lc":1797847390000}
+eebus/status/<own>/cs/heartbeat_ok q0 r=true {"val":true,"lc":1797847390000}
+== line 63
+eebus/status/<own>/evcc/hems/maxconsumptionpower q0 r=true {"val":4500,"lc":1797847400000}
+eebus/status/<own>/lpc/effective_limit q0 r=true {"val":4500,"lc":1797847400000}
+eebus/status/<own>/lpc/limit q0 r=true {"val":4500,"lc":1797847400000}
+eebus/status/<own>/lpc/limit_active q0 r=true {"val":true,"lc":1797847400000}
+eebus/status/<own>/lpc/state q0 r=true {"val":"limited","lc":1797847400000}

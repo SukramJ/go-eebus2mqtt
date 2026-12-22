@@ -25,8 +25,9 @@ const (
 // fakeService records the calls the manager makes; current, when set, is
 // the hub's current pairing state per SKI.
 type fakeService struct {
-	calls   []string
-	current map[string]shipapi.ConnectionState
+	calls      []string
+	registered []shipapi.ServiceIdentity
+	current    map[string]shipapi.ConnectionState
 }
 
 func (f *fakeService) PairingDetailFor(id shipapi.ServiceIdentity) *shipapi.ConnectionStateDetail {
@@ -39,6 +40,7 @@ func (f *fakeService) PairingDetailFor(id shipapi.ServiceIdentity) *shipapi.Conn
 
 func (f *fakeService) RegisterRemoteService(id shipapi.ServiceIdentity) {
 	f.calls = append(f.calls, "register "+id.SKI)
+	f.registered = append(f.registered, id)
 }
 
 func (f *fakeService) UnregisterRemoteService(id shipapi.ServiceIdentity) {
@@ -111,7 +113,7 @@ func TestCorruptStoreIsFatal(t *testing.T) {
 
 // ship-go v0.7.0: api/shippairing.go:198-240 — empty is (nil, 0, nil);
 // what was saved survives a restart.
-func TestRingBufferRoundTrip(t *testing.T) {
+func TestATC_TC_SPS_DIGEST_003_RingBufferSurvivesRestart(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	s := open(t, dir)
@@ -221,6 +223,23 @@ func TestAutoTrustedIsPersisted(t *testing.T) {
 	m.ServiceAutoTrustRemoved(nil, id, "test")
 	if NewManager(open(t, dir), "", "", nil).Paired() {
 		t.Fatal("auto-trust removal kept the box")
+	}
+}
+
+// A control unit trusted by the Pairing Service is registered with its
+// pairing type after a restart; ship-go then keeps the pairing listener off
+// at start (ship-go v0.7.0: hub/hub_pairing_test.go,
+// TestStartPairingService_TrustedAddCuPresent_ListenerNotStarted).
+// Bite: clear the pairing type in Store.Identities.
+func TestATC_TC_SPS_PROC_001_RestartKeepsControlUnit(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	NewManager(open(t, dir), "", "", nil).ServiceAutoTrusted(nil,
+		shipapi.ServiceIdentity{SKI: skiA, ShipID: "BOX-1", PairingType: shipapi.PairingTypeAddCu})
+	svc := &fakeService{}
+	NewManager(open(t, dir), "", "", nil).Attach(svc)
+	if len(svc.registered) != 1 || svc.registered[0].SKI != skiA || svc.registered[0].PairingType != shipapi.PairingTypeAddCu {
+		t.Fatalf("registered %+v, want %s with pairing type addCu", svc.registered, skiA)
 	}
 }
 

@@ -1,0 +1,56 @@
+# Commissioning and the limitation log
+
+The web page has a commissioning page (`/commissioning.html`, linked from the
+dashboard). It shows the box and its connection, the heartbeat, both use
+cases with the limit in force, the failsafe values and where they come from,
+and the last ten answers to the box.
+
+The event log, the trace switch and the downloads need `WEB_USER` and
+`WEB_PASSWORD`, or access from the host itself or through Home Assistant
+Ingress.
+
+## Limitation log
+
+The bridge writes one row for every change of the limit in force and for
+every answer to a write of the control box. The files are
+`<DATA_DIR>/limitlog/limits-YYYY-MM.csv`, one per month (UTC); the page
+downloads them as one CSV file. No row is ever changed. A file is deleted
+once its month is older than `LIMIT_LOG_RETENTION` (default 3 years, at
+least 2).
+
+| Column | Meaning |
+| --- | --- |
+| `time` | UTC |
+| `use_case` | `lpc` (consumption) or `lpp` (feed-in) |
+| `kind` | a change: `init`, `limit`, `release`, `expired`, `failsafe`, `test`; an answer: `ack`, `nack`, `config_ack`, `config_nack` (failsafe values); `gap`: rows that could not be written |
+| `value_w`, `active`, `duration_s` | the limit the box wrote; feed-in as positive watts |
+| `state_before`, `state_after` | the state of the use case |
+| `effective_w` | the limit in force afterwards, empty for none |
+| `box_ski` | the control box |
+| `reason` | why a write was refused, or the rule that made the change |
+| `basis` | `mqtt`: the limit was accepted because it is published on MQTT. The log does not show that a device obeyed it |
+
+If the log cannot be written, limiting goes on. The dashboard and the page
+show the error, and `cs/limit_log_ok` goes to `false` on MQTT and in Home
+Assistant.
+
+## Trace
+
+The trace records everything the eeBUS libraries log, including every SHIP
+message, in `<DATA_DIR>/trace/trace.jsonl`. Switch it on the page or with the
+MQTT command `cs/trace`; it switches itself off after 24 hours.
+`TRACE_ENABLE: true` keeps it on from the start. Pairing secrets and PINs are
+withheld.
+
+A file ends at `TRACE_MAX_SIZE` (50 MB); `TRACE_MAX_FILES` (5) older ones are
+kept. A session with nothing but heartbeats between the bridge and our own
+test box wrote 50 to 84 kB per minute, with both ends logging into one file
+(two runs of 20 seconds on 2026-12-22). What a real box causes has not been
+measured.
+
+## Report
+
+"Download the report" gives a ZIP file with the state, the configuration
+without secrets, the latest log rows and the last trace file. It contains no
+passwords and no keys, but it does contain SKIs, serial numbers, network
+addresses and grid values of your home. Read it before you pass it on.

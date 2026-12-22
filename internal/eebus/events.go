@@ -121,7 +121,7 @@ func (c *Controller) approveLimits(k cs.Kind, ski string) {
 // raw message; without it, the upstream pending value.
 func (c *Controller) pendingOf(k cs.Kind, ski string, counter model.MsgCounterType, upstream ucapi.LoadLimit) cs.Limit {
 	fallback := fallbackLimit(k, upstream.Value, upstream.IsActive, upstream.Duration)
-	_, id, err := limitID(c.entity, k)
+	lc, id, err := limitID(c.entity, k)
 	if err != nil {
 		c.log.Warn("eebus: pending limit: falling back to the upstream value", "kind", k.String(), "error", err)
 		return fallback
@@ -137,6 +137,11 @@ func (c *Controller) pendingOf(k cs.Kind, ski string, counter model.MsgCounterTy
 	if err != nil {
 		c.log.Warn("eebus: pending limit: stored limit unreadable", "kind", k.String(), "error", err)
 		stored = cs.Limit{Value: math.NaN()}
+	}
+	if partial {
+		if d, err := lc.GetLimitDataForId(id); err == nil && d != nil {
+			item.Value = mergeNumber(item.Value, d.Value)
+		}
 	}
 	return pendingLimit(k, item, partial, deletesPeriod, stored)
 }

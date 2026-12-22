@@ -18,8 +18,9 @@ const (
 	WithheldSecret = "secret"
 )
 
-// pinInput is the member of a SHIP message that carries a PIN (ship-go:
-// model/model.go:111-115). ship-go never sends one; a peer's is logged
+// pinInput is the member of a SHIP message that carries a PIN (EEBus SHIP
+// Technical Specification V1.0.1, TransferProtocol.xsd, element of that
+// name; its content is ship-go's model/model.go:111-115). ship-go never sends one; a peer's is logged
 // before it is handled (ws/websocket.go:227-230).
 const pinInput = "connectionPinInput"
 

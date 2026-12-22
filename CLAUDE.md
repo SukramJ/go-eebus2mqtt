@@ -15,10 +15,8 @@ the grid operator's control box (the box is the *Energy Guard*), the
 failsafe) and publishes the *effective* limit — for Home Assistant and for
 evcc's `hems: type: custom`. It replaces evcc's own `hems: type: eebus`.
 
-**Status** (2026-12-22): slices S1–S9b are merged; S10 and S11 are specified
-and not yet implemented. Work in progress and how to resume it on another
-machine: [`notes/handoff.md`](notes/handoff.md). The plan and its slices
-S1–S14 are in [`notes/2026-12-21-plan.md`](notes/2026-12-21-plan.md); the
+**Status** (2026-12-22): slices S1–S11 are done (S10b, S12–S14 are open).
+The plan and its slices S1–S14 are in [`notes/2026-12-21-plan.md`](notes/2026-12-21-plan.md); the
 library choice is enbility eebus-go / ship-go / spine-go, each pinned to a
 SukramJ fork that is the upstream tag plus fixes, per [`notes/fork-diff-facts.md`](notes/fork-diff-facts.md).
 
@@ -119,6 +117,17 @@ cmd/eebus2mqtt/        daemon entry point (main.go)
 notes/                 plan (YYYY-MM-DD-topic.md) and fact notes (*-facts.md)
 spec/                  EEBus specifications — local only, git-ignored, never published
 .claude/agents/        impl, guard, sweep, hunt (adapted from go-mtec2mqtt)
+docs/                  evcc.md, grid-meter.md, commissioning.md
+internal/cs/           §14a state machine (LPC, LPP) with its journal of changes
+internal/eebus/        eeBUS service, controller, library logger; eebustest/ holds the fake control box and the replayer
+internal/coordinator/  MQTT: status topics, commands, evcc guards, grid meter input
+internal/hass/, evcc/  Home Assistant discovery; evcc topics
+internal/web/          dashboard, pairing and commissioning pages
+internal/limitlog/     limitation log (monthly CSV files)
+internal/trace/        trace file (JSON Lines) of everything the libraries log
+internal/diag/         commissioning view and ZIP report
+internal/conformance/  test ids of the EEBus test specifications and the gate that binds them to tests
+internal/config/, identity/, trust/, failsafe/   configuration; certificate and SHIP id; trusted boxes; stored failsafe values
 internal/version/      build-info package (Version/Commit/BuildDate, set via ldflags)
 addon/                 Home Assistant add-on packaging (Dockerfile, config.yaml, DOCS.md, CHANGELOG.md)
 script/                run.sh (add-on entrypoint), extract-release-notes.sh
@@ -132,7 +141,8 @@ All defined in the `Makefile` (`make help` lists them):
 ```sh
 make build          # build bin/eebus2mqtt
 make run            # build, then run with --debug
-make test           # go test -race -count=1 -timeout=60s ./...
+make test           # -race over all packages, then what skips under -race, then the conformance gate
+make fuzz           # every fuzz target for FUZZTIME (10s)
 make vet / fmt / fmt-check / lint
 make vuln           # govulncheck ./...
 make licenses       # go-licenses check

@@ -400,7 +400,7 @@ limit is only applied with a production nominal max (`cs.go:206`, `:511`);
 | `ATC_LPP_COM_PT_CSTransition11_001` | new | `cs:TestATC_LPP/ATC_LPP_COM_PT_CSTransition11_001` | as LPC with kind LPP |
 | `ATC_LPP_COM_PT_CSTransition11_002` | new | `cs:TestATC_LPP/ATC_LPP_COM_PT_CSTransition11_002` | as LPC with kind LPP |
 | `ATC_LPP_COM_PT_CSTransition12_001` | new | `cs:TestATC_LPP/ATC_LPP_COM_PT_CSTransition12_001` | as LPC with kind LPP |
-| `ATC_LPP_INS1_PT_CSTransition1_001` | not-applicable | — | with `PRODUCTION_NOMINAL_MAX` set the bridge refuses no valid limit. Without it an active limit is NACKed (`cs.go:206-207`, plan C6; `TestActiveLPPLimitWithoutNominalMaxIsDenied`, `cs_test.go:346`) — whether that is one of the refusals the id means was **not determined** (§9) |
+| `ATC_LPP_INS1_PT_CSTransition1_001` | open | — | with `PRODUCTION_NOMINAL_MAX` set the bridge refuses no valid limit. Without it an active limit is NACKed (`cs.go:206-207`, plan C6; `TestActiveLPPLimitWithoutNominalMaxIsDenied`, `cs_test.go:346`) — whether that is one of the refusals the id means was **not determined** (§9) |
 | `ATC_LPP_INS2_PT_CSTransition1_001` | not-applicable | — | as LPC |
 
 ### 4.4 HL-MGCP, Monitoring Appliance (29)
@@ -674,7 +674,7 @@ S10's `TestTrace_RecvIsLossless` is the measurement.
   request in the replay. What hangs on a match: the response callbacks
   (`spine/feature_local.go:133-147`), by which a subscription or binding the
   bridge asked for is entered locally (`:484-506`, `:610` ff.), and the
-  duplicate-request cache (`spine/send.go:145-153`). A reply's data is taken
+  duplicate-request cache (`spine/send.go:156-168`). A reply's data is taken
   over without a match (`:794-838`).
   **Therefore the replayer maps references.** From the `send` records:
   recorded counter → key (classifier, source entity/feature, destination
@@ -854,6 +854,50 @@ Acceptance of the slice: `make check` green; `go test -count=1
    Service test specifications (G5); `internal/evcc` (no input parser in it
    that a fuzz target would reach: `evcc.go` derives values from typed
    arguments).
+
+## 9a. As built (2026-12-22)
+
+Where the slice differs from the sections above, this list holds:
+
+1. **Total 249**, not 167: G5 (b) adds 33 SHIP, 27 SPINE and 22 Pairing
+   Service ids (`s11-transport-ids.md` §9; D1 applied, so ids of foreign
+   roles stay out). The documents hold 33, 31 and 40 test cases; the 33, 32
+   and 40 above were a pattern count.
+2. **`library` is used** by 27 transport ids, and `also` stands beside
+   `library` too. The gate runs the named upstream tests from the module
+   cache (`s11-transport-ids.md` §8) instead of looking up the declaration.
+3. **The gate has its own step** in `make test` and `ci.yml`, without
+   `-race` and with a 10 min timeout, and is left out of the `-race` line:
+   it compiles and runs upstream packages itself.
+4. **Replay**: a repeated identical read or call may come fewer times in the
+   replay than in the recording (the library sends no read while the same
+   one is unanswered: `spine-go: spine/send.go:156-168`); the recorded answer
+   then goes to the last one sent, after 200 ms. A call's key holds its
+   content, so that two subscription requests are told apart. The golden
+   leaves out `ts`, the publish time, and keeps `lc`. `limit_until` is compared to
+   ten seconds, because the library counts it down on the wall clock. After
+   each record the replayer waits until no event handler of the library runs
+   (LPC and LPP handle one heartbeat on two goroutines). The session writes its
+   limits without a stored duration left behind: that counts down on the
+   wall clock, which a replay does not reproduce.
+   The test link (`LinkPipe`) now delivers a message after 5 ms, not at
+   once: spine-go notes a read as unanswered only after sending it
+   (`spine/send.go:188-193`). An answer that is faster leaves the note
+   behind, and every later identical read is dropped. Measured in the pipe
+   link without the delay: 8 of 8 loaded runs of the grid tests failed. Over
+   a network not seen; not reported upstream.
+5. **Fuzz targets**: nine, S10's two and `FuzzReplayRewrite` included.
+6. **A finding of RTS_005**: a limit write with the number but without the
+   scale was judged and logged with scale 0; fixed (`mergeNumber` in
+   `internal/eebus/pending.go`).
+7. **Fixed after the review of both slices**: answers given before the
+   coordinator had registered were missing from the limitation log; the last
+   change before a stop could be; a failed save of the failsafe values was
+   not repeated; a trace switch whose state could not be saved was reported
+   as refused. Known and left: rows written while the clock stood in the past
+   (no real-time clock, before NTP) carry that time and are deleted as old.
+8. **`ATC_LPP_INS1_PT_CSTransition1_001` is `open`**, because without
+   `PRODUCTION_NOMINAL_MAX`, the default, the bridge refuses an active limit.
 
 ## 10. Against the plan
 

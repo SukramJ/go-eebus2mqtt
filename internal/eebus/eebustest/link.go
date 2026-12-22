@@ -8,23 +8,39 @@ import (
 	"net"
 	"sync"
 	"testing"
+	"time"
 
 	shipapi "github.com/enbility/ship-go/api"
 	spineapi "github.com/enbility/spine-go/api"
 
 	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
+	"github.com/SukramJ/go-eebus2mqtt/internal/trace"
 )
+
+// latency is how long a message takes. A network's is never zero, and the
+// library relies on it: it notes a read as unanswered, and its caller
+// registers for the answer, only after sending (spine-go v0.8.0:
+// spine/send.go:188-193). An answer that is faster leaves the note behind,
+// and every later identical read is dropped as a repetition.
+const latency = 5 * time.Millisecond
+
+type queued struct {
+	text []byte
+	due  time.Time
+}
 
 // pipe carries the SPINE messages one device writes to the other device's
 // reader, in order, on its own goroutine. The queue is unbounded so a
 // writer never blocks while it holds library locks.
 type pipe struct {
 	mu     sync.Mutex
-	queue  [][]byte
+	queue  []queued
 	target shipapi.ShipConnectionDataReaderInterface
 	signal chan struct{}
 	done   chan struct{}
 	exited chan struct{}
+
+	written, delivered func([]byte) // see Record; nil: none
 }
 
 var _ shipapi.ShipConnectionDataWriterInterface = (*pipe)(nil)
@@ -38,7 +54,10 @@ func newPipe() *pipe {
 func (p *pipe) WriteShipMessageWithPayload(msg []byte) {
 	b := append([]byte(nil), msg...)
 	p.mu.Lock()
-	p.queue = append(p.queue, b)
+	if p.written != nil {
+		p.written(b)
+	}
+	p.queue = append(p.queue, queued{b, time.Now().Add(latency)})
 	p.mu.Unlock()
 	p.wake()
 }
@@ -77,9 +96,12 @@ func (p *pipe) run() {
 			select {
 			case <-p.done:
 				return
-			default:
+			case <-time.After(time.Until(msg.due)):
 			}
-			target.HandleShipPayloadMessage(msg)
+			if p.delivered != nil {
+				p.delivered(msg.text)
+			}
+			target.HandleShipPayloadMessage(msg.text)
 		}
 	}
 }
@@ -101,13 +123,29 @@ type Link struct {
 	aToB, bToA *pipe
 }
 
+// LinkOption changes a link before it carries messages.
+type LinkOption func(*Link)
+
+// Record writes the link's messages to r, seen from a, the bridge: a sent
+// message when a writes it, a received one before a gets it, so an answer
+// never precedes its request.
+func Record(r *Recorder) LinkOption {
+	return func(l *Link) {
+		l.aToB.written = func(b []byte) { r.add(trace.KindSend, b) }
+		l.bToA.delivered = func(b []byte) { r.add(trace.KindRecv, b) }
+	}
+}
+
 // LinkPipe connects two devices without SHIP: each device sets up the other
 // as a remote device (spine-go: api/device.go:27) and its writer feeds the
 // other side's reader, the pattern of internal/eebus/spinefix_test.go and
 // eebus-go v0.8.0 integration_tests/helper_test.go:28 (notes/s5-s6-guard-spec.md §2).
 // skiA and skiB are the SKIs of a and b.
-func LinkPipe(a spineapi.DeviceLocalInterface, skiA string, b spineapi.DeviceLocalInterface, skiB string) *Link {
+func LinkPipe(a spineapi.DeviceLocalInterface, skiA string, b spineapi.DeviceLocalInterface, skiB string, opts ...LinkOption) *Link {
 	l := &Link{a: a, b: b, skiA: skiA, skiB: skiB, aToB: newPipe(), bToA: newPipe()}
+	for _, o := range opts {
+		o(l)
+	}
 	readerOfA := a.SetupRemoteDevice(skiB, l.aToB) // a's view of b
 	readerOfB := b.SetupRemoteDevice(skiA, l.bToA) // b's view of a
 	l.aToB.setTarget(readerOfB)

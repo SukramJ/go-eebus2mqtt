@@ -152,7 +152,10 @@ therefore lives between the retention and the retention plus one month.
 Pruning runs at open and once a day; it touches only names matching
 `limits-\d{4}-\d{2}\.csv`. **Clock guard:** if at open the newest log file's
 modification time is more than 400 days before the clock, nothing is pruned
-in this process run and a warning is logged — a host without a battery-backed
+in this process run and a warning is logged; the same holds when the newest
+log file is that far from the one before it, so a file the wrong clock
+already wrote does not switch the guard off (`limitlog/files.go`, `jumped`).
+The reason: a host without a battery-backed
 clock that starts decades ahead would otherwise delete the whole log.
 
 **Crash safety and concurrency (G6).** One writer goroutine owns the file
@@ -476,7 +479,7 @@ line to remove or change — the test of that row then fails.
 | `TestLibLog_Shape` | bridge started, `ShipPeer` dials, trace on → at least one `recv` and one `send` record with `ski` = the peer's SKI whose text, through `JsonFromEEBUSJson`, is a JSON object; trace off → no record | match `"Recv"` without the colon |
 | `TestLibLog_ShipBoxLinks` | **measured and reported first**: does `ShipBox` reach a SPINE connection without multicast (the bridge's `Box().Connected`) and how long does it take. If not: the next row is not performable — missing: a SPINE peer over SHIP without mDNS — and is run under `EEBUS_TEST_MDNS=1` with `LinkSHIP` (`ship_test.go:21-25`) | — |
 | `TestTrace_RecvIsLossless` | `ShipBox` session with heartbeat and one limit write. For every SPINE message the box's writer recorded, in order: the trace has a `recv` record with the box's SKI whose payload, recovered by the steps of §5, is JSON-equal to it; counts match. The same for the bridge's `send` against what the box's reader received | build the text with `fmt.Sprint(args...)` and cut it out again |
-| `TestTrace_BytesPerMinute` | the same session, heartbeats only, 20 s of wall time, run only with `EEBUS_TEST_MEASURE=1` (`make test` has a 60 s timeout, `Makefile:100`) → the bytes per minute are logged and written into the docs (§4, "Size") | — (a measurement, not a guard) |
+| `TestTrace_BytesPerMinute` | the same session, heartbeats only, 20 s of wall time, run only with `EEBUS_TEST_MEASURE=1` (`make test` has a 60 s timeout, `Makefile:100`) → the bytes per minute are logged and written into the docs (§4, "Size") | — (a measurement, not a guard). 2026-12-22, two runs: 16792 and 27869 bytes in 20 s |
 | `TestLibLog_ToggleRace` (`-race`) | four goroutines call `Set(on/off)`, four log 10 000 lines each through the installed logger → no race report; every line of the file parses; `n` strictly increasing | replace the `atomic.Bool` by a plain `bool` |
 | `TestLibLog_ErrorsReachSlog` | an `Error` line twice within a minute, trace off → one Warn record `eebus.lib`; an `Info` line → one Debug record | drop the forward |
 

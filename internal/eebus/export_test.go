@@ -3,7 +3,29 @@
 
 package eebus
 
-import "github.com/SukramJ/go-eebus2mqtt/internal/cs"
+import (
+	"time"
+
+	"github.com/enbility/ship-go/logging"
+
+	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
+)
 
 // ReadLimit exposes the tolerant reader to the tests of package eebus_test.
 func (c *Controller) ReadLimit(k cs.Kind) (cs.Limit, error) { return readLimit(c.entity, k) }
+
+// SetLibClock replaces the clock of the logger InstallLogging installed.
+func SetLibClock(now func() time.Time) {
+	if l, ok := logging.Log().(*libLogger); ok {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		l.now = now
+	}
+}
+
+// SetSaveRetry sets when a failed save is tried again; before any write.
+func (c *Controller) SetSaveRetry(d time.Duration) {
+	c.fsMu.Lock()
+	defer c.fsMu.Unlock()
+	c.saveRetry = d
+}

@@ -67,9 +67,42 @@
   serve power, energies, phase currents and voltages from MQTT topics to the
   box (MGCP grid connection point). Off by default; without input for
   `GRID_TIMEOUT` the box sees the values as invalid.
+- **Limitation log** (`internal/limitlog`, `docs/commissioning.md`): one CSV
+  row per change of the limit in force and per answer to the box, one file
+  per month, kept for `LIMIT_LOG_RETENTION`. New status topic
+  `cs/limit_log_ok`.
+- **Trace** (`internal/trace`): everything the eeBUS libraries log,
+  including every SHIP message, as JSON Lines. Switched on the page or with
+  `cs/trace`, off by itself after 24 hours; pairing secrets and PINs are
+  withheld.
+- **Commissioning page and report** (`internal/web`, `internal/diag`): state
+  of the box and both use cases, the last answers, the CSV and trace
+  downloads and a ZIP report without passwords and keys.
+- **Conformance gate** (`internal/conformance`): all 249 test ids of our
+  roles from the EEBus test specifications (LPC, LPP, MGCP, MPC, SHIP, SPINE,
+  Pairing Service) are listed with the test that covers them, the reason they
+  do not apply, or what is missing. It shows coverage of the ids, not
+  conformance.
+- **Replay and fuzzing**: a recorded session with the fake control box is
+  replayed against the bridge in every test run; `make fuzz` and a CI job run
+  the fuzz targets.
+
+## Changed
+
+- **Length limits**: `DEVICE_BRAND` and `DEVICE_MODEL` take at most 32 bytes,
+  `SHIP_ID` at most 63. A longer value stops the start with an error.
 
 ## Fixed
 
+- **Limit written without a scale**: when a box changed only the number of a
+  limit, the bridge judged and logged the value without the stored scale, for
+  example 30 W instead of 3000 W. The limit in force was right.
+- **Box identity**: brand, model, serial number and SHIP id of the box are now
+  read; their topics stayed empty before.
+- **Grid meter values** too large to be stated to the box are refused; they
+  went on as infinite or wrong numbers.
+- **Failsafe values** the box writes are no longer saved on the library's
+  event goroutine, which could hold up messages.
 - **Disconnected box**: `<box>/device/connected` now goes to `false` when the
   box disconnects; it stayed `true` before.
 - **eebus-go** is replaced by `SukramJ/eebus-go` v0.8.0-sukramj.2, upstream

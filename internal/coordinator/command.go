@@ -13,6 +13,7 @@ import (
 
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
 	"github.com/SukramJ/go-eebus2mqtt/internal/hass"
+	"github.com/SukramJ/go-eebus2mqtt/internal/trace"
 )
 
 // The three commands of plan §6. No command changes a limit, a failsafe
@@ -62,7 +63,12 @@ func (c *Coordinator) setTrace(v publisher.SetValue) error {
 	if c.deps.Trace == nil {
 		return errNoTrace
 	}
-	return c.deps.Trace.Set(on, "mqtt")
+	err = c.deps.Trace.Set(on, "mqtt")
+	if errors.Is(err, trace.ErrNotSaved) {
+		c.log.Warn("coordinator.trace_not_saved", slog.String("err", err.Error()))
+		return nil
+	}
+	return err
 }
 
 func (c *Coordinator) setTestLimit(k cs.Kind, v publisher.SetValue) error {

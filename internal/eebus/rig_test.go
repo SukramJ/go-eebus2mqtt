@@ -38,6 +38,10 @@ type rigOptions struct {
 	noBeat  bool                    // do not switch the heartbeat on
 	serve   *eebus.GridServeOptions // serve a grid meter to the box (S9b); nil: off
 	log     *slog.Logger
+	produce *float64            // preset of the failsafe production limit; nil: none
+	store   eebus.FailsafeStore // nil: failsafe.NewStore of dir
+	retry   time.Duration       // of a failed save; 0: the default
+	noRecv  bool                // register no receiver of the verdicts
 }
 
 type rig struct {
@@ -60,11 +64,14 @@ func newRig(t *testing.T, o rigOptions) *rig {
 	if r.dir == "" {
 		r.dir = t.TempDir()
 	}
+	if o.store == nil {
+		o.store = failsafe.NewStore(r.dir)
+	}
 	r.svc = newBridgeService(t, func(op *eebus.Options) { op.GridConnectionPoint = o.serve != nil })
 	ctl, err := eebus.NewController(eebus.ControllerOptions{
 		Service:               r.svc,
-		Store:                 failsafe.NewStore(r.dir),
-		Preset:                failsafe.Values{ConsumptionLimit: failsafeConsumption, DurationMinimum: failsafeDuration},
+		Store:                 o.store,
+		Preset:                failsafe.Values{ConsumptionLimit: failsafeConsumption, ProductionLimit: o.produce, DurationMinimum: failsafeDuration},
 		ConsumptionNominalMax: nominalMax,
 		ProductionNominalMax:  productionNominalMax,
 		GridServe:             o.serve,
@@ -76,12 +83,17 @@ func newRig(t *testing.T, o rigOptions) *rig {
 	}
 	t.Cleanup(ctl.Close)
 	r.ctl = ctl
+	if o.retry != 0 {
+		ctl.SetSaveRetry(o.retry)
+	}
 	ctl.OnChange(func() { r.changes.Add(1) })
-	ctl.OnVerdict(func(v eebus.VerdictRecord) {
-		r.mu.Lock()
-		r.verdicts = append(r.verdicts, v)
-		r.mu.Unlock()
-	})
+	if !o.noRecv {
+		ctl.OnVerdict(func(v eebus.VerdictRecord) {
+			r.mu.Lock()
+			r.verdicts = append(r.verdicts, v)
+			r.mu.Unlock()
+		})
+	}
 	if o.noLink {
 		return r
 	}
@@ -128,6 +140,14 @@ func (r *rig) verdictCount() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return len(r.verdicts)
+}
+
+// verdictAfter waits for a verdict beyond the first n and returns the last
+// one; the controller delivers them on a goroutine of its own.
+func (r *rig) verdictAfter(n int) eebus.VerdictRecord {
+	r.t.Helper()
+	eventually(r.t, 3*time.Second, "verdict recorded", func() bool { return r.verdictCount() > n })
+	return r.lastVerdict()
 }
 
 func (r *rig) lastVerdict() eebus.VerdictRecord {
@@ -193,5 +213,3 @@ func watts(p *float64) string {
 }
 
 func ptr[T any](v T) *T { return &v }
-
-func kinds() []cs.Kind { return []cs.Kind{cs.LPC, cs.LPP} }

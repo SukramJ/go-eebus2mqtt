@@ -88,13 +88,18 @@ func (c *Controller) clampDuration() {
 
 func invalidWatts(v float64) bool { return math.IsNaN(v) || math.IsInf(v, 0) || v < 0 }
 
+// defaultSaveRetry is when a failed save is tried again.
+const defaultSaveRetry = 30 * time.Second
+
 // saver persists the newest failsafe values the box wrote until Close, the
-// last ones included.
+// last ones included. A failed save is repeated until one succeeds.
 func (c *Controller) saver() {
 	defer close(c.saved)
+	var retry <-chan time.Time
 	for ended := false; !ended; {
 		select {
 		case <-c.save:
+		case <-retry:
 		case <-c.done:
 			ended = true
 		}
@@ -105,8 +110,16 @@ func (c *Controller) saver() {
 		if w == nil {
 			continue
 		}
+		retry = nil
 		if err := c.store.Save(*w); err != nil {
 			c.log.Error("eebus: persisting the failsafe values failed", "error", err)
+			c.fsMu.Lock()
+			if c.unsaved == nil {
+				c.unsaved = w
+			}
+			wait := c.saveRetry
+			c.fsMu.Unlock()
+			retry = time.After(wait)
 		}
 	}
 }

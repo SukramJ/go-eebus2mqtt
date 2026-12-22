@@ -139,3 +139,32 @@ func TestFloatEnvOverridesRefuseNaNAndInf(t *testing.T) {
 		}
 	}
 }
+
+// The announced name parts and the SHIP id keep the byte limits of the SHIP
+// test specification V1.0.0 §4.1.1. Our share of TC_SHIP_MDNS_001 only: the
+// keys the library fills in are not checked here.
+// Bite: remove the length rule in Validate.
+func TestATC_TC_SHIP_MDNS_001_IdentityLengths(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		key   string
+		limit int
+	}{{"DEVICE_BRAND", 32}, {"DEVICE_MODEL", 32}, {"SHIP_ID", 63}} {
+		for name, c := range map[string]struct {
+			value string
+			ok    bool
+		}{
+			"at the limit":    {strings.Repeat("a", tc.limit), true},
+			"one byte over":   {strings.Repeat("a", tc.limit+1), false},
+			"bytes not runes": {strings.Repeat("a", tc.limit-1) + "ü", false},
+		} {
+			_, err := Load(strings.NewReader(minimumYAML+tc.key+": \""+c.value+"\"\n"), nil)
+			switch {
+			case c.ok && err != nil:
+				t.Errorf("%s, %s: refused: %v", tc.key, name, err)
+			case !c.ok && (err == nil || !strings.Contains(err.Error(), tc.key+" must be at most")):
+				t.Errorf("%s, %s: err = %v, want a length issue", tc.key, name, err)
+			}
+		}
+	}
+}

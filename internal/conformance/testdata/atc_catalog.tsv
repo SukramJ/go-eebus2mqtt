@@ -1,0 +1,257 @@
+# Specification notice. The EEBus specifications this file refers to are
+# © EEBus Initiative e.V. (Cologne). They are not included in this repository
+# and can be obtained from <https://www.eebus.org>. Statements about them are
+# our reading in our own words. The test ids are the specifications'; for the
+# steps, values and verdicts of a test, read the test specification itself.
+# The catalog proves coverage of the ids, not conformance.
+# Summaries are ours, one line each, in our own words. No specification text.
+spec	test_id	status	summary
+HL-LPC	ATC_LPC_COM_PT_CSHeartbeat_001	m	our heartbeats reach the box no more than 60 s apart
+HL-LPC	ATC_LPC_COM_NT_CSConnection_001	m	in init a limit write before any heartbeat is rejected; after a heartbeat the same write is accepted and init is left
+HL-LPC	ATC_LPC_COM_PT_CSConnection_002	m	in init a failsafe-limit write after a heartbeat but before the first limit write is rejected; after the limit write it is accepted
+HL-LPC	ATC_LPC_COM_PT_CSConnection_003	m	a negative limit is rejected and still ends init (→ unlimited/controlled); a negative failsafe limit is rejected with a NACK; a valid one is then accepted
+HL-LPC	ATC_LPC_COM_PT_CSConnection_004	m	in init a failsafe-duration write after a heartbeat but before the first limit write is rejected with a NACK
+HL-LPC	ATC_LPC_COM_PT_CSConnection_005	m	a failsafe duration above our maximum: either accept and store it, or reject it and set our own value to our maximum
+HL-LPC	ATC_LPC_COM_PT_CSConnection_006	o	a limit above what we can consume is accepted, we become limited, and the limit we state afterwards equals the value sent
+HL-LPC	ATC_LPC_COM_PT_CSConnection_007	m	limits near the lower end, in the middle, near the upper end and above the range are each accepted and stated back unchanged
+HL-LPC	ATC_LPC_COM_PT_CSConnection_008	m	while controlled: failsafe limits across and beyond the range are accepted and stored; a failsafe duration below 2 h is rejected, one in range accepted, one above the maximum as in CSConnection_005
+HL-LPC	ATC_LPC_COM_PT_CSConnection_009	r	after both sides lose power and return, we reconnect on our own and accept heartbeat + limit again
+HL-LPC	ATC_LPC_COM_PT_CSInit_001	m	after a factory reset we start limited to the preconfigured failsafe limit, with our stated limit deactivated
+HL-LPC	ATC_LPC_COM_PT_CSInit_002	m	after a factory reset the stated limit is deactivated and the failsafe limit and duration equal the declared presets
+HL-LPC	ATC_LPC_COM_PT_CSInit_003	r	a failsafe limit and duration written by the box are still in force after our restart
+HL-LPC	ATC_LPC_COM_NT_CSLimited_001	m	while limited the stated limit is active; a negative limit is rejected and we stay limited
+HL-LPC	ATC_LPC_COM_PT_CSLimited_002	m	while limited a limit write is accepted although the last heartbeat is 90 s old; we stay limited
+HL-LPC	ATC_LPC_COM_NT_CSUnlCntrl_001	m	while unlimited/controlled the stated limit is inactive; a negative limit is rejected and the state is kept
+HL-LPC	ATC_LPC_COM_PT_CSUnlCntrl_002	r	as a CEM we state the contractual consumption nominal max (≥ 0; the tester may warn on 0) and do not offer the device-level nominal max
+HL-LPC	ATC_LPC_COM_PT_CSUnlCntrl_003	r	the counterpart of CSUnlCntrl_002 for a device that is not a CEM
+HL-LPC	ATC_LPC_COM_PT_CSFS_001	m	in failsafe, writes of limit, failsafe limit and failsafe duration 90 s after a heartbeat are rejected and failsafe is kept; heartbeat + limit write in time ends failsafe; a later failsafe-limit write is accepted
+HL-LPC	ATC_LPC_COM_PT_CSFS_002	m	failsafe is held for the failsafe duration; afterwards either unlimited/autonomous or still failsafe passes
+HL-LPC	ATC_LPC_COM_PT_CSFS_003	m	in failsafe the stated limit is inactive, and a failsafe-duration write after a heartbeat alone is rejected
+HL-LPC	ATC_LPC_COM_NT_CSUnlAuto_001	o/m	as CSFS_001, starting from unlimited/autonomous
+HL-LPC	ATC_LPC_COM_PT_CSUnlAuto_002	o	in unlimited/autonomous the real consumption stays at or below the nominal max, and the stated limit is inactive
+HL-LPC	ATC_LPC_COM_PT_CSTransition1_001	m	init → unlimited/controlled on a heartbeat followed by a rejected (negative) active limit
+HL-LPC	ATC_LPC_COM_PT_CSTransition1_002	m	init → unlimited/controlled on a heartbeat followed by an accepted deactivation
+HL-LPC	ATC_LPC_COM_PT_CSTransition2_001	m	init → limited (with duration) on a heartbeat followed by an accepted activation, for three values
+HL-LPC	ATC_LPC_COM_PT_CSTransition3_001	o/m	init with neither heartbeat nor limit for 130 s: unlimited/autonomous or still init
+HL-LPC	ATC_LPC_COM_PT_CSTransition3_002	o/m	init with a heartbeat but no limit for 130 s: unlimited/autonomous or still init
+HL-LPC	ATC_LPC_COM_PT_CSTransition4_001	m	unlimited/controlled → limited on an accepted activation
+HL-LPC	ATC_LPC_COM_PT_CSTransition5_001	m	unlimited/controlled → failsafe when the connection is cut; the state is reached within 120 s of the interruption
+HL-LPC	ATC_LPC_COM_PT_CSTransition6_001	m	limited → unlimited/controlled when the limit's duration ends; afterwards the stated duration is gone or 0
+HL-LPC	ATC_LPC_COM_PT_CSTransition6_002	m	limited → unlimited/controlled on an accepted deactivation
+HL-LPC	ATC_LPC_COM_PT_CSTransition7_001	m	limited → failsafe after the connection has been cut for 130 s, with three freshly written failsafe limits
+HL-LPC	ATC_LPC_COM_PT_CSTransition8_001	m	failsafe → unlimited/controlled on a heartbeat followed by a rejected (negative) limit, in eight message shapes
+HL-LPC	ATC_LPC_COM_PT_CSTransition8_002	m	failsafe → unlimited/controlled on a heartbeat followed by an accepted deactivation
+HL-LPC	ATC_LPC_COM_PT_CSTransition9_001	m	failsafe → limited on a heartbeat followed by an accepted activation
+HL-LPC	ATC_LPC_COM_PT_CSTransition10_001	o/m	failsafe after 130 s without connection; once the failsafe duration has passed: unlimited/autonomous or still failsafe
+HL-LPC	ATC_LPC_COM_PT_CSTransition10_002	o/m	failsafe, heartbeat back but no limit for 130 s: unlimited/autonomous or still failsafe
+HL-LPC	ATC_LPC_COM_PT_CSTransition11_001	o/m	unlimited/autonomous → unlimited/controlled on a heartbeat followed by a rejected (negative) limit
+HL-LPC	ATC_LPC_COM_PT_CSTransition11_002	o/m	unlimited/autonomous → unlimited/controlled on a heartbeat followed by an accepted deactivation
+HL-LPC	ATC_LPC_COM_PT_CSTransition12_001	o/m	unlimited/autonomous → limited on a heartbeat followed by an accepted activation
+HL-LPC	ATC_LPC_INS1_PT_CSTransition1_001	o	a CS on a CEM may reject a valid limit for the reasons the use case permits; the maker declares how to provoke it
+HL-LPC	ATC_LPC_INS2_PT_CSTransition1_001	o	the same for a CS that is not a CEM
+HL-LPP	ATC_LPP_COM_PT_CSHeartbeat_001	m	our heartbeats reach the box no more than 60 s apart
+HL-LPP	ATC_LPP_COM_NT_CSConnection_001	m	in init a limit write before any heartbeat is rejected; after a heartbeat the same write is accepted and init is left
+HL-LPP	ATC_LPP_COM_PT_CSConnection_002	m	in init a failsafe-limit write after a heartbeat but before the first limit write is rejected; after the limit write it is accepted
+HL-LPP	ATC_LPP_COM_PT_CSConnection_003	m	a positive limit is rejected and still ends init (→ unlimited/controlled); a negative failsafe limit is rejected with a NACK; a valid one is then accepted
+HL-LPP	ATC_LPP_COM_PT_CSConnection_004	m	in init a failsafe-duration write after a heartbeat but before the first limit write is rejected with a NACK
+HL-LPP	ATC_LPP_COM_PT_CSConnection_005	m	a failsafe duration above our maximum: either accept and store it, or reject it and set our own value to our maximum
+HL-LPP	ATC_LPP_COM_PT_CSConnection_006	o	a limit above what we can produce is accepted, we become limited, and the limit we state afterwards equals the value sent
+HL-LPP	ATC_LPP_COM_PT_CSConnection_007	m	limits near the lower end, in the middle, near the upper end and above the range are each accepted and stated back unchanged
+HL-LPP	ATC_LPP_COM_PT_CSConnection_008	m	while controlled: failsafe limits across and beyond the range are accepted and stored; a failsafe duration below 2 h is rejected, one in range accepted, one above the maximum as in CSConnection_005
+HL-LPP	ATC_LPP_COM_PT_CSConnection_009	r	after both sides lose power and return, we reconnect on our own and accept heartbeat + limit again
+HL-LPP	ATC_LPP_COM_PT_CSInit_001	m	after a factory reset we start limited to the preconfigured failsafe limit, with our stated limit deactivated
+HL-LPP	ATC_LPP_COM_PT_CSInit_002	m	after a factory reset the stated limit is deactivated and the failsafe limit and duration equal the declared presets
+HL-LPP	ATC_LPP_COM_PT_CSInit_003	r	a failsafe limit and duration written by the box are still in force after our restart
+HL-LPP	ATC_LPP_COM_NT_CSLimited_001	m	while limited the stated limit is active; a positive limit is rejected and we stay limited
+HL-LPP	ATC_LPP_COM_PT_CSLimited_002	m	while limited a limit write is accepted although the last heartbeat is 90 s old; we stay limited
+HL-LPP	ATC_LPP_COM_NT_CSUnlCntrl_001	m	while unlimited/controlled the stated limit is inactive; a positive limit is rejected and the state is kept
+HL-LPP	ATC_LPP_COM_PT_CSUnlCntrl_002	r	as a CEM we state the contractual production nominal max (≥ 0; the tester may warn on 0) and do not offer the device-level nominal max
+HL-LPP	ATC_LPP_COM_PT_CSUnlCntrl_003	r	the counterpart of CSUnlCntrl_002 for a device that is not a CEM
+HL-LPP	ATC_LPP_COM_PT_CSFS_001	m	in failsafe, writes of limit, failsafe limit and failsafe duration 90 s after a heartbeat are rejected and failsafe is kept; heartbeat + limit write in time ends failsafe; a later failsafe-limit write is accepted
+HL-LPP	ATC_LPP_COM_PT_CSFS_002	m	failsafe is held for the failsafe duration; afterwards either unlimited/autonomous or still failsafe passes
+HL-LPP	ATC_LPP_COM_PT_CSFS_003	m	in failsafe the stated limit is inactive, and a failsafe-duration write after a heartbeat alone is rejected
+HL-LPP	ATC_LPP_COM_NT_CSUnlAuto_001	o/m	as CSFS_001, starting from unlimited/autonomous
+HL-LPP	ATC_LPP_COM_PT_CSUnlAuto_002	o	in unlimited/autonomous the real production stays at or below the nominal max, and the stated limit is inactive
+HL-LPP	ATC_LPP_COM_PT_CSTransition1_001	m	init → unlimited/controlled on a heartbeat followed by a rejected (positive) active limit
+HL-LPP	ATC_LPP_COM_PT_CSTransition1_002	m	init → unlimited/controlled on a heartbeat followed by an accepted deactivation
+HL-LPP	ATC_LPP_COM_PT_CSTransition2_001	m	init → limited (with duration) on a heartbeat followed by an accepted activation, for three values
+HL-LPP	ATC_LPP_COM_PT_CSTransition3_001	o/m	init with neither heartbeat nor limit for 130 s: unlimited/autonomous or still init
+HL-LPP	ATC_LPP_COM_PT_CSTransition3_002	o/m	init with a heartbeat but no limit for 130 s: unlimited/autonomous or still init
+HL-LPP	ATC_LPP_COM_PT_CSTransition4_001	m	unlimited/controlled → limited on an accepted activation
+HL-LPP	ATC_LPP_COM_PT_CSTransition5_001	m	unlimited/controlled → failsafe when the connection is cut; the state is reached within 120 s of the interruption
+HL-LPP	ATC_LPP_COM_PT_CSTransition6_001	m	limited → unlimited/controlled when the limit's duration ends; afterwards the stated duration is gone or 0
+HL-LPP	ATC_LPP_COM_PT_CSTransition6_002	m	limited → unlimited/controlled on an accepted deactivation
+HL-LPP	ATC_LPP_COM_PT_CSTransition7_001	m	limited → failsafe after the connection has been cut for 130 s, with three freshly written failsafe limits
+HL-LPP	ATC_LPP_COM_PT_CSTransition8_001	m	failsafe → unlimited/controlled on a heartbeat followed by a rejected (positive) limit, in eight message shapes
+HL-LPP	ATC_LPP_COM_PT_CSTransition8_002	m	failsafe → unlimited/controlled on a heartbeat followed by an accepted deactivation
+HL-LPP	ATC_LPP_COM_PT_CSTransition9_001	m	failsafe → limited on a heartbeat followed by an accepted activation
+HL-LPP	ATC_LPP_COM_PT_CSTransition10_001	o/m	failsafe after 130 s without connection; once the failsafe duration has passed: unlimited/autonomous or still failsafe
+HL-LPP	ATC_LPP_COM_PT_CSTransition10_002	o/m	failsafe, heartbeat back but no limit for 130 s: unlimited/autonomous or still failsafe
+HL-LPP	ATC_LPP_COM_PT_CSTransition11_001	o/m	unlimited/autonomous → unlimited/controlled on a heartbeat followed by a rejected (positive) limit
+HL-LPP	ATC_LPP_COM_PT_CSTransition11_002	o/m	unlimited/autonomous → unlimited/controlled on a heartbeat followed by an accepted deactivation
+HL-LPP	ATC_LPP_COM_PT_CSTransition12_001	o/m	unlimited/autonomous → limited on a heartbeat followed by an accepted activation
+HL-LPP	ATC_LPP_INS1_PT_CSTransition1_001	o	a CS on a CEM may reject a valid limit for the reasons the use case permits; the maker declares how to provoke it
+HL-LPP	ATC_LPP_INS2_PT_CSTransition1_001	o	the same for a CS that is not a CEM
+HL-MGCP	ATC_MGCP_COM_PT_GCPPolling_001	r	a box that reads the measurement list gets the power in each answer
+HL-MGCP	ATC_MGCP_COM_PT_GCPNotification_001	r	a changed power value reaches a box that subscribed to the measurement
+HL-MGCP	ATC_MGCP_SCE1_PT_GCPPowerLimitFactor_001	o	the PV feed-in limitation factor is offered
+HL-MGCP	ATC_MGCP_SCE2_PT_GCPTotalActivePower_001	m	the total power is served as fed
+HL-MGCP	ATC_MGCP_SCE3_PT_GCPTotalFeedInEnergy_001	m	the feed-in energy (negative on the wire) while consuming is served as fed
+HL-MGCP	ATC_MGCP_SCE3_PT_GCPTotalFeedInEnergy_002	m	the feed-in energy (negative on the wire) while producing is served as fed
+HL-MGCP	ATC_MGCP_SCE4_PT_GCPTotalConsumedEnergy_001	m	the consumed energy while consuming is served as fed
+HL-MGCP	ATC_MGCP_SCE4_PT_GCPTotalConsumedEnergy_002	m	the consumed energy while producing is served as fed
+HL-MGCP	ATC_MGCP_SCE5_PT_GCPActiveACCurrent_001	r	the current of phase A is served as fed
+HL-MGCP	ATC_MGCP_SCE5_PT_GCPActiveACCurrent_002	r	the current of phase B is served as fed
+HL-MGCP	ATC_MGCP_SCE5_PT_GCPActiveACCurrent_003	r	the current of phase C is served as fed
+HL-MGCP	ATC_MGCP_SCE6_PT_GCPACVoltage_001	r	the voltage A-N is served as fed
+HL-MGCP	ATC_MGCP_SCE6_PT_GCPACVoltage_002	r	the voltage B-N is served as fed
+HL-MGCP	ATC_MGCP_SCE6_PT_GCPACVoltage_003	r	the voltage C-N is served as fed
+HL-MGCP	ATC_MGCP_SCE6_PT_GCPACVoltage_004	o	the voltage A-B is served as fed
+HL-MGCP	ATC_MGCP_SCE6_PT_GCPACVoltage_005	o	the voltage B-C is served as fed
+HL-MGCP	ATC_MGCP_SCE6_PT_GCPACVoltage_006	o	the voltage C-A is served as fed
+HL-MGCP	ATC_MGCP_SCE7_PT_GCPFrequency_001	o	the frequency is served as fed
+HL-MGCP	ATC_MGCP_COM_PT_MAPolling_001	r	a monitoring appliance that polls keeps its declared interval
+HL-MGCP	ATC_MGCP_COM_PT_MANotification_001	r	the appliance subscribes and takes the notified values over
+HL-MGCP	ATC_MGCP_SCE1_PT_MAPowerLimitFactor_001	o	the PV feed-in limitation factor is taken over
+HL-MGCP	ATC_MGCP_SCE2_PT_MATotalActivePower_001	r	the total power: a valid value and its change are taken over
+HL-MGCP	ATC_MGCP_SCE2_NT_MATotalActivePower_002	r	the total power: a value with an invalid state is discarded
+HL-MGCP	ATC_MGCP_SCE3_PT_MATotalFeedInEnergy_001	o	the feed-in energy (negative on the wire): a valid value and its change are taken over
+HL-MGCP	ATC_MGCP_SCE3_NT_MATotalFeedInEnergy_002	o	the feed-in energy (negative on the wire): a value with an invalid state is discarded
+HL-MGCP	ATC_MGCP_SCE4_PT_MATotalConsumedEnergy_001	o	the consumed energy: a valid value and its change are taken over
+HL-MGCP	ATC_MGCP_SCE4_NT_MATotalConsumedEnergy_002	o	the consumed energy: a value with an invalid state is discarded
+HL-MGCP	ATC_MGCP_SCE5_PT_MAActiveACCurrent_001	o	the current of phase A: a valid value and its change are taken over
+HL-MGCP	ATC_MGCP_SCE5_NT_MAActiveACCurrent_002	o	the current of phase A: a value with an invalid state is discarded
+HL-MGCP	ATC_MGCP_SCE5_PT_MAActiveACCurrent_003	o	the current of phase B: a valid value and its change are taken over
+HL-MGCP	ATC_MGCP_SCE5_NT_MAActiveACCurrent_004	o	the current of phase B: a value with an invalid state is discarded
+HL-MGCP	ATC_MGCP_SCE5_PT_MAActiveACCurrent_005	o	the current of phase C: a valid value and its change are taken over
+HL-MGCP	ATC_MGCP_SCE5_NT_MAActiveACCurrent_006	o	the current of phase C: a value with an invalid state is discarded
+HL-MGCP	ATC_MGCP_SCE6_PT_MAACVoltage_001	o	the voltage A-N: a valid value and its change are taken over
+HL-MGCP	ATC_MGCP_SCE6_NT_MAACVoltage_002	o	the voltage A-N: a value with an invalid state is discarded
+HL-MGCP	ATC_MGCP_SCE6_PT_MAACVoltage_003	o	the voltage B-N: a valid value and its change are taken over
+HL-MGCP	ATC_MGCP_SCE6_NT_MAACVoltage_004	o	the voltage B-N: a value with an invalid state is discarded
+HL-MGCP	ATC_MGCP_SCE6_PT_MAACVoltage_005	o	the voltage C-N: a valid value and its change are taken over
+HL-MGCP	ATC_MGCP_SCE6_NT_MAACVoltage_006	o	the voltage C-N: a value with an invalid state is discarded
+HL-MGCP	ATC_MGCP_SCE6_PT_MAACVoltage_007	o	the voltage A-B: a valid value and its change are taken over
+HL-MGCP	ATC_MGCP_SCE6_NT_MAACVoltage_008	o	the voltage A-B: a value with an invalid state is discarded
+HL-MGCP	ATC_MGCP_SCE6_PT_MAACVoltage_009	o	the voltage B-C: a valid value and its change are taken over
+HL-MGCP	ATC_MGCP_SCE6_NT_MAACVoltage_010	o	the voltage B-C: a value with an invalid state is discarded
+HL-MGCP	ATC_MGCP_SCE6_PT_MAACVoltage_011	o	the voltage C-A: a valid value and its change are taken over
+HL-MGCP	ATC_MGCP_SCE6_NT_MAACVoltage_012	o	the voltage C-A: a value with an invalid state is discarded
+HL-MGCP	ATC_MGCP_SCE7_PT_MAFrequency_001	o	the frequency: a valid value and its change are taken over
+HL-MGCP	ATC_MGCP_SCE7_NT_MAFrequency_002	o	the frequency: a value with an invalid state is discarded
+HL-MPC	ATC_MPC_COM_PT_MAPolling_001	r	a monitoring appliance that polls keeps its declared interval
+HL-MPC	ATC_MPC_COM_PT_MANotification_001	r	the appliance subscribes and takes the notified values over
+HL-MPC	ATC_MPC_SCE1_PT_MATotalActivePower_001	m	the total power: a valid value and its change are taken over
+HL-MPC	ATC_MPC_SCE1_NT_MATotalActivePower_002	m	the total power: a value with an invalid state is discarded
+HL-MPC	ATC_MPC_SCE1_PT_MAPhaseActivePower_001	o	the power of phase A: a valid value and its change are taken over
+HL-MPC	ATC_MPC_SCE1_NT_MAPhaseActivePower_002	o	the power of phase A: a value with an invalid state is discarded
+HL-MPC	ATC_MPC_SCE1_PT_MAPhaseActivePower_003	o	the power of phase B: a valid value and its change are taken over
+HL-MPC	ATC_MPC_SCE1_NT_MAPhaseActivePower_004	o	the power of phase B: a value with an invalid state is discarded
+HL-MPC	ATC_MPC_SCE1_PT_MAPhaseActivePower_005	o	the power of phase C: a valid value and its change are taken over
+HL-MPC	ATC_MPC_SCE1_NT_MAPhaseActivePower_006	o	the power of phase C: a value with an invalid state is discarded
+HL-MPC	ATC_MPC_SCE2_PT_MATotalConsumedEnergy_001	o	the consumed energy: a valid value and its change are taken over
+HL-MPC	ATC_MPC_SCE2_NT_MATotalConsumedEnergy_002	o	the consumed energy: a value with an invalid state is discarded
+HL-MPC	ATC_MPC_SCE2_PT_MATotalProducedEnergy_001	o	the produced energy: a valid value and its change are taken over
+HL-MPC	ATC_MPC_SCE2_NT_MATotalProducedEnergy_002	o	the produced energy: a value with an invalid state is discarded
+HL-MPC	ATC_MPC_SCE3_PT_MAActiveACCurrent_001	r	the current of phase A: a valid value and its change are taken over
+HL-MPC	ATC_MPC_SCE3_NT_MAActiveACCurrent_002	r	the current of phase A: a value with an invalid state is discarded
+HL-MPC	ATC_MPC_SCE3_PT_MAActiveACCurrent_003	r	the current of phase B: a valid value and its change are taken over
+HL-MPC	ATC_MPC_SCE3_NT_MAActiveACCurrent_004	r	the current of phase B: a value with an invalid state is discarded
+HL-MPC	ATC_MPC_SCE3_PT_MAActiveACCurrent_005	r	the current of phase C: a valid value and its change are taken over
+HL-MPC	ATC_MPC_SCE3_NT_MAActiveACCurrent_006	r	the current of phase C: a value with an invalid state is discarded
+HL-MPC	ATC_MPC_SCE4_PT_MAACVoltage_001	o	the voltage A-N: a valid value and its change are taken over
+HL-MPC	ATC_MPC_SCE4_NT_MAACVoltage_002	o	the voltage A-N: a value with an invalid state is discarded
+HL-MPC	ATC_MPC_SCE4_PT_MAACVoltage_003	o	the voltage B-N: a valid value and its change are taken over
+HL-MPC	ATC_MPC_SCE4_NT_MAACVoltage_004	o	the voltage B-N: a value with an invalid state is discarded
+HL-MPC	ATC_MPC_SCE4_PT_MAACVoltage_005	o	the voltage C-N: a valid value and its change are taken over
+HL-MPC	ATC_MPC_SCE4_NT_MAACVoltage_006	o	the voltage C-N: a value with an invalid state is discarded
+HL-MPC	ATC_MPC_SCE4_PT_MAACVoltage_007	o	the voltage A-B: a valid value and its change are taken over
+HL-MPC	ATC_MPC_SCE4_NT_MAACVoltage_008	o	the voltage A-B: a value with an invalid state is discarded
+HL-MPC	ATC_MPC_SCE4_PT_MAACVoltage_009	o	the voltage B-C: a valid value and its change are taken over
+HL-MPC	ATC_MPC_SCE4_NT_MAACVoltage_010	o	the voltage B-C: a value with an invalid state is discarded
+HL-MPC	ATC_MPC_SCE4_PT_MAACVoltage_011	o	the voltage C-A: a valid value and its change are taken over
+HL-MPC	ATC_MPC_SCE4_NT_MAACVoltage_012	o	the voltage C-A: a value with an invalid state is discarded
+HL-MPC	ATC_MPC_SCE5_PT_MAFrequency_001	o	the frequency: a valid value and its change are taken over
+HL-MPC	ATC_MPC_SCE5_NT_MAFrequency_002	o	the frequency: a value with an invalid state is discarded
+TS-SHIP	TC_SHIP_MDNS_001	M	the announced TXT record has the mandatory keys with the allowed values and lengths, optional brand, model and type within their length limit
+TS-SHIP	TC_SHIP_CONN_001	M	two connections to the same peer: the older one is closed, the newest kept, in time
+TS-SHIP	TC_SHIP_ROLE_001	M	as server: CMI exchange, then hello
+TS-SHIP	TC_SHIP_ROLE_002	M	as client: CMI exchange, then hello
+TS-SHIP	TC_SHIP_ROLE_003	M	server and client at the same time towards two peers, hello on both
+TS-SHIP	TC_SHIP_SEC_001	M	certificate whose SKI does not match its public key is rejected in TLS, no pairing before
+TS-SHIP	TC_SHIP_SEC_002	M	certificate that forges the SKI of an already trusted peer is rejected in TLS
+TS-SHIP	TC_SHIP_MSG_001	M	a frame with an empty message value is ignored or the connection closed; the DUT stays usable
+TS-SHIP	TC_SHIP_MSG_002	M	a frame with an unknown message type is ignored or the connection closed; the DUT stays usable
+TS-SHIP	TC_SHIP_MSG_003	M	JSON with space, tab, line feed and carriage return between tokens is parsed
+TS-SHIP	TC_SHIP_CMI_001	M	invalid CMI message type: the server answers and closes
+TS-SHIP	TC_SHIP_CMI_002	M	invalid CMI message type: the client closes without a message
+TS-SHIP	TC_SHIP_CMI_003	M	CMI timeout: still open early, closed after the timeout
+TS-SHIP	TC_SHIP_CMI_004	M	as client: CMI timeout, still open early, closed after the timeout
+TS-SHIP	TC_SHIP_CMI_005	M	CMI head other than zero
+TS-SHIP	TC_SHIP_CMI_006	M	as client: CMI head other than zero
+TS-SHIP	TC_SHIP_HELLO_001	M	hello ready on both sides, then the next phase
+TS-SHIP	TC_SHIP_HELLO_002	M	prolongation requests are granted
+TS-SHIP	TC_SHIP_HELLO_003	M	the waiting value is in the allowed range and the DUT aborts after it
+TS-SHIP	TC_SHIP_HELLO_004	M	a pending hello without a prolongation request is ignored while ready
+TS-SHIP	TC_SHIP_PROT_001	M	protocol handshake as server, JSON-UTF8
+TS-SHIP	TC_SHIP_PROT_002	M	protocol handshake as client, JSON-UTF8
+TS-SHIP	TC_SHIP_PROT_003	M	no protocol handshake in time: error "timeout" and close
+TS-SHIP	TC_SHIP_PROT_004	M	as client: no protocol handshake in time, error timeout and close
+TS-SHIP	TC_SHIP_PROT_005	M	another message instead of the protocol handshake: error "unexpected message" and close
+TS-SHIP	TC_SHIP_PROT_006	M	as client: another message instead of the protocol handshake, error unexpected message and close
+TS-SHIP	TC_SHIP_PIN_001	M	PIN state "none", then access methods
+TS-SHIP	TC_SHIP_TERM_001	M	after trust is revoked the DUT announces the close with a reason and a maximum time and closes within it
+TS-SHIP	TC_SHIP_AM_001	M	the access methods carry the SHIP id of the announcement
+TS-SHIP	TC_SHIP_AMDATA_001	M	data, an access methods request and data again are all answered
+TS-SHIP	TC_SHIP_AMDATA_002	M	data, an access methods request and data again are all answered while the DUT's own request is answered late
+TS-SHIP	TC_SHIP_AMDATA_003	M	an access methods request is answered while a SPINE reply is outstanding
+TS-SHIP	TC_SHIP_AMDATA_004	M	no access methods request from the DUT
+TS-SPINE	TC_SPINE_COMP_001	M	a read of an unknown function is answered with an error result
+TS-SPINE	TC_SPINE_COMP_002	M	a higher minor specification version in the header is accepted
+TS-SPINE	TC_SPINE_COMP_003	M	unknown elements in a discovery reply are ignored, no result is sent
+TS-SPINE	TC_SPINE_COMP_004	M	an invalid reply is not answered with an error
+TS-SPINE	TC_SPINE_COMP_005	M	every version string the DUT publishes has the three-part form; use cases carry a sub-revision
+TS-SPINE	TC_SPINE_COMP_006	M	malformed version strings in the header are rejected or tolerated
+TS-SPINE	TC_SPINE_DATA_001	M	message counters of consecutive messages ascend
+TS-SPINE	TC_SPINE_DATA_002	M	skipped counters of the peer are accepted
+TS-SPINE	TC_SPINE_DATA_003	M	a counter reset of the peer is accepted
+TS-SPINE	TC_SPINE_DATA_004	M	a reply references the counter of its request
+TS-SPINE	TC_SPINE_DATA_005	M	a notify that asks for an acknowledgement gets a positive result
+TS-SPINE	TC_SPINE_DATA_006	M	a result is not answered
+TS-SPINE	TC_SPINE_DATA_007	M	a read that asks for an acknowledgement gets the reply and no extra result
+TS-SPINE	TC_SPINE_DATA_008	M	a result in answer to the DUT's read: silence or disconnect
+TS-SPINE	TC_SPINE_FC_001	M	a NodeManagement call to a destination that is not the NodeManagement feature is refused
+TS-SPINE	TC_SPINE_DDISC_001	M	the DUT reads the peer's detailed discovery in time
+TS-SPINE	TC_SPINE_DDISC_002	M	disconnect or retry when the peer stays silent
+TS-SPINE	TC_SPINE_BIND_001	M	a binding to NodeManagement is refused and not listed
+TS-SPINE	TC_SPINE_BIND_002	M	after the binding is deleted a limit write is refused, no entry left
+TS-SPINE	TC_SPINE_SUBS_001	M	a subscription to NodeManagement is accepted and listed
+TS-SPINE	TC_SPINE_SUBS_002	M	deleting a subscription to NodeManagement twice leaves no entry
+TS-SPINE	TC_SPINE_ENTITY_002	M	after a reconnect with a shifted guard entity the CS subscribes again in time
+TS-SPINE	TC_SPINE_RTS_001	M	a known but unexpected client feature type at the guard does not stop commissioning
+TS-SPINE	TC_SPINE_RTS_002	M	an unknown future feature type at the guard does not stop commissioning
+TS-SPINE	TC_SPINE_RTS_003	M	with two guard entities the CS subscribes to the heartbeat of the one that bound only
+TS-SPINE	TC_SPINE_RTS_004	M	an unknown element in a limit write is ignored and the write acknowledged
+TS-SPINE	TC_SPINE_RTS_005	M	a partial limit write without a scale is taken with the stored scale
+TS-SPS	TC_SPS_TXT_002	-	a request with the keys in another order is accepted
+TS-SPS	TC_SPS_TXT_003	-	a request that lacks one mandatory key is rejected, for each key
+TS-SPS	TC_SPS_TXT_004	-	malformed keys or values, digest over the correct input: rejected
+TS-SPS	TC_SPS_TXT_005	-	unknown extra keys are ignored
+TS-SPS	TC_SPS_TXT_006	-	a request with an unsupported curve leads to no connection
+TS-SPS	TC_SPS_TXT_007	-	a duplicated key must not get an attacker's fingerprint trusted
+TS-SPS	TC_SPS_TXT_009	-	malformed values with a digest that matches them: rejected by format
+TS-SPS	TC_SPS_DIGEST_001	-	valid digests accepted, invalid ones rejected
+TS-SPS	TC_SPS_DIGEST_002	-	the digest history holds at least the required number, blocks a replay and overwrites the oldest
+TS-SPS	TC_SPS_DIGEST_003	-	the history survives a power cycle
+TS-SPS	TC_SPS_PROC_001	-	no second request is accepted while a control unit is paired
+TS-SPS	TC_SPS_PROC_002	-	no second request is accepted within the waiting time after the connection is lost
+TS-SPS	TC_SPS_PROC_003	-	a second request is accepted after the waiting time without a connection
+TS-SPS	TC_SPS_PROC_004	-	a corrected request after an invalid one is accepted
+TS-SPS	TC_SPS_PROC_006	-	of two requests at the same time exactly one is accepted
+TS-SPS	TC_SPS_PROC_009	-	the re-opened listening ends when the first control unit reconnects
+TS-SPS	TC_SPS_TRUST_001	-	a connection is made in time after an accepted request
+TS-SPS	TC_SPS_TRUST_002	-	trust in the previous control unit is removed
+TS-SPS	TC_SPS_QR_001	-	the QR text has the id, the certificate fingerprint and the secret in their formats
+TS-SPS	TC_SPS_FP_002	-	a wrong fingerprint in a request with a consistent digest leads to no connection
+TS-SPS	TC_SPS_PARA_001	-	devA announces no pairing service
+TS-SPS	TC_SPS_PARA_004	-	devA never connects to the port of a pairing announcement

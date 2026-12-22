@@ -6,14 +6,21 @@ package coordinator
 import (
 	"bytes"
 	"context"
+	"errors"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"sukramj.dev/go-hamqtt/publisher"
+
+	"github.com/SukramJ/go-eebus2mqtt/internal/trace"
 
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
 	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
@@ -282,10 +289,43 @@ func TestCommands(t *testing.T) {
 	if calls := f.src.takeCalls(); len(calls) != 0 {
 		t.Errorf("refused test limits reached the source: %v", calls)
 	}
+	// cs/trace switches the trace behind it, and the topic states the switch.
+	for _, on := range []bool{false, true, false} {
+		set(hass.CmdTrace, strconv.FormatBool(on))
+		eventually(t, "trace "+strconv.FormatBool(on), func() bool {
+			v, _ := f.broker.val(f.topic(hass.GroupCS, hass.KeyTrace))
+			return v == on && f.trace.Enabled() == on
+		})
+	}
+	f.trace.mu.Lock()
+	sources := slices.Clone(f.trace.sources)
+	f.trace.mu.Unlock()
+	if want := []string{"mqtt", "mqtt", "mqtt", "mqtt"}; !slices.Equal(sources, want) {
+		t.Errorf("trace switched by %v, want %v", sources, want)
+	}
 	// Another SKI is not ours.
 	f.broker.deliver(hass.CommandTopic(f.cfg.MQTTTopic, boxSKI, hass.GroupCS, hass.CmdTestLimit), "100")
 	time.Sleep(50 * time.Millisecond)
 	if calls := f.src.takeCalls(); len(calls) != 0 {
 		t.Errorf("a command for another SKI reached the source: %v", calls)
+	}
+}
+
+// A trace switch that took effect but could not be saved is no refusal.
+// Bite: return the error as it comes.
+func TestSetTrace_NotSaved(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, "")
+	v, err := publisher.ParseSet([]byte("true"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.trace.err = fmt.Errorf("%w: disk full", trace.ErrNotSaved)
+	if err := f.c.setTrace(v); err != nil {
+		t.Errorf("not saved: %v, want no error", err)
+	}
+	f.trace.err = errors.New("closed")
+	if err := f.c.setTrace(v); err == nil {
+		t.Error("another error is swallowed")
 	}
 }

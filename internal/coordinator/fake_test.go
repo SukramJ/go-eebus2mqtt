@@ -357,6 +357,7 @@ type fakeTrace struct {
 	on       bool
 	sources  []string
 	onChange func()
+	err      error // of Set, which switches all the same
 }
 
 func (f *fakeTrace) Enabled() bool {
@@ -369,12 +370,12 @@ func (f *fakeTrace) Set(on bool, source string) error {
 	f.mu.Lock()
 	f.on = on
 	f.sources = append(f.sources, source)
-	fn := f.onChange
+	fn, err := f.onChange, f.err
 	f.mu.Unlock()
 	if fn != nil {
 		fn()
 	}
-	return nil
+	return err
 }
 
 func (f *fakeTrace) OnChange(fn func()) {

@@ -7,7 +7,7 @@ import (
 	"context"
 	"log/slog"
 	"math"
-	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -144,6 +144,23 @@ type point struct {
 	set func(b *eebustest.Box, v float64, st *model.MeasurementValueStateType)
 }
 
+// step is the change of the point's second value, at the resolution of its
+// unit.
+func (p point) step() float64 {
+	switch {
+	case strings.HasPrefix(p.key, "power"), strings.HasPrefix(p.key, "energy"):
+		return 100
+	case strings.HasPrefix(p.key, "current"):
+		return 0.5
+	case strings.HasPrefix(p.key, "voltage"):
+		return 1
+	default:
+		// not 0.01: the library truncates 49.99 to 49.98
+		// (spine-go: model/commondatatypes_additions.go:357-383)
+		return 0.02
+	}
+}
+
 func gridPoint(m eebustest.GridMeasurement, key string, val float64) point {
 	return point{key, val, func(b *eebustest.Box, v float64, st *model.MeasurementValueStateType) {
 		b.SetGrid(m, v, t0, st)
@@ -177,7 +194,7 @@ var (
 type group []point
 
 // pt: every point of the group valid, the tested one carrying the value as
-// sent; signed groups run twice, with the tested value consumed (positive)
+// sent, then a changed one; signed groups run twice, with the tested value consumed (positive)
 // and produced (negative), as HL-MGCP §6.11.4 states for c/p.
 func (s side) pt(g group, tested int, signed bool) func(*testing.T) {
 	return func(t *testing.T) { //nolint:thelper // a subtest body, not a helper
@@ -211,6 +228,12 @@ func (s side) pt(g group, tested int, signed bool) func(*testing.T) {
 					t.Errorf("sign %+.0f: %s = %+v, want %v", sign, k, got[k], v)
 				}
 			}
+			// step 2 of every positive test: a later change arrives
+			r.settle()
+			p := g[tested]
+			changed := (p.val + math.Copysign(p.step(), p.val)) * sign
+			p.set(r.box, changed, nil)
+			r.waitGrid(snap, p.key+" changed", validAt(p.key, changed))
 		}
 	}
 }
@@ -330,7 +353,7 @@ func (s side) phaseCases(prefix, name string, g group, witness point, signed boo
 	for i := range g {
 		out = append(out, s.ptNT(g, i, signed, witness,
 			prefix+"_PT_"+name+"_"+threeDigits(2*i+1),
-			prefix+"_NT_"+name+"_"+threeDigits(2*i+2), false)...)
+			prefix+"_NT_"+name+"_"+threeDigits(2*i+2), signed)...)
 	}
 	return out
 }
@@ -462,68 +485,6 @@ func factorTaken(t *testing.T) { //nolint:thelper // a subtest body, not a helpe
 	r.settle()
 	r.box.SetGridLimitationFactor(55)
 	r.waitGrid(snap, "factor 55", validAt("power_limitation_factor", 55))
-}
-
-// TestATC_Coverage: the subtests of the two catalog tests are exactly the
-// ids of notes/conformance-catalog.md §3 and §4 — the Notification test and
-// 27 and 32 scenario tests — so the conformance gate of S11 finds each one.
-// The lists below are transcribed from the catalog, not derived from the
-// builders. The Polling tests do not apply (notes/s9-guard-spec.md §5). The
-// 18 ids of the grid connection point as device under test are listed in
-// package coordinator's TestATC_Coverage, next to TestATC_MGCP_GCP, which runs
-// them through the MQTT input (notes/s9b-guard-spec.md §8).
-func TestATC_Coverage(t *testing.T) {
-	t.Parallel()
-	wantMGCP := []string{
-		"ATC_MGCP_COM_PT_MANotification_001",
-		"ATC_MGCP_SCE1_PT_MAPowerLimitFactor_001",
-		"ATC_MGCP_SCE2_PT_MATotalActivePower_001", "ATC_MGCP_SCE2_NT_MATotalActivePower_002",
-		"ATC_MGCP_SCE3_PT_MATotalFeedInEnergy_001", "ATC_MGCP_SCE3_NT_MATotalFeedInEnergy_002",
-		"ATC_MGCP_SCE4_PT_MATotalConsumedEnergy_001", "ATC_MGCP_SCE4_NT_MATotalConsumedEnergy_002",
-		"ATC_MGCP_SCE5_PT_MAActiveACCurrent_001", "ATC_MGCP_SCE5_PT_MAActiveACCurrent_003", "ATC_MGCP_SCE5_PT_MAActiveACCurrent_005",
-		"ATC_MGCP_SCE5_NT_MAActiveACCurrent_002", "ATC_MGCP_SCE5_NT_MAActiveACCurrent_004", "ATC_MGCP_SCE5_NT_MAActiveACCurrent_006",
-		"ATC_MGCP_SCE6_PT_MAACVoltage_001", "ATC_MGCP_SCE6_PT_MAACVoltage_003", "ATC_MGCP_SCE6_PT_MAACVoltage_005",
-		"ATC_MGCP_SCE6_PT_MAACVoltage_007", "ATC_MGCP_SCE6_PT_MAACVoltage_009", "ATC_MGCP_SCE6_PT_MAACVoltage_011",
-		"ATC_MGCP_SCE6_NT_MAACVoltage_002", "ATC_MGCP_SCE6_NT_MAACVoltage_004", "ATC_MGCP_SCE6_NT_MAACVoltage_006",
-		"ATC_MGCP_SCE6_NT_MAACVoltage_008", "ATC_MGCP_SCE6_NT_MAACVoltage_010", "ATC_MGCP_SCE6_NT_MAACVoltage_012",
-		"ATC_MGCP_SCE7_PT_MAFrequency_001", "ATC_MGCP_SCE7_NT_MAFrequency_002",
-	}
-	wantMPC := []string{
-		"ATC_MPC_COM_PT_MANotification_001",
-		"ATC_MPC_SCE1_PT_MATotalActivePower_001", "ATC_MPC_SCE1_NT_MATotalActivePower_002",
-		"ATC_MPC_SCE1_PT_MAPhaseActivePower_001", "ATC_MPC_SCE1_PT_MAPhaseActivePower_003", "ATC_MPC_SCE1_PT_MAPhaseActivePower_005",
-		"ATC_MPC_SCE1_NT_MAPhaseActivePower_002", "ATC_MPC_SCE1_NT_MAPhaseActivePower_004", "ATC_MPC_SCE1_NT_MAPhaseActivePower_006",
-		"ATC_MPC_SCE2_PT_MATotalConsumedEnergy_001", "ATC_MPC_SCE2_NT_MATotalConsumedEnergy_002",
-		"ATC_MPC_SCE2_PT_MATotalProducedEnergy_001", "ATC_MPC_SCE2_NT_MATotalProducedEnergy_002",
-		"ATC_MPC_SCE3_PT_MAActiveACCurrent_001", "ATC_MPC_SCE3_PT_MAActiveACCurrent_003", "ATC_MPC_SCE3_PT_MAActiveACCurrent_005",
-		"ATC_MPC_SCE3_NT_MAActiveACCurrent_002", "ATC_MPC_SCE3_NT_MAActiveACCurrent_004", "ATC_MPC_SCE3_NT_MAActiveACCurrent_006",
-		"ATC_MPC_SCE4_PT_MAACVoltage_001", "ATC_MPC_SCE4_PT_MAACVoltage_003", "ATC_MPC_SCE4_PT_MAACVoltage_005",
-		"ATC_MPC_SCE4_PT_MAACVoltage_007", "ATC_MPC_SCE4_PT_MAACVoltage_009", "ATC_MPC_SCE4_PT_MAACVoltage_011",
-		"ATC_MPC_SCE4_NT_MAACVoltage_002", "ATC_MPC_SCE4_NT_MAACVoltage_004", "ATC_MPC_SCE4_NT_MAACVoltage_006",
-		"ATC_MPC_SCE4_NT_MAACVoltage_008", "ATC_MPC_SCE4_NT_MAACVoltage_010", "ATC_MPC_SCE4_NT_MAACVoltage_012",
-		"ATC_MPC_SCE5_PT_MAFrequency_001", "ATC_MPC_SCE5_NT_MAFrequency_002",
-	}
-	// 27 and 32 scenario ids, plus the Notification test of each
-	if len(wantMGCP) != 27+1 || len(wantMPC) != 32+1 {
-		t.Fatalf("catalog lists %d MGCP and %d MPC ids, want 27+1 and 32+1", len(wantMGCP), len(wantMPC))
-	}
-	ids := func(cases []atcCase) []string {
-		out := make([]string, len(cases))
-		for i, c := range cases {
-			out[i] = c.id
-		}
-		slices.Sort(out)
-		return out
-	}
-	for name, p := range map[string]struct{ got, want []string }{
-		"TestATC_MGCP_MA": {ids(mgcpCases()), wantMGCP},
-		"TestATC_MPC_MA":  {ids(mpcCases()), wantMPC},
-	} {
-		slices.Sort(p.want)
-		if !slices.Equal(p.got, p.want) {
-			t.Errorf("%s subtests differ from the catalog:\n got  %v\n want %v", name, p.got, p.want)
-		}
-	}
 }
 
 // TestGrid_EnergyUnit: the consumed energy with the unit Wh is taken over

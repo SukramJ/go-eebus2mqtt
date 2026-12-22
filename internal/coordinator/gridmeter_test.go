@@ -411,15 +411,24 @@ func (r *gcpRig) arrivesPhases(what string, want map[model.ElectricalConnectionP
 	}
 }
 
-// stays reads five times and requires the value each time.
-func (r *gcpRig) stays(what string, want float64, get func(*mamgcp.MGCP, spineapi.EntityRemoteInterface) (float64, error)) {
+// polls reads the measurement list over the wire five times; each answer
+// carries scope with want.
+func (r *gcpRig) polls(scope model.ScopeTypeType, want float64) {
 	r.t.Helper()
-	for i := range 5 {
-		got, err := get(r.box.Reader(), r.box.Served())
-		if err != nil || !near(got, want) {
-			r.t.Fatalf("%s, read %d = %v, %v; want %v", what, i+1, got, err, want)
+	for i := 1; i <= 5; i++ {
+		items, err := r.box.PollServed()
+		if err != nil {
+			r.t.Fatalf("read %d: %v", i, err)
 		}
-		time.Sleep(20 * time.Millisecond)
+		found := false
+		for _, it := range items {
+			if v, ok := it.Number(); it.Scope == scope && ok && near(v, want) {
+				found = true
+			}
+		}
+		if !found {
+			r.t.Errorf("read %d: the answer carries no %s of %v: %v", i, scope, want, items)
+		}
 	}
 }
 
@@ -463,17 +472,6 @@ type atcGCP struct {
 	run func(*testing.T)
 }
 
-// notApplicableGCP are the ids the bridge does not serve, with the reason
-// (owner decisions E4, 2026-12-21): the frequency, the phase-to-phase
-// voltages and the PV limitation factor are not offered.
-var notApplicableGCP = map[string]string{
-	"ATC_MGCP_SCE1_PT_GCPPowerLimitFactor_001": "the PV feed-in limitation factor is not served (E4)",
-	"ATC_MGCP_SCE6_PT_GCPACVoltage_004":        "the phase-to-phase voltage A-B is not served (E4)",
-	"ATC_MGCP_SCE6_PT_GCPACVoltage_005":        "the phase-to-phase voltage B-C is not served (E4)",
-	"ATC_MGCP_SCE6_PT_GCPACVoltage_006":        "the phase-to-phase voltage C-A is not served (E4)",
-	"ATC_MGCP_SCE7_PT_GCPFrequency_001":        "the frequency is not served (E4)",
-}
-
 func gcpCases() []atcGCP {
 	currents := [3]string{eebus.MeterCurrentL1, eebus.MeterCurrentL2, eebus.MeterCurrentL3}
 	voltages := [3]string{eebus.MeterVoltageL1, eebus.MeterVoltageL2, eebus.MeterVoltageL3}
@@ -505,21 +503,7 @@ func gcpCases() []atcGCP {
 			r := newGCPRig(t, "")
 			r.send(eebus.MeterPower, 4200)
 			r.arrives("power", 4200, (*mamgcp.MGCP).Power)
-			for i := 1; i <= 5; i++ {
-				items, err := r.box.PollServed()
-				if err != nil {
-					t.Fatalf("read %d: %v", i, err)
-				}
-				found := false
-				for _, it := range items {
-					if v, ok := it.Number(); it.Scope == model.ScopeTypeTypeACPowerTotal && ok && near(v, 4200) {
-						found = true
-					}
-				}
-				if !found {
-					t.Errorf("read %d: the answer carries no power of 4200: %v", i, items)
-				}
-			}
+			r.polls(model.ScopeTypeTypeACPowerTotal, 4200)
 		}},
 		{"ATC_MGCP_SCE2_PT_GCPTotalActivePower_001", func(t *testing.T) { //nolint:thelper // a subtest body, not a helper
 			r := newGCPRig(t, "")
@@ -530,12 +514,14 @@ func gcpCases() []atcGCP {
 		}},
 		{"ATC_MGCP_SCE3_PT_GCPTotalFeedInEnergy_001", func(t *testing.T) { //nolint:thelper // a subtest body, not a helper
 			r := newGCPRig(t, "")
+			r.send(eebus.MeterPower, 2000)        // consuming
 			r.send(eebus.MeterEnergyFeedIn, 3.25) // kWh, a positive counter
 			r.arrives("feed-in energy", -3250, (*mamgcp.MGCP).EnergyFeedIn)
-			r.stays("feed-in energy", -3250, (*mamgcp.MGCP).EnergyFeedIn)
+			r.polls(model.ScopeTypeTypeGridFeedIn, -3250)
 		}},
 		{"ATC_MGCP_SCE3_PT_GCPTotalFeedInEnergy_002", func(t *testing.T) { //nolint:thelper // a subtest body, not a helper
 			r := newGCPRig(t, "")
+			r.send(eebus.MeterPower, -2000) // producing
 			for _, kwh := range []float64{3.25, 3.5} {
 				r.send(eebus.MeterEnergyFeedIn, kwh)
 				r.arrives("feed-in energy", -kwh*1000, (*mamgcp.MGCP).EnergyFeedIn)
@@ -543,6 +529,7 @@ func gcpCases() []atcGCP {
 		}},
 		{"ATC_MGCP_SCE4_PT_GCPTotalConsumedEnergy_001", func(t *testing.T) { //nolint:thelper // a subtest body, not a helper
 			r := newGCPRig(t, "")
+			r.send(eebus.MeterPower, 2000) // consuming
 			for _, kwh := range []float64{12.5, 12.75} {
 				r.send(eebus.MeterEnergyConsumed, kwh)
 				r.arrives("consumed energy", kwh*1000, (*mamgcp.MGCP).EnergyConsumed)
@@ -553,7 +540,7 @@ func gcpCases() []atcGCP {
 			r.send(eebus.MeterPower, -2000) // producing
 			r.send(eebus.MeterEnergyConsumed, 12.5)
 			r.arrives("consumed energy", 12500, (*mamgcp.MGCP).EnergyConsumed)
-			r.stays("consumed energy", 12500, (*mamgcp.MGCP).EnergyConsumed)
+			r.polls(model.ScopeTypeTypeGridConsumption, 12500)
 		}},
 	}...)
 	for i := range 3 {
@@ -579,45 +566,35 @@ func TestATC_MGCP_GCP(t *testing.T) {
 	}
 }
 
-// TestATC_Coverage: the subtests of TestATC_MGCP_GCP and the ids that do not
-// apply are exactly the 18 ids of the catalog, so the conformance gate of S11
-// finds each one. The list is transcribed from notes/conformance-catalog.md
-// §3a, not derived from the builders.
-func TestATC_Coverage(t *testing.T) {
+// A value too large to be stated on the wire is not handed on; it is logged
+// once per topic.
+func TestGridInput_TooLarge(t *testing.T) {
 	t.Parallel()
-	want := []string{
-		"ATC_MGCP_COM_PT_GCPNotification_001",
-		"ATC_MGCP_COM_PT_GCPPolling_001",
-		"ATC_MGCP_SCE1_PT_GCPPowerLimitFactor_001",
-		"ATC_MGCP_SCE2_PT_GCPTotalActivePower_001",
-		"ATC_MGCP_SCE3_PT_GCPTotalFeedInEnergy_001", "ATC_MGCP_SCE3_PT_GCPTotalFeedInEnergy_002",
-		"ATC_MGCP_SCE4_PT_GCPTotalConsumedEnergy_001", "ATC_MGCP_SCE4_PT_GCPTotalConsumedEnergy_002",
-		"ATC_MGCP_SCE5_PT_GCPActiveACCurrent_001", "ATC_MGCP_SCE5_PT_GCPActiveACCurrent_002", "ATC_MGCP_SCE5_PT_GCPActiveACCurrent_003",
-		"ATC_MGCP_SCE6_PT_GCPACVoltage_001", "ATC_MGCP_SCE6_PT_GCPACVoltage_002", "ATC_MGCP_SCE6_PT_GCPACVoltage_003",
-		"ATC_MGCP_SCE6_PT_GCPACVoltage_004", "ATC_MGCP_SCE6_PT_GCPACVoltage_005", "ATC_MGCP_SCE6_PT_GCPACVoltage_006",
-		"ATC_MGCP_SCE7_PT_GCPFrequency_001",
+	f, sink := gridFixture(t, "")
+	f.src.takeFed()
+	float := func(v float64) string { return strconv.FormatFloat(v, 'g', -1, 64) }
+	for range 2 {
+		f.broker.deliver(gridTopics[eebus.MeterPower], "1e20")
+		f.broker.deliver(gridTopics[eebus.MeterEnergyConsumed], "1e13") // kWh: too large only in Wh
 	}
-	if len(want) != 18 {
-		t.Fatalf("catalog lists %d GCP ids, want 18", len(want))
+	if fed := f.src.takeFed(); len(fed) != 0 {
+		t.Errorf("too large values were handed on: %v", fed)
 	}
-	got := make([]string, 0, 18)
-	for _, c := range gcpCases() {
-		got = append(got, c.id)
+	if n := sink.count("coordinator.grid_meter_payload"); n != 2 {
+		t.Errorf("%d warnings, want one per topic", n)
 	}
-	for id, reason := range notApplicableGCP {
-		if reason == "" {
-			t.Errorf("%s is not applicable without a reason", id)
+
+	below := math.Nextafter(maxWireValue, 0)
+	for _, v := range []float64{below, -below} {
+		f.broker.deliver(gridTopics[eebus.MeterPower], float(v))
+		want := []string{eebus.MeterPower + " " + strconv.FormatFloat(v, 'g', -1, 64) + " live=true"}
+		if fed := f.src.takeFed(); !slices.Equal(fed, want) {
+			t.Fatalf("fed %v, want %v", fed, want)
 		}
-		got = append(got, id)
-	}
-	slices.Sort(got)
-	slices.Sort(want)
-	if !slices.Equal(got, want) {
-		t.Errorf("subtests and not-applicable ids differ from the catalog:\n got  %v\n want %v", got, want)
-	}
-	for _, c := range gcpCases() {
-		if _, both := notApplicableGCP[c.id]; both {
-			t.Errorf("%s is both tested and not applicable", c.id)
+		got := model.NewScaledNumberType(v).GetValue()
+		if math.IsInf(got, 0) || math.IsNaN(got) || math.Signbit(got) != math.Signbit(v) ||
+			math.Abs(got-v) > math.Abs(v)*1e-9 {
+			t.Errorf("%g reads back from the wire form as %g", v, got)
 		}
 	}
 }

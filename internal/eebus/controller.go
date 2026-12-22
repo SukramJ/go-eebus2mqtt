@@ -79,13 +79,14 @@ type Controller struct {
 	// (evcc f8b532c8a: hems/eebus/events.go:200-217, eebus.go:443-444).
 	stateMu sync.Mutex
 
-	fsMu    sync.Mutex
-	written failsafe.Written
-	values  failsafe.Values
-	unsaved *failsafe.Written // the newest values the saver has not taken yet
-	save    chan struct{}
-	saved   chan struct{} // closed when the saver has ended
-	drained chan struct{} // closed when the dispatcher has ended
+	fsMu      sync.Mutex
+	written   failsafe.Written
+	values    failsafe.Values
+	unsaved   *failsafe.Written // the newest values the saver has not taken yet
+	save      chan struct{}
+	saved     chan struct{} // closed when the saver has ended
+	drained   chan struct{} // closed when the dispatcher has ended
+	saveRetry time.Duration
 
 	// gridMu serialises updateGrid: read and store are one step, so an
 	// older snapshot never overwrites a newer one.
@@ -122,19 +123,20 @@ func NewController(opts ControllerOptions) (*Controller, error) {
 		return nil, errors.New("eebus: controller needs a service and a store")
 	}
 	c := &Controller{
-		svc:      opts.Service,
-		store:    opts.Store,
-		now:      opts.Now,
-		log:      opts.Log,
-		interval: opts.StateInterval,
-		entity:   opts.Service.Entity(),
-		caps:     newCaptures(),
-		wake:     make(chan struct{}, 1),
-		signal:   make(chan struct{}, 1),
-		done:     make(chan struct{}),
-		save:     make(chan struct{}, 1),
-		saved:    make(chan struct{}),
-		drained:  make(chan struct{}),
+		svc:       opts.Service,
+		store:     opts.Store,
+		now:       opts.Now,
+		log:       opts.Log,
+		interval:  opts.StateInterval,
+		entity:    opts.Service.Entity(),
+		caps:      newCaptures(),
+		wake:      make(chan struct{}, 1),
+		signal:    make(chan struct{}, 1),
+		done:      make(chan struct{}),
+		saveRetry: defaultSaveRetry,
+		save:      make(chan struct{}, 1),
+		saved:     make(chan struct{}),
+		drained:   make(chan struct{}),
 	}
 	if c.now == nil {
 		c.now = time.Now
@@ -299,11 +301,14 @@ func (c *Controller) OnChange(f func()) {
 }
 
 // OnVerdict registers a callback for every answered write of a limit or of
-// failsafe values, in order, on the dispatcher goroutine.
+// failsafe values, in order, on the dispatcher goroutine. Answers from
+// before the first registration are kept for it, the newest
+// maxEarlyVerdicts of them: the box may connect before the broker does.
 func (c *Controller) OnVerdict(f func(VerdictRecord)) {
 	c.cbMu.Lock()
-	defer c.cbMu.Unlock()
 	c.onVerdict = append(c.onVerdict, f)
+	c.cbMu.Unlock()
+	c.wakeDispatcher()
 }
 
 // OnLimitChange registers a callback for every change of the state or the
@@ -388,6 +393,7 @@ func (c *Controller) Close() {
 		c.inflight.Wait()
 		_ = c.svc.LocalDevice().Events().Unsubscribe(limitWatcher{c})
 		_ = c.svc.LocalDevice().Events().Unsubscribe(boxWatcher{c})
+		c.notify() // what a Status call changed since the last event
 		close(c.done)
 		<-c.saved
 		<-c.drained
@@ -426,23 +432,41 @@ func (c *Controller) notify() {
 		var changes []cs.Change
 		changes, dropped = c.m.TakeChanges()
 		for i := range changes {
-			c.limits = append(c.limits, LimitChange{Change: changes[i], SKI: ski})
+			ch := LimitChange{Change: changes[i], SKI: ski}
+			if ch.Cause == cs.CauseInit {
+				ch.SKI = "" // the start, before any box
+			}
+			c.limits = append(c.limits, ch)
 		}
 	}
 	c.cbMu.Unlock()
 	if dropped > 0 {
 		c.log.Error("eebus: changes of the limit in force were dropped from the journal", "count", dropped)
 	}
+	c.wakeDispatcher()
+}
+
+func (c *Controller) wakeDispatcher() {
 	select {
 	case c.signal <- struct{}{}:
 	default:
 	}
 }
 
+// maxEarlyVerdicts bounds the answers kept while nobody receives them.
+const maxEarlyVerdicts = 256
+
 func (c *Controller) recordVerdict(r VerdictRecord) {
 	c.cbMu.Lock()
+	dropped := len(c.onVerdict) == 0 && len(c.verdicts) >= maxEarlyVerdicts
+	if dropped {
+		c.verdicts = slices.Delete(c.verdicts, 0, 1)
+	}
 	c.verdicts = append(c.verdicts, r)
 	c.cbMu.Unlock()
+	if dropped {
+		c.log.Error("eebus: an answer to the box was dropped before anything received it")
+	}
 }
 
 // dispatch runs the callbacks, fed by the 1-slot signal channel. What was
@@ -464,7 +488,10 @@ func (c *Controller) dispatch() {
 func (c *Controller) deliver() {
 	c.cbMu.Lock()
 	verdicts, limits, changed := c.verdicts, c.limits, c.changed
-	c.verdicts, c.limits, c.changed = nil, nil, false
+	c.limits, c.changed = nil, false
+	if len(c.onVerdict) > 0 {
+		c.verdicts = nil
+	}
 	onVerdict := slices.Clone(c.onVerdict)
 	onLimit := slices.Clone(c.onLimit)
 	onChange := slices.Clone(c.onChange)

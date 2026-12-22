@@ -44,7 +44,7 @@ DEBUG: false # Verbose debug messages
 
 # SHIP / mDNS
 SHIP_PORT: 4712 # SHIP/WebSocket listen port (1..65535)
-SHIP_ID: "" # SHIP identifier; empty = generated once and persisted
+SHIP_ID: "" # SHIP identifier, at most 63 bytes; empty = generated once and persisted
 # SHIP_INTERFACES:           # Network interfaces for mDNS and listening;
 #   - eth0                   # empty = all. Env: comma-separated, e.g.
 #                            # EEBUS_SHIP_INTERFACES=eth0,wlan0
@@ -63,8 +63,8 @@ PAIRING_SERVICE: true # SHIP Pairing Service listener
 
 # Device identity
 DEVICE_VENDOR: SukramJ # Vendor
-DEVICE_BRAND: go-eebus2mqtt # Brand; must not be empty
-DEVICE_MODEL: HEMS # Model; must not be empty
+DEVICE_BRAND: go-eebus2mqtt # Brand; must not be empty, at most 32 bytes
+DEVICE_MODEL: HEMS # Model; must not be empty, at most 32 bytes
 DEVICE_SERIAL: "" # Serial; empty = the SHIP id
 
 # Power values (W); NaN, infinite and negative values are refused
