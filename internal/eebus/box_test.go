@@ -475,13 +475,11 @@ func TestBox_ATC_LPC_COM_PT_CSConnection_005(t *testing.T) {
 		d, err := r.box.ReadFailsafeDuration()
 		return err == nil && d == 24*time.Hour
 	})
-	if d := r.ctl.Status(cs.LPC).Duration; d != 24*time.Hour {
-		t.Fatalf("duration in force %s, want 24h", d)
-	}
-	w, err := failsafe.NewStore(r.dir).Load()
-	if err != nil || w.DurationMinimum == nil || *w.DurationMinimum != int64((24*time.Hour)/time.Second) {
-		t.Fatalf("persisted %+v (%v), want 24 h", w.DurationMinimum, err)
-	}
+	eventually(t, 3*time.Second, "24 h in force", func() bool { return r.ctl.Status(cs.LPC).Duration == 24*time.Hour })
+	eventually(t, 3*time.Second, "24 h persisted", func() bool { // the saver writes on its own goroutine
+		w, err := failsafe.NewStore(r.dir).Load()
+		return err == nil && w.DurationMinimum != nil && *w.DurationMinimum == int64((24*time.Hour)/time.Second)
+	})
 }
 
 // A missing heartbeat for 120 s puts a limited use case into failsafe with
