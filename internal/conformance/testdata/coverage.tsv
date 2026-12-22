@@ -20,7 +20,7 @@ ATC_LPC_COM_PT_CSConnection_006	also	internal/eebus:TestBox_ATC_LPC_COM_PT_CSCon
 ATC_LPC_COM_PT_CSConnection_007	test	internal/cs:TestATC_LPC/ATC_LPC_COM_PT_CSConnection_007	
 ATC_LPC_COM_PT_CSConnection_007	also	internal/eebus:TestBox_ATC_LPC_COM_PT_CSConnection_007	the box reads the value back as sent
 ATC_LPC_COM_PT_CSConnection_008	test	internal/cs:TestATC_LPC/ATC_LPC_COM_PT_CSConnection_008	
-ATC_LPC_COM_PT_CSConnection_009	open		missing: a power cycle of the deployed bridge and of a box over real SHIP
+ATC_LPC_COM_PT_CSConnection_009	open		missing: a run the gate can start; test/e2e TestChain power-cycles the deployed bridge and a simulated box over SHIP, outside the gate
 ATC_LPC_COM_PT_CSConnection_009	also	internal/eebus:TestBox_ATC_LPC_COM_PT_CSConnection_009	the in-process half: a new controller on the same data directory and a new box
 ATC_LPC_COM_PT_CSInit_001	test	internal/cs:TestATC_LPC/ATC_LPC_COM_PT_CSInit_001	
 ATC_LPC_COM_PT_CSInit_002	test	internal/cs:TestATC_LPC/ATC_LPC_COM_PT_CSInit_002	
@@ -70,7 +70,7 @@ ATC_LPP_COM_PT_CSConnection_006	also	internal/eebus:TestBox_ATC_LPP_COM_PT_CSCon
 ATC_LPP_COM_PT_CSConnection_007	test	internal/cs:TestATC_LPP/ATC_LPP_COM_PT_CSConnection_007	
 ATC_LPP_COM_PT_CSConnection_007	also	internal/eebus:TestBox_ATC_LPP_COM_PT_CSConnection_007	the box reads the value back as sent
 ATC_LPP_COM_PT_CSConnection_008	test	internal/cs:TestATC_LPP/ATC_LPP_COM_PT_CSConnection_008	
-ATC_LPP_COM_PT_CSConnection_009	open		missing: a power cycle of the deployed bridge and of a box over real SHIP
+ATC_LPP_COM_PT_CSConnection_009	open		missing: a run the gate can start; test/e2e TestChain power-cycles the deployed bridge and a simulated box over SHIP, outside the gate
 ATC_LPP_COM_PT_CSConnection_009	also	internal/eebus:TestBox_ATC_LPP_COM_PT_CSConnection_009	the in-process half: a new controller on the same data directory and a new box
 ATC_LPP_COM_PT_CSInit_001	test	internal/cs:TestATC_LPP/ATC_LPP_COM_PT_CSInit_001	
 ATC_LPP_COM_PT_CSInit_002	test	internal/cs:TestATC_LPP/ATC_LPP_COM_PT_CSInit_002	

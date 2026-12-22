@@ -91,6 +91,11 @@
 - **Replay and fuzzing**: a recorded session with the fake control box is
   replayed against the bridge in every test run; `make fuzz` and a CI job run
   the fuzz targets.
+- **End-to-end check** (`test/e2e`, `make e2e`): the bridge's image together
+  with the control box simulator andig/controlbox, mosquitto and evcc 0.321.1
+  in containers, from the pairing to the limit in evcc, including a stopped
+  bridge, a power cut and a silent box. `make e2e-up` leaves the set-up
+  running for a rehearsal (`docs/rehearsal.md`).
 
 ## Changed
 

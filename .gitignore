@@ -45,3 +45,6 @@ config.yaml
 
 # EEBus specifications (licensed, not redistributable) — see notes/2026-12-21-plan.md D10
 /spec/
+
+# evcc configurations test/e2e writes for a moment
+/test/e2e/evcc-*.yaml
