@@ -6,10 +6,16 @@
 Pure-Go bridge from **eeBUS** devices to an **MQTT** broker, with Home
 Assistant MQTT auto-discovery. Single static binary, no CGo.
 
-> **Status: scaffold.** The repository, the build and release tooling and
-> the CI are in place; the eeBUS (SHIP/SPINE) side and the MQTT side are not
-> implemented yet. `eebus2mqtt --version` works, everything else exits with
-> "not implemented yet".
+> **Status: not released yet.** The bridge runs and is tested against a
+> simulated control box, not against a real one.
+
+It is the home's side of a German §14a EnWG installation: it takes the limits
+of the grid operator's control box and hands them to evcc and Home Assistant.
+
+- [evcc](docs/evcc.md)
+- [Grid meter values for the control box](docs/grid-meter.md)
+- [Commissioning and the limitation log](docs/commissioning.md)
+- [Rehearsal with a simulated control box](docs/rehearsal.md)
 
 ## Build
 

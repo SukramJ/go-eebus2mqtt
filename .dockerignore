@@ -13,3 +13,7 @@ Makefile
 Dockerfile
 .dockerignore
 .gitignore
+# licensed, never leaves the working copy (CLAUDE.md)
+spec
+notes
+test

@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: MIT
+# The whole chain on one machine: control box simulator → bridge → broker →
+# evcc. Driven by e2e_test.go (`make e2e`, `make e2e-up`), which pairs the
+# bridge with the box and writes evcc's configuration from docs/evcc.md.
+#
+# Everything talks over the project's own bridge network, eeBUS discovery
+# (mDNS) included, so nothing is announced in your home network. The ports
+# are published on 127.0.0.1 only. The password is no secret: it guards a
+# throwaway bridge on this host.
+name: eebus2mqtt-e2e
+
+services:
+  mosquitto:
+    # the image of go-mqtt's Makefile (E2E_MOSQUITTO_IMAGE)
+    image: eclipse-mosquitto:2@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
+    command: ["mosquitto", "-c", "/mosquitto-no-auth.conf"]
+    ports: ["127.0.0.1:11883:1883"]
+
+  controlbox:
+    build: { context: controlbox, target: box }
+    # 7080 is fixed: the web page opens the socket on that port.
+    ports: ["127.0.0.1:7080:7080"]
+
+  controlbox-ui:
+    profiles: [ui]
+    build: { context: controlbox, target: ui }
+    ports: ["127.0.0.1:7081:7081"]
+
+  bridge:
+    build: ../..
+    environment:
+      EEBUS_MQTT_SERVER: mosquitto
+      # in the container's own layer: kept by stop and start, gone with `down`
+      EEBUS_DATA_DIR: /home/nonroot/data
+      EEBUS_WEB_ENABLE: "true"
+      EEBUS_WEB_BIND: 0.0.0.0:8080
+      EEBUS_WEB_USER: e2e
+      EEBUS_WEB_PASSWORD: e2e
+      EEBUS_CONTRACTUAL_CONSUMPTION_NOMINAL_MAX: "20000"
+      EEBUS_FAILSAFE_CONSUMPTION_ACTIVE_POWER_LIMIT: "4200"
+      # productionnominalmax of docs/evcc.md
+      EEBUS_PRODUCTION_NOMINAL_MAX: "10000"
+      EEBUS_GRID_POWER_TOPIC: meter/power
+      EEBUS_GRID_ENERGY_TOPIC: meter/energy_import
+      EEBUS_GRID_RETURN_ENERGY_TOPIC: meter/energy_export
+    ports: ["127.0.0.1:18080:8080"]
+    depends_on: [mosquitto]
+
+  # Two evcc: the two hems blocks of docs/evcc.md. The driver copies
+  # /etc/evcc.yaml in before the first start.
+  evcc:
+    image: &evcc evcc/evcc:0.321.1@sha256:4ab9d053d1628fa7df7f4be1b564554596482e6069b613f9b0205a07b30958f6
+    ports: ["127.0.0.1:17070:7070"]
+
+  evcc-relay:
+    image: *evcc
+    ports: ["127.0.0.1:17071:7070"]

@@ -15,7 +15,7 @@ the grid operator's control box (the box is the *Energy Guard*), the
 failsafe) and publishes the *effective* limit — for Home Assistant and for
 evcc's `hems: type: custom`. It replaces evcc's own `hems: type: eebus`.
 
-**Status** (2026-12-22): slices S1–S11 and S10b are done (S12–S14 are open).
+**Status** (2026-12-22): slices S1–S12 and S10b are done (S13 and S14 are open).
 The plan and its slices S1–S14 are in [`notes/2026-12-21-plan.md`](notes/2026-12-21-plan.md); the
 library choice is enbility eebus-go / ship-go / spine-go, each pinned to a
 SukramJ fork that is the upstream tag plus fixes, per [`notes/fork-diff-facts.md`](notes/fork-diff-facts.md).
@@ -117,7 +117,7 @@ cmd/eebus2mqtt/        daemon entry point (main.go)
 notes/                 plan (YYYY-MM-DD-topic.md) and fact notes (*-facts.md)
 spec/                  EEBus specifications — local only, git-ignored, never published
 .claude/agents/        impl, guard, sweep, hunt (adapted from go-mtec2mqtt)
-docs/                  evcc.md, grid-meter.md, commissioning.md
+docs/                  evcc.md, grid-meter.md, commissioning.md, rehearsal.md
 internal/cs/           §14a state machine (LPC, LPP) with its journal of changes
 internal/eebus/        eeBUS service, controller, library logger; eebustest/ holds the fake control box and the replayer
 internal/coordinator/  MQTT: status topics, commands, evcc guards, grid meter input
@@ -129,6 +129,7 @@ internal/diag/         commissioning view, ZIP report, stored reports (start, co
 internal/conformance/  test ids of the EEBus test specifications and the gate that binds them to tests
 internal/config/, identity/, trust/, failsafe/   configuration; certificate and SHIP id; trusted boxes; stored failsafe values
 internal/version/      build-info package (Version/Commit/BuildDate, set via ldflags)
+test/e2e/              the whole chain in containers: controlbox simulator, bridge, mosquitto, evcc
 addon/                 Home Assistant add-on packaging (Dockerfile, config.yaml, DOCS.md, CHANGELOG.md)
 script/                run.sh (add-on entrypoint), extract-release-notes.sh
 .github/workflows/     ci.yml, codeql.yml, docker-build-push.yml, addon-image.yml, release-on-tag.yml, dependabot-auto-merge.yml, issue-guard.yml
@@ -142,6 +143,7 @@ All defined in the `Makefile` (`make help` lists them):
 make build          # build bin/eebus2mqtt
 make run            # build, then run with --debug
 make test           # -race over all packages, then what skips under -race, then the conformance gate
+make e2e            # the chain in containers (Docker, ~5 min; not in make check); e2e-up / e2e-down
 make fuzz           # every fuzz target for FUZZTIME (10s)
 make vet / fmt / fmt-check / lint
 make vuln           # govulncheck ./...

@@ -112,6 +112,27 @@ fuzz: ## run every fuzz target for FUZZTIME (default 10s) each
 	  $(GO) test -run '^$$' -fuzz "^$$name\$$" -fuzztime $(FUZZTIME) "$$pkg" </dev/null; \
 	done
 
+# The whole chain in containers: control box simulator, bridge, mosquitto,
+# evcc (test/e2e). Needs Docker; about five minutes, two of them the
+# heartbeat timeout. Not part of `make check`.
+E2E_COMPOSE := $(DOCKER) compose -f test/e2e/compose.yaml --profile ui
+
+.PHONY: e2e
+e2e: ## run the end-to-end check in containers (needs Docker, about 5 minutes)
+	$(E2E_COMPOSE) build bridge controlbox
+	EEBUS_E2E_COMPOSE=run $(GO) test -count=1 -v -timeout=20m -run '^TestChain$$' ./test/e2e/
+
+.PHONY: e2e-up
+e2e-up: ## start the paired end-to-end set-up and leave it running (docs/rehearsal.md)
+	$(E2E_COMPOSE) build
+	EEBUS_E2E_COMPOSE=up $(GO) test -count=1 -v -timeout=10m -run '^TestUp$$' ./test/e2e/
+	$(E2E_COMPOSE) up --detach --no-recreate controlbox-ui
+	@echo "control box http://localhost:7081  bridge http://localhost:18080 (e2e/e2e)  evcc http://localhost:17070, relay :17071  broker localhost:11883"
+
+.PHONY: e2e-down
+e2e-down: ## stop the end-to-end set-up and remove its containers
+	$(E2E_COMPOSE) down --volumes
+
 .PHONY: test-cover
 test-cover: ## run tests + coverage report
 	CGO_ENABLED=1 $(GO) test -race -count=1 -covermode=atomic -coverprofile=coverage.out ./...
