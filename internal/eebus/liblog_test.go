@@ -213,8 +213,7 @@ func writeOverSHIP(t *testing.T, box *eebustest.ShipBox, watts float64, want uin
 func TestTrace_RecvIsLossless(t *testing.T) {
 	rec, path := installTrace(t, true, nil)
 	ctl, box := startShipSession(t, eebustest.Options{})
-	box.Box.Heartbeat(true)
-	eventually(t, 5*time.Second, "heartbeat over SHIP", func() bool { return !ctl.Status(cs.LPC).Heartbeat.IsZero() })
+	heartbeatOverSHIP(t, ctl, box)
 	writeOverSHIP(t, box, 6000, 0)
 	// the refusal carries a description with spaces
 	writeOverSHIP(t, box, -1000, 7)
@@ -263,8 +262,7 @@ func TestTrace_BytesPerMinute(t *testing.T) {
 	}
 	rec, path := installTrace(t, true, nil)
 	ctl, box := startShipSession(t, eebustest.Options{})
-	box.Box.Heartbeat(true)
-	eventually(t, 5*time.Second, "heartbeat over SHIP", func() bool { return !ctl.Status(cs.LPC).Heartbeat.IsZero() })
+	heartbeatOverSHIP(t, ctl, box)
 	time.Sleep(3 * time.Second) // let discovery and subscriptions end
 
 	size := func() int64 {

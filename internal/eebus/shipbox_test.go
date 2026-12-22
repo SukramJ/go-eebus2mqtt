@@ -4,6 +4,7 @@
 package eebus_test
 
 import (
+	"bytes"
 	"testing"
 	"time"
 
@@ -48,6 +49,27 @@ func startShipSession(t *testing.T, opts eebustest.Options) (*eebus.Controller, 
 	return ctl, box
 }
 
+// heartbeatOverSHIP starts the box's heartbeat until the bridge has seen
+// one, as rig.heartbeatOn: one sent before the bridge's subscription
+// arrived is lost, and the next follows only after 58 s.
+func heartbeatOverSHIP(t *testing.T, ctl *eebus.Controller, box *eebustest.ShipBox) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for ctl.Status(cs.LPC).Heartbeat.IsZero() {
+		if time.Now().After(deadline) {
+			notifies := 0
+			for _, m := range box.Sent() {
+				if bytes.Contains(m, []byte(`"cmdClassifier":"notify"`)) && bytes.Contains(m, []byte("deviceDiagnosisHeartbeatData")) {
+					notifies++
+				}
+			}
+			t.Fatalf("bridge saw no heartbeat of the box over SHIP; the box sent %d", notifies)
+		}
+		box.Box.Heartbeat(true)
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
 // The box announces brand, model, serial and SHIP id; the controller has
 // them, also after the box is gone.
 func TestShipBox_IdentityOfTheBox(t *testing.T) {
@@ -60,6 +82,5 @@ func TestShipBox_IdentityOfTheBox(t *testing.T) {
 	if b.SKI != box.SKI() || b.Brand != "Demo" || b.Model != "ControlBox" || b.ShipID != "Demo-ShipPeer-"+box.SKI()[:8] {
 		t.Errorf("box = %+v", b)
 	}
-	box.Box.Heartbeat(true)
-	eventually(t, 5*time.Second, "heartbeat over SHIP", func() bool { return !ctl.Status(cs.LPC).Heartbeat.IsZero() })
+	heartbeatOverSHIP(t, ctl, box)
 }
