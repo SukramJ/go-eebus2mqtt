@@ -14,6 +14,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -152,7 +153,13 @@ func checkLibrary(root string, coverage []cov) ([]string, error) {
 	var problems []string
 	type want struct{ id, evidence, name string }
 	pins := map[string]pinned{}
-	byPackage := map[string][]want{}
+	// A run per package for the plain tests and one for the methods and
+	// subtests: one pattern for both would run whole suites.
+	type run struct {
+		pkg string
+		sub bool
+	}
+	byRun := map[run][]want{}
 	for _, c := range coverage {
 		m := libraryEvidence.FindStringSubmatch(c.evidence)
 		if m == nil {
@@ -179,38 +186,35 @@ func checkLibrary(root string, coverage []cov) ([]string, error) {
 			add("go.mod pins %s@%s; read the evidence again", p.path, p.version)
 			continue
 		}
-		run, err := runName(filepath.Join(p.dir, filepath.FromSlash(file)), name)
+		test, err := runName(filepath.Join(p.dir, filepath.FromSlash(file)), name)
 		if err != nil {
 			add("%v", err)
 			continue
 		}
 		pkg := importPath + "/" + path.Dir(file)
-		byPackage[pkg] = append(byPackage[pkg], want{c.id, c.evidence, run})
+		key := run{pkg, strings.Contains(test, "/")}
+		byRun[key] = append(byRun[key], want{c.id, c.evidence, test})
 	}
-	for _, pkg := range slices.Sorted(maps.Keys(byPackage)) {
-		var top []string
-		for _, w := range byPackage[pkg] {
-			t, _, _ := strings.Cut(w.name, "/")
-			top = append(top, regexp.QuoteMeta(t))
-		}
-		slices.Sort(top)
-		var second []string // the second level, when every row has one
-		for _, w := range byPackage[pkg] {
-			if f := strings.Split(w.name, "/"); len(f) > 1 {
-				second = append(second, regexp.QuoteMeta(f[1]))
+	for key, wants := range byRun {
+		pkg := key.pkg
+		var levels [2][]string // test, and method or subtest
+		for _, w := range wants {
+			for i, name := range strings.Split(w.name, "/") {
+				if i < len(levels) {
+					levels[i] = append(levels[i], regexp.QuoteMeta(name))
+				}
 			}
 		}
-		pattern := "^(" + strings.Join(slices.Compact(top), "|") + ")$"
-		if len(second) == len(byPackage[pkg]) {
-			slices.Sort(second)
-			pattern += "/^(" + strings.Join(slices.Compact(second), "|") + ")$"
+		pattern := "^(" + strings.Join(levels[0], "|") + ")$"
+		if key.sub {
+			pattern += "/^(" + strings.Join(levels[1], "|") + ")$"
 		}
 		events, output, err := goTest(root, "-mod=readonly", "-timeout=300s", "-run", pattern, pkg)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w\n%s", pkg, err, output)
 		}
 		packageOK := slices.Contains(events, event{Action: "pass", Package: pkg})
-		for _, w := range byPackage[pkg] {
+		for _, w := range wants {
 			s := seen(events, pkg, w.name)
 			if s == "" && !packageOK {
 				s = "the package did not pass:\n" + output
@@ -230,6 +234,11 @@ func TestCoverage_LibraryRows(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {
 		t.Skip("compiles and runs upstream tests")
+	}
+	// Some upstream tests hold wall-clock windows of 10 ms, which the CI
+	// hosts of the other systems miss; the code they test is the same.
+	if runtime.GOOS != "linux" {
+		t.Skip("upstream tests run on Linux only")
 	}
 	problems, err := checkLibrary(moduleRoot(t), readCoverage(t))
 	if err != nil {

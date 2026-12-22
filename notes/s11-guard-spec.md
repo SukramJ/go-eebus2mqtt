@@ -865,7 +865,8 @@ Where the slice differs from the sections above, this list holds:
    and 40 above were a pattern count.
 2. **`library` is used** by 27 transport ids, and `also` stands beside
    `library` too. The gate runs the named upstream tests from the module
-   cache (`s11-transport-ids.md` §8) instead of looking up the declaration.
+   cache (`s11-transport-ids.md` §8) instead of looking up the declaration;
+   only on Linux, because some of them hold wall-clock windows of 10 ms.
 3. **The gate has its own step** in `make test` and `ci.yml`, without
    `-race` and with a 10 min timeout, and is left out of the `-race` line:
    it compiles and runs upstream packages itself.
