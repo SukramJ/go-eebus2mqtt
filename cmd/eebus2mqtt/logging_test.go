@@ -81,6 +81,7 @@ func TestLoggerRedacts(t *testing.T) {
 		for _, msg := range []string{"limitation log not written", "trace: state not readable"} {
 			found := false
 			for line := range strings.Lines(console) {
+				line = strings.ReplaceAll(line, `\\`, `\`) // quoted Windows paths
 				found = found || strings.Contains(line, msg) && strings.Contains(line, root)
 			}
 			if !found {

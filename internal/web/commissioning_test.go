@@ -379,8 +379,9 @@ func TestDownloadsRenewTheDeadline(t *testing.T) {
 		t.Fatalf("write deadline set %d times, want it renewed for every chunk", len(w.set))
 	}
 	for i := 1; i < len(w.set); i++ {
-		if !w.set[i].After(w.set[i-1]) {
-			t.Errorf("deadline %d does not move forward", i)
+		// equal is possible: the clock of Windows is coarse
+		if w.set[i].Before(w.set[i-1]) {
+			t.Errorf("deadline %d moves back", i)
 		}
 	}
 }
