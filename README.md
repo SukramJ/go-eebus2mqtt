@@ -6,8 +6,8 @@
 Pure-Go bridge from **eeBUS** devices to an **MQTT** broker, with Home
 Assistant MQTT auto-discovery. Single static binary, no CGo.
 
-> **Status: not released yet.** The bridge runs and is tested against a
-> simulated control box, not against a real one.
+> **Status: early release.** The bridge is tested against a simulated control
+> box, not against a real one.
 
 It is the home's side of a German §14a EnWG installation: it takes the limits
 of the grid operator's control box and hands them to evcc and Home Assistant.
