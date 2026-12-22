@@ -78,6 +78,11 @@
 - **Commissioning page and report** (`internal/web`, `internal/diag`): state
   of the box and both use cases, the last answers, the CSV and trace
   downloads and a ZIP report without passwords and keys.
+- **Stored reports** (`internal/diag`, `docs/commissioning.md`): the bridge
+  keeps a report of every start, of the first contact with the box and of
+  every outage of 120 seconds or more, with a diagnosis. The dashboard's
+  diagnostics section lists them; the public form for an issue replaces
+  identifiers by hashes.
 - **Conformance gate** (`internal/conformance`): all 249 test ids of our
   roles from the EEBus test specifications (LPC, LPP, MGCP, MPC, SHIP, SPINE,
   Pairing Service) are listed with the test that covers them, the reason they

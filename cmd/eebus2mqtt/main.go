@@ -27,6 +27,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/SukramJ/go-bridgeui/diagreport"
 	"golang.org/x/sync/errgroup"
 	"sukramj.dev/go-hamqtt/publisher"
 	hagomqtt "sukramj.dev/go-hamqtt/publisher/gomqtt"
@@ -62,7 +63,7 @@ func fatalErr(err error) bool {
 }
 
 // run is main without the process exit, so tests can drive it.
-func run(args []string, stdout, stderr io.Writer) error {
+func run(args []string, stdout, stderr io.Writer) (err error) {
 	fs := flag.NewFlagSet("eebus2mqtt", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	showVersion := fs.Bool("version", false, "print the build banner and exit")
@@ -92,7 +93,17 @@ func run(args []string, stdout, stderr io.Writer) error {
 	if cfg.Debug {
 		level.Set(slog.LevelDebug)
 	}
+
+	// --- stored reports: the start is the first ---
+	reports := diag.OpenStore(cfg, capture, logger)
+	startup := reports.Begin(diagreport.KindStartup, diagreport.Begin{Trigger: "start", Global: true, History: time.Minute})
+	diag.IdentifyConfig(startup, cfg)
+	// Does nothing once the start is reported.
+	defer func() { startup.Finish(err) }()
+
+	step := startup.Step(diag.StepMQTTTLS)
 	tlsConfig, err := cfg.MQTTTLSConfig()
+	step.End(err)
 	if err != nil {
 		return err
 	}
@@ -100,7 +111,9 @@ func run(args []string, stdout, stderr io.Writer) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer cancel()
 
+	step = startup.Step(diag.StepIdentity)
 	own, err := openIdentity(cfg, logger)
+	step.End(err)
 	if err != nil {
 		return err
 	}
@@ -131,12 +144,17 @@ func run(args []string, stdout, stderr io.Writer) error {
 	}()
 	eebus.InstallLogging(recorder, logger)
 
+	step = startup.Step(diag.StepEEBus)
 	side, err := newEEBus(cfg, own, logger)
+	step.End(err)
 	if err != nil {
 		return err
 	}
 	defer side.stop()
 	src := side.ctrl
+	diag.IdentifyPeers(startup, side.id, side.trust)
+	contact := &diag.Contact{Store: reports, Source: src, Trust: side.trust, Cfg: cfg, Identity: side.id, Now: time.Now}
+	go contact.Run(ctx)
 	logger.Info("eebus2mqtt.identity", slog.String("ski", src.SKI()))
 
 	// --- Home Assistant plane ---
@@ -234,7 +252,16 @@ func run(args []string, stdout, stderr io.Writer) error {
 
 	// Registered before Start so the first connect announces too.
 	mqttLifecycle.OnConnect(c.PublishOnline)
-	if err := startMQTT(ctx, mqttLifecycle, time.Second, 30*time.Second, logger); err != nil {
+	// The first failure ends the start report, the retries go on: a broker
+	// that never answers leaves a report that says why.
+	step = startup.Step(diag.StepMQTT)
+	started := func(err error) {
+		step.End(err)
+		startup.Finish(err)
+	}
+	err = startMQTT(ctx, mqttLifecycle, time.Second, 30*time.Second, logger, started)
+	started(err)
+	if err != nil {
 		return fmt.Errorf("eebus2mqtt: mqtt start: %w", err)
 	}
 	defer func() {
@@ -273,6 +300,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		Trace:    recorder,
 		Written:  side.failsafe.Load,
 		Events:   capture.Records,
+		Reports:  reports,
 		Report: func(w io.Writer) error {
 			return diag.WriteReport(w, diag.ReportOptions{
 				Inputs:    diag.Inputs{Source: src, LimitLog: limits, Trace: recorder, Written: side.failsafe.Load},
@@ -296,8 +324,8 @@ func run(args []string, stdout, stderr io.Writer) error {
 }
 
 // startMQTT retries the first broker connect with bounded backoff
-// (go-keba2mqtt: main.go:355-389).
-func startMQTT(ctx context.Context, lc interface{ Start(context.Context) error }, backoff, maxBackoff time.Duration, logger *slog.Logger) error {
+// (go-keba2mqtt: main.go:355-389). firstFailure sees the first failed attempt.
+func startMQTT(ctx context.Context, lc interface{ Start(context.Context) error }, backoff, maxBackoff time.Duration, logger *slog.Logger, firstFailure func(error)) error {
 	for {
 		err := lc.Start(ctx)
 		if err == nil {
@@ -305,6 +333,10 @@ func startMQTT(ctx context.Context, lc interface{ Start(context.Context) error }
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		if firstFailure != nil {
+			firstFailure(err)
+			firstFailure = nil
 		}
 		logger.Warn("eebus2mqtt.mqtt_start_retry",
 			slog.String("err", err.Error()),

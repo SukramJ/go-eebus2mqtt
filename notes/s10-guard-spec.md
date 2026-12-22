@@ -629,3 +629,9 @@ Owner decisions:
 **Owner, 2026-12-22:** F1 (a), F2 (b), F3 (a), F4 (b), F6 (a). F5 (b): the
 zip on request in this slice; the family's report store and diagnostics page
 follow as a slice of their own (S10b). X1 is fixed in this slice.
+
+**S10b as built:** start and connection reports only; no device profile, no
+recording, no `maintenance/report` topic. go-bridgeui registers its report
+routes without F1's guard, so `internal/web/reports.go` puts a second
+go-bridgeui server with the store behind it. The store opens after the
+configuration is read, because `DATA_DIR` is part of it.

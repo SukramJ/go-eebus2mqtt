@@ -74,6 +74,15 @@ body:
         - Docker-Image
         - Binary / systemd
         - Aus dem Quellcode gebaut
+  - type: textarea
+    id: report
+    attributes:
+      label: Diagnosebericht
+      description: >-
+        Die Web-Oberfläche der Bridge erstellt ihn: Abschnitt **Diagnose**, Bericht öffnen, „Issue
+        öffnen“ oder „Issue-Text kopieren“, dann hier unverändert einfügen. Er enthält das Log dieses
+        Vorgangs, ohne Passwörter und mit Hashes statt SKIs, Adressen und Namen. **Mit ihm entfallen
+        Debug-Log und Konfiguration unten.**
   - type: input
     id: device
     attributes:

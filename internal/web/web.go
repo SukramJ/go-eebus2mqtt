@@ -93,6 +93,9 @@ type Deps struct {
 	Events func(n int) []diagreport.LogRecord
 	// Report writes the diagnostic report, a zip.
 	Report func(io.Writer) error
+	// Reports are the stored reports of the dashboard's diagnostics section;
+	// nil hides it.
+	Reports *diagreport.Store
 }
 
 // layout is the bridge's page: the two use cases and the controllable
@@ -146,6 +149,9 @@ func New(d Deps) *bridgeui.Server {
 		Routes: func(mux *http.ServeMux) {
 			p.register(mux)
 			c.register(mux)
+			if d.Reports != nil {
+				registerReports(mux, &d, guard, tr, a)
+			}
 		},
 	}, a)
 }

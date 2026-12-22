@@ -15,7 +15,7 @@ the grid operator's control box (the box is the *Energy Guard*), the
 failsafe) and publishes the *effective* limit — for Home Assistant and for
 evcc's `hems: type: custom`. It replaces evcc's own `hems: type: eebus`.
 
-**Status** (2026-12-22): slices S1–S11 are done (S10b, S12–S14 are open).
+**Status** (2026-12-22): slices S1–S11 and S10b are done (S12–S14 are open).
 The plan and its slices S1–S14 are in [`notes/2026-12-21-plan.md`](notes/2026-12-21-plan.md); the
 library choice is enbility eebus-go / ship-go / spine-go, each pinned to a
 SukramJ fork that is the upstream tag plus fixes, per [`notes/fork-diff-facts.md`](notes/fork-diff-facts.md).
@@ -125,7 +125,7 @@ internal/hass/, evcc/  Home Assistant discovery; evcc topics
 internal/web/          dashboard, pairing and commissioning pages
 internal/limitlog/     limitation log (monthly CSV files)
 internal/trace/        trace file (JSON Lines) of everything the libraries log
-internal/diag/         commissioning view and ZIP report
+internal/diag/         commissioning view, ZIP report, stored reports (start, connection)
 internal/conformance/  test ids of the EEBus test specifications and the gate that binds them to tests
 internal/config/, identity/, trust/, failsafe/   configuration; certificate and SHIP id; trusted boxes; stored failsafe values
 internal/version/      build-info package (Version/Commit/BuildDate, set via ldflags)
