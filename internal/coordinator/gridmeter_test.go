@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/SukramJ/go-eebus2mqtt/internal/trace"
+
 	mamgcp "github.com/enbility/eebus-go/usecases/ma/mgcp"
 	"github.com/enbility/ship-go/mdns"
 	spineapi "github.com/enbility/spine-go/api"
@@ -344,7 +346,8 @@ func newGCPRig(t *testing.T, extra string) *gcpRig {
 	eventually(t, "grid meter subscribed", func() bool { return len(broker.subscriptions()) >= len(gridTopics) })
 
 	box := eebustest.New(t, eebustest.Options{Reader: true})
-	link := eebustest.LinkPipe(svc.LocalDevice(), svc.SKI(), box.Device(), box.SKI())
+	rec := eebustest.NewRecorder(time.Now, box.SKI())
+	link := eebustest.LinkPipe(svc.LocalDevice(), svc.SKI(), box.Device(), box.SKI(), eebustest.Record(rec))
 	t.Cleanup(link.Unlink)
 	eventually(t, "box ready and bound", func() bool {
 		remote := svc.LocalDevice().RemoteDeviceForSki(box.SKI())
@@ -355,6 +358,15 @@ func newGCPRig(t *testing.T, extra string) *gcpRig {
 	eventually(t, "box knows the served descriptions", func() bool {
 		items, err := box.ServedItems()
 		return err == nil && len(items) > 0
+	})
+	// The library takes the data for an answer and sends it later; a value
+	// fed in between goes out first, and the older answer then replaces it
+	// at the box. So the box's first read is over before a test feeds.
+	eventually(t, "the box's first read answered", func() bool {
+		return slices.ContainsFunc(rec.Records(), func(m trace.Record) bool {
+			return m.K == trace.KindSend && strings.Contains(m.Spine, `"cmdClassifier":"reply"`) &&
+				strings.Contains(m.Spine, `"cmd":[{"measurementListData"`)
+		})
 	})
 	return r
 }

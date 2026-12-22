@@ -68,9 +68,14 @@ func TestLoggerRedacts(t *testing.T) {
 			if err := os.RemoveAll(filepath.Join(dataDir, name)); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(dataDir, name), nil, 0o600); err != nil {
-				t.Fatal(err)
-			}
+		}
+		if err := os.WriteFile(filepath.Join(dataDir, "limitlog"), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		// a directory in the file's place: under a file, Windows reports the
+		// state as missing, which is no error
+		if err := os.MkdirAll(filepath.Join(dataDir, "trace", "state.json"), 0o700); err != nil {
+			t.Fatal(err)
 		}
 		console, err := start()
 		if err == nil {

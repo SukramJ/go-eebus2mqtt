@@ -880,12 +880,18 @@ Where the slice differs from the sections above, this list holds:
    (LPC and LPP handle one heartbeat on two goroutines). The session writes its
    limits without a stored duration left behind: that counts down on the
    wall clock, which a replay does not reproduce.
-   The test link (`LinkPipe`) now delivers a message after 5 ms, not at
-   once: spine-go notes a read as unanswered only after sending it
-   (`spine/send.go:188-193`). An answer that is faster leaves the note
-   behind, and every later identical read is dropped. Measured in the pipe
-   link without the delay: 8 of 8 loaded runs of the grid tests failed. Over
-   a network not seen; not reported upstream.
+   Two orders in spine-go that the test link showed under load; not seen
+   with a device, not reported upstream:
+   - A read is noted as unanswered only after sending
+     (`spine/send.go:188-193`). A faster answer leaves the note behind, and
+     every later identical read is dropped. The link therefore takes 5 ms
+     per message, and `PollServed` takes the note back.
+   - An answer is composed first and sent later without a lock
+     (`spine/feature_local.go:786-787`). A value that changes in between goes
+     out before the older answer, and the reader keeps the old value until
+     the next change. Recorded in eight failures; the grid rig waits for the
+     box's first read. With a real box the bridge's served grid values can
+     be hit the same way; the next changed value corrects it.
 5. **Fuzz targets**: nine, S10's two and `FuzzReplayRewrite` included.
 6. **A finding of RTS_005**: a limit write with the number but without the
    scale was judged and logged with scale 0; fixed (`mergeNumber` in

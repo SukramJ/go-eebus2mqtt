@@ -288,6 +288,11 @@ const module = "github.com/SukramJ/go-eebus2mqtt"
 
 // boundRun is the one nested run of the tests that carry an id, without
 // -race: under -race most of them skip (eebustest.SkipLibraryRace).
+var (
+	boundOutput string // what the bound tests printed, set by boundRun
+	testLine    = regexp.MustCompile(`(?m)^.*(?:_test\.go:\d+:|--- FAIL|panic: ).*$`)
+)
+
 var boundRun = sync.OnceValues(func() ([]event, error) {
 	b, err := os.ReadFile(coverageFile)
 	if err != nil {
@@ -317,6 +322,7 @@ var boundRun = sync.OnceValues(func() ([]event, error) {
 			return nil, fmt.Errorf("no test ran in %s:\n%s", pkg, output)
 		}
 	}
+	boundOutput = output
 	return events, nil
 })
 
@@ -395,6 +401,9 @@ func TestCoverage_BoundTestsPass(t *testing.T) {
 	}
 	for _, p := range checkBound(module, readCoverage(t), events) {
 		t.Error(p)
+	}
+	if t.Failed() {
+		t.Logf("the bound tests said:\n%s", strings.Join(testLine.FindAllString(boundOutput, 40), "\n"))
 	}
 }
 
