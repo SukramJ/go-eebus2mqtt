@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<!--
+  SPDX-License-Identifier: MIT
+  Copyright (C) 2026 SukramJ
+  Commissioning page of go-eebus2mqtt, linked from the dashboard ("./").
+  Built like pairing.html: hand-written, relative URLs only (Home Assistant
+  Ingress), no inline script or handler (the CSP is default-src 'self'),
+  labels by data-i18n from the merged bundle i18n/<lang>.json.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Commissioning · eebus2mqtt</title>
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="commissioning.css" />
+    <script src="commissioning.js" defer></script>
+  </head>
+  <body class="commissioning">
+    <main class="com-main">
+      <p><a href="./" data-i18n="com.back">← Dashboard</a></p>
+      <h1 data-i18n="com.title">Commissioning</h1>
+      <p id="error" class="com-error" hidden></p>
+      <p id="locked" class="com-warn" data-i18n="com.locked" hidden>Locked.</p>
+
+      <section class="card">
+        <h2 class="card-title" data-i18n="com.box">Control box</h2>
+        <dl class="com-kv">
+          <dt data-i18n="com.connection">Connection</dt><dd id="connected"></dd>
+          <dt data-i18n="com.heartbeat">Heartbeat</dt><dd id="heartbeat"></dd>
+          <dt data-i18n="com.device">Device</dt><dd id="device"></dd>
+          <dt data-i18n="com.serial">Serial number</dt><dd id="serial"></dd>
+          <dt data-i18n="com.ski">SKI</dt><dd><code id="ski"></code></dd>
+          <dt data-i18n="com.ship_id">SHIP id</dt><dd><code id="ship-id"></code></dd>
+          <dt data-i18n="com.announced">Announced use cases</dt><dd id="announced"></dd>
+          <dt data-i18n="com.failsafe_duration">Failsafe duration minimum</dt><dd id="failsafe-duration"></dd>
+          <dt data-i18n="com.failsafe_source">Failsafe values</dt><dd id="failsafe-source"></dd>
+        </dl>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title" data-i18n="com.use_cases">Use cases</h2>
+        <div class="com-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th></th>
+                <th data-i18n="com.state">State</th>
+                <th data-i18n="com.since">Since</th>
+                <th data-i18n="com.effective">Limit in force</th>
+                <th data-i18n="com.stored">Limit from the box</th>
+                <th data-i18n="com.failsafe">Failsafe limit</th>
+                <th data-i18n="com.test">Test limit</th>
+              </tr>
+            </thead>
+            <tbody id="use-cases"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title" data-i18n="com.verdicts">Last answers to the box</h2>
+        <div class="com-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="com.time">Time</th>
+                <th></th>
+                <th data-i18n="com.answer">Answer</th>
+                <th data-i18n="com.value">Value</th>
+                <th data-i18n="com.duration">Duration</th>
+                <th data-i18n="com.state">State</th>
+              </tr>
+            </thead>
+            <tbody id="verdicts"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title" data-i18n="com.limitlog">Limitation log</h2>
+        <p id="limitlog-state"></p>
+        <form id="limitlog-form" class="com-form act">
+          <label><span data-i18n="com.from">From</span> <select id="from"></select></label>
+          <label><span data-i18n="com.to">To</span> <select id="to"></select></label>
+          <button type="submit" class="btn" data-i18n="com.download_csv">Download CSV</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h2 class="card-title" data-i18n="com.trace">Trace</h2>
+        <p class="com-hint" data-i18n="com.trace_hint"></p>
+        <p id="trace-state"></p>
+        <p class="com-form act">
+          <button type="button" class="btn" id="trace-switch"></button>
+          <button type="button" class="btn" id="trace-download" data-i18n="com.trace_download">Download the last trace file</button>
+        </p>
+      </section>
+
+      <section class="card act">
+        <h2 class="card-title" data-i18n="com.report">Diagnostic report</h2>
+        <p class="com-warn" data-i18n="com.report_hint"></p>
+        <p class="com-form"><button type="button" class="btn" id="report-download" data-i18n="com.report_download">Download the report</button></p>
+      </section>
+
+      <section class="card act">
+        <h2 class="card-title" data-i18n="com.events">Event log</h2>
+        <ol id="events" class="com-events"></ol>
+      </section>
+    </main>
+  </body>
+</html>

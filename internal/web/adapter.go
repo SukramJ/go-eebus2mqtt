@@ -46,6 +46,9 @@ func newAdapter(d *Deps) *adapter {
 	a := &adapter{d: d, started: d.Now()}
 	d.Source.OnChange(a.notifier.Notify)
 	d.Trust.OnChange(a.notifier.Notify)
+	if d.LimitLog != nil {
+		d.LimitLog.OnHealth(a.notifier.Notify)
+	}
 	return a
 }
 
@@ -108,6 +111,10 @@ func (a *adapter) Snapshot() bridgeui.Snapshot {
 	add(groupCS, hass.KeyTestLimitActive, "", lpc.TestLimit != nil || lpp.TestLimit != nil, "")
 	add(groupCS, hass.KeyTestLimit, "W", testLimit(lpc), "")
 	add(groupCS, hass.KeyTestLimitLPP, "W", testLimit(lpp), "")
+	if a.d.LimitLog != nil {
+		ok := a.d.LimitLog.Health().OK
+		add(groupCS, hass.KeyLimitLogOK, "", ok, boolTone(ok))
+	}
 	dev.Tables = []bridgeui.Table{a.boxes(box.Connected, box.SKI)}
 	return bridgeui.Snapshot{Devices: []bridgeui.Device{dev}}
 }
@@ -194,8 +201,20 @@ func (a *adapter) Health() bridgeui.Health {
 			{Label: "health.mqtt", Value: firstNonEmpty(a.d.Cfg.MQTTServer, "—"), Sub: a.d.Cfg.MQTTTopic},
 			hassTile,
 		},
-		Problems: []bridgeui.Problem{},
+		Problems: a.problems(),
 	}
+}
+
+// problems reports a limitation log that cannot be written: it is the
+// evidence of every limitation (S10 F4).
+func (a *adapter) problems() []bridgeui.Problem {
+	out := []bridgeui.Problem{}
+	if a.d.LimitLog != nil {
+		if h := a.d.LimitLog.Health(); !h.OK {
+			out = append(out, bridgeui.Problem{At: h.Since, Event: "problem.limit_log", Detail: h.Error})
+		}
+	}
+	return out
 }
 
 // Config is the sanitised configuration: no password, no secret.
@@ -231,9 +250,8 @@ func (a *adapter) Config() []bridgeui.Tile {
 	return tiles
 }
 
-// Items are the two test limits (plan D8). cs/trace is not offered here:
-// its state is the coordinator's (coordinator/command.go:56-65), which
-// the web does not reach.
+// Items are the two test limits (plan D8). The trace is switched on the
+// commissioning page, behind the credential guard.
 func (a *adapter) Items() []bridgeui.Item {
 	zero, step := 0.0, 1.0
 	lpcMax := a.d.Cfg.ContractualConsumptionNominalMax

@@ -22,6 +22,7 @@ var (
 	errUnknownCommand  = errors.New("unknown command")
 	errNegativeLimit   = errors.New("a test limit is a positive power in W, 0 clears it")
 	errTestLimitRefuse = errors.New("test limit refused")
+	errNoTrace         = errors.New("no trace available")
 )
 
 // onSet handles `<name>/set/<own>/cs/<key>` (pattern go-keba2mqtt:
@@ -58,10 +59,10 @@ func (c *Coordinator) setTrace(v publisher.SetValue) error {
 	if err != nil {
 		return err
 	}
-	// TODO(S10): switch the SHIP/SPINE trace file (internal/trace); until
-	// then only the state is accepted and published.
-	c.trace.Store(on)
-	return nil
+	if c.deps.Trace == nil {
+		return errNoTrace
+	}
+	return c.deps.Trace.Set(on, "mqtt")
 }
 
 func (c *Coordinator) setTestLimit(k cs.Kind, v publisher.SetValue) error {

@@ -1,0 +1,19 @@
+/* SPDX-License-Identifier: MIT */
+/* Copyright (C) 2026 SukramJ */
+/* Commissioning page; the base styles are go-bridgeui's app.css. */
+.com-main { max-width: 1080px; margin: 0 auto; padding: 16px; }
+.com-main .card { margin-bottom: 16px; }
+.com-kv { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.com-kv dd { margin: 0; overflow-wrap: anywhere; }
+.com-scroll { overflow-x: auto; }
+.com-scroll table { width: 100%; border-collapse: collapse; }
+.com-scroll th, .com-scroll td { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid rgba(127, 127, 127, .2); white-space: nowrap; }
+.com-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.com-form label { display: flex; flex-direction: column; gap: 4px; }
+.com-events { list-style: none; margin: 0; padding: 0; max-height: 480px; overflow: auto; font-family: monospace; font-size: 12px; }
+.com-events li { padding: 2px 0; overflow-wrap: anywhere; }
+.com-warn { color: #b26a00; }
+.com-error { color: #c62828; }
+.com-hint { opacity: .8; }
+.com-ok { color: #2e7d32; }
+.com-main [hidden] { display: none; }

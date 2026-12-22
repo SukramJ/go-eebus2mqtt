@@ -27,10 +27,17 @@ import (
 // zero (config STATE_INTERVAL, default 10 s).
 const DefaultStateInterval = 10 * time.Second
 
+// FailsafeStore keeps the failsafe values the box wrote; *failsafe.Store is
+// the implementation. Save runs on a goroutine of the controller's own.
+type FailsafeStore interface {
+	Load() (failsafe.Written, error)
+	Save(w failsafe.Written) error
+}
+
 // ControllerOptions configure the Controllable System adapter.
 type ControllerOptions struct {
 	Service *Service
-	Store   *failsafe.Store
+	Store   FailsafeStore
 	// Preset are the configured failsafe values; a value the box wrote
 	// earlier (Store) wins (plan C3).
 	Preset failsafe.Values
@@ -53,7 +60,7 @@ type ControllerOptions struct {
 // (notes/s5-s6-guard-spec.md §1).
 type Controller struct {
 	svc      *Service
-	store    *failsafe.Store
+	store    FailsafeStore
 	now      func() time.Time
 	log      *slog.Logger
 	interval time.Duration
@@ -75,6 +82,10 @@ type Controller struct {
 	fsMu    sync.Mutex
 	written failsafe.Written
 	values  failsafe.Values
+	unsaved *failsafe.Written // the newest values the saver has not taken yet
+	save    chan struct{}
+	saved   chan struct{} // closed when the saver has ended
+	drained chan struct{} // closed when the dispatcher has ended
 
 	// gridMu serialises updateGrid: read and store are one step, so an
 	// older snapshot never overwrites a newer one.
@@ -91,6 +102,8 @@ type Controller struct {
 	onChange  []func()
 	onVerdict []func(VerdictRecord)
 	verdicts  []VerdictRecord
+	onLimit   []func(LimitChange)
+	limits    []LimitChange
 	changed   bool
 	signal    chan struct{}
 	done      chan struct{}
@@ -119,6 +132,9 @@ func NewController(opts ControllerOptions) (*Controller, error) {
 		wake:     make(chan struct{}, 1),
 		signal:   make(chan struct{}, 1),
 		done:     make(chan struct{}),
+		save:     make(chan struct{}, 1),
+		saved:    make(chan struct{}),
+		drained:  make(chan struct{}),
 	}
 	if c.now == nil {
 		c.now = time.Now
@@ -224,6 +240,11 @@ func NewController(opts ControllerOptions) (*Controller, error) {
 		return nil, fmt.Errorf("eebus: limit watcher: %w", err)
 	}
 
+	if err := c.svc.LocalDevice().Events().Subscribe(boxWatcher{c}); err != nil {
+		return nil, fmt.Errorf("eebus: box watcher: %w", err)
+	}
+
+	go c.saver()
 	go c.dispatch()
 	return c, nil
 }
@@ -257,6 +278,12 @@ func (c *Controller) MonitoredUnit() Grid {
 func (c *Controller) Box() BoxState {
 	c.boxMu.Lock()
 	defer c.boxMu.Unlock()
+	if c.box.ShipID == "" && c.box.SKI != "" {
+		// The hub learns the SHIP id in the handshake, possibly after the
+		// SPINE connection is up (ship-go: hub/hub_shipconnection.go:76-96);
+		// the trust manager hears of it and wakes the coordinator.
+		c.box.ShipID = c.svc.remoteShipID(c.box.SKI)
+	}
 	b := c.box
 	b.UseCases = append([]string(nil), b.UseCases...)
 	return b
@@ -271,12 +298,23 @@ func (c *Controller) OnChange(f func()) {
 	c.onChange = append(c.onChange, f)
 }
 
-// OnVerdict registers a callback for every answered limit write, in order,
-// on the dispatcher goroutine.
+// OnVerdict registers a callback for every answered write of a limit or of
+// failsafe values, in order, on the dispatcher goroutine.
 func (c *Controller) OnVerdict(f func(VerdictRecord)) {
 	c.cbMu.Lock()
 	defer c.cbMu.Unlock()
 	c.onVerdict = append(c.onVerdict, f)
+}
+
+// OnLimitChange registers a callback for every change of the state or the
+// limit in force, in order, on the dispatcher goroutine; a verdict is
+// delivered before the change it caused. Changes from before the first
+// registration, the start among them, are kept for it.
+func (c *Controller) OnLimitChange(f func(LimitChange)) {
+	c.cbMu.Lock()
+	c.onLimit = append(c.onLimit, f)
+	c.cbMu.Unlock()
+	c.notify()
 }
 
 // SetTestLimit sets a simulated limit for ttl (plan D8); see
@@ -293,7 +331,7 @@ func (c *Controller) SetTestLimit(k cs.Kind, w float64, ttl time.Duration) bool 
 
 // ClearTestLimit removes the simulated limit.
 func (c *Controller) ClearTestLimit(k cs.Kind) {
-	c.m.ClearTestLimit(k)
+	c.m.ClearTestLimit(k, c.now())
 	c.kick()
 	c.notify()
 }
@@ -339,8 +377,9 @@ func (c *Controller) Run(ctx context.Context) error {
 }
 
 // Close ignores further library events, waits for the running ones and
-// stops the dispatcher goroutine. Callbacks registered with OnChange and
-// OnVerdict are not called afterwards.
+// stops the dispatcher goroutine. No registered callback is called
+// afterwards. It returns once the last failsafe values are saved and
+// the last verdicts and changes are delivered.
 func (c *Controller) Close() {
 	c.closeOnce.Do(func() {
 		c.lifeMu.Lock()
@@ -348,7 +387,10 @@ func (c *Controller) Close() {
 		c.lifeMu.Unlock()
 		c.inflight.Wait()
 		_ = c.svc.LocalDevice().Events().Unsubscribe(limitWatcher{c})
+		_ = c.svc.LocalDevice().Events().Unsubscribe(boxWatcher{c})
 		close(c.done)
+		<-c.saved
+		<-c.drained
 	})
 }
 
@@ -372,9 +414,25 @@ func (c *Controller) kick() {
 }
 
 func (c *Controller) notify() {
+	c.boxMu.Lock()
+	ski := c.box.SKI
+	c.boxMu.Unlock()
 	c.cbMu.Lock()
 	c.changed = true
+	// Without a receiver the journal stays in the machine, which bounds it.
+	// Taken under cbMu, so concurrent calls keep the machine's order.
+	dropped := 0
+	if len(c.onLimit) > 0 {
+		var changes []cs.Change
+		changes, dropped = c.m.TakeChanges()
+		for i := range changes {
+			c.limits = append(c.limits, LimitChange{Change: changes[i], SKI: ski})
+		}
+	}
 	c.cbMu.Unlock()
+	if dropped > 0 {
+		c.log.Error("eebus: changes of the limit in force were dropped from the journal", "count", dropped)
+	}
 	select {
 	case c.signal <- struct{}{}:
 	default:
@@ -387,29 +445,43 @@ func (c *Controller) recordVerdict(r VerdictRecord) {
 	c.cbMu.Unlock()
 }
 
-// dispatch runs the callbacks, fed by the 1-slot signal channel.
+// dispatch runs the callbacks, fed by the 1-slot signal channel. What was
+// recorded before Close is still delivered: the limitation log needs it.
 func (c *Controller) dispatch() {
+	defer close(c.drained)
 	for {
 		select {
 		case <-c.done:
+			c.deliver()
 			return
 		case <-c.signal:
+			c.deliver()
 		}
-		c.cbMu.Lock()
-		verdicts, changed := c.verdicts, c.changed
-		c.verdicts, c.changed = nil, false
-		onVerdict := slices.Clone(c.onVerdict)
-		onChange := slices.Clone(c.onChange)
-		c.cbMu.Unlock()
-		for _, r := range verdicts {
-			for _, f := range onVerdict {
-				f(r)
-			}
+	}
+}
+
+// deliver hands one batch out: verdicts, then changes, then OnChange.
+func (c *Controller) deliver() {
+	c.cbMu.Lock()
+	verdicts, limits, changed := c.verdicts, c.limits, c.changed
+	c.verdicts, c.limits, c.changed = nil, nil, false
+	onVerdict := slices.Clone(c.onVerdict)
+	onLimit := slices.Clone(c.onLimit)
+	onChange := slices.Clone(c.onChange)
+	c.cbMu.Unlock()
+	for i := range verdicts {
+		for _, f := range onVerdict {
+			f(verdicts[i])
 		}
-		if changed {
-			for _, f := range onChange {
-				f()
-			}
+	}
+	for i := range limits {
+		for _, f := range onLimit {
+			f(limits[i])
+		}
+	}
+	if changed {
+		for _, f := range onChange {
+			f()
 		}
 	}
 }

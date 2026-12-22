@@ -75,6 +75,27 @@
       "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_cs_heartbeat_ok",
       "value_template": "{{ value_json.val | lower }}"
     },
+    "cs_limit_log_ok": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "binary_sensor.eebus_cs_limit_log_ok",
+      "device_class": "problem",
+      "entity_category": "diagnostic",
+      "name": "Limitation log",
+      "payload_off": "true",
+      "payload_on": "false",
+      "platform": "binary_sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/cs/limit_log_ok",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_cs_limit_log_ok",
+      "value_template": "{{ value_json.val | lower }}"
+    },
     "cs_paired": {
       "availability": [
         {
@@ -960,6 +981,27 @@
       "platform": "binary_sensor",
       "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/cs/heartbeat_ok",
       "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_cs_heartbeat_ok",
+      "value_template": "{{ value_json.val | lower }}"
+    },
+    "cs_limit_log_ok": {
+      "availability": [
+        {
+          "payload_available": "online",
+          "payload_not_available": "offline",
+          "topic": "eebus/connected",
+          "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        }
+      ],
+      "availability_mode": "all",
+      "default_entity_id": "binary_sensor.eebus_cs_limit_log_ok",
+      "device_class": "problem",
+      "entity_category": "diagnostic",
+      "name": "Limitation log",
+      "payload_off": "true",
+      "payload_on": "false",
+      "platform": "binary_sensor",
+      "state_topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/cs/limit_log_ok",
+      "unique_id": "eebus_0123456789abcdef0123456789abcdef01234567_cs_limit_log_ok",
       "value_template": "{{ value_json.val | lower }}"
     },
     "cs_paired": {

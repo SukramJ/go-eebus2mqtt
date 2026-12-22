@@ -27,7 +27,7 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/trust"
 )
 
-// assetsFS holds the pairing page: hand-written HTML, JS and CSS, no
+// assetsFS holds the pairing and the commissioning page: hand-written HTML, JS and CSS, no
 // build step, every URL relative so it works behind Ingress
 // (go-bridgeui: server.go:29-33). No inline script or handler: the CSP is
 // default-src 'self' (server.go:295).
@@ -48,6 +48,12 @@ const maxBody = 64 << 10
 // pairing serves the pairing page and its API.
 type pairing struct {
 	d *Deps
+	access
+}
+
+// access is owner decision D4 (S8), taken over for the commissioning page
+// (S10 F1).
+type access struct {
 	// authOn mirrors go-bridgeui's condition for Basic auth on the whole
 	// mux (server.go:194-212): then every request reaching a route is
 	// authenticated.
@@ -58,20 +64,25 @@ type pairing struct {
 // Every mutating route is SameOrigin (JSON, same origin;
 // go-bridgeui: server.go:215-287) around the credential guard (D4).
 func (p *pairing) register(mux *http.ServeMux) {
+	servePage(mux, "pairing")
+
+	mux.HandleFunc("GET /api/pairing", p.handleState)
+	mux.Handle("GET /api/pairing/qr.svg", p.credential(http.HandlerFunc(p.handleQR)))
+	for path, h := range p.mutating() {
+		mux.Handle("POST "+path, bridgeui.SameOrigin(p.credential(h)))
+	}
+}
+
+// servePage serves an embedded page: its HTML, script and style.
+func servePage(mux *http.ServeMux, name string) {
 	sub, err := fs.Sub(assetsFS, "assets")
 	if err != nil {
 		// Embedded path is a compile-time constant.
 		panic("web: embed sub fs: " + err.Error())
 	}
 	files := revalidating(http.FileServerFS(sub))
-	mux.Handle("GET /pairing.html", files)
-	mux.Handle("GET /pairing.js", files)
-	mux.Handle("GET /pairing.css", files)
-
-	mux.HandleFunc("GET /api/pairing", p.handleState)
-	mux.Handle("GET /api/pairing/qr.svg", p.credential(http.HandlerFunc(p.handleQR)))
-	for path, h := range p.mutating() {
-		mux.Handle("POST "+path, bridgeui.SameOrigin(p.credential(h)))
+	for _, ext := range []string{".html", ".js", ".css"} {
+		mux.Handle("GET /"+name+ext, files)
 	}
 }
 
@@ -87,10 +98,10 @@ func (p *pairing) mutating() map[string]http.Handler {
 	}
 }
 
-// privileged is owner decision D4: with Basic auth on, every request is
+// privileged: with Basic auth on, every request is
 // authenticated; without it only loopback and the Ingress proxy may see
 // the secret and the QR code, change trust and move the key.
-func (p *pairing) privileged(r *http.Request) bool {
+func (p access) privileged(r *http.Request) bool {
 	if p.authOn {
 		return true
 	}
@@ -103,7 +114,7 @@ func (p *pairing) privileged(r *http.Request) bool {
 }
 
 // credential answers 403 to an unprivileged request (D4).
-func (p *pairing) credential(next http.Handler) http.Handler {
+func (p access) credential(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !p.privileged(r) {
 			writeError(w, http.StatusForbidden, "set WEB_USER and WEB_PASSWORD, or open the page from this host or through Home Assistant Ingress")
@@ -119,9 +130,9 @@ type Interface struct {
 	Addresses []string `json:"addresses"`
 }
 
-// hostInterfaces lists the up, non-loopback interfaces with an address,
+// HostInterfaces lists the up, non-loopback interfaces with an address,
 // restricted to SHIP_INTERFACES when that is set.
-func hostInterfaces(only []string) func() []Interface {
+func HostInterfaces(only []string) func() []Interface {
 	return func() []Interface {
 		ifs, err := net.Interfaces()
 		if err != nil {

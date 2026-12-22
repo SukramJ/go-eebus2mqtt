@@ -102,7 +102,7 @@ func (c *Coordinator) csItems(now time.Time, lpc, lpp cs.Status, paired bool) []
 	// Both use cases share the one heartbeat and the failsafe duration
 	// minimum (cs.Status of either carries the machine's values).
 	hb := lpc.Heartbeat
-	return []item{
+	out := []item{
 		// eebus.BoxState.SKI is "empty until a box is paired" (source.go).
 		{hass.KeyPaired, paired},
 		{hass.KeyHeartbeatOK, !hb.IsZero() && now.Sub(hb) < cs.HeartbeatTimeout},
@@ -112,8 +112,12 @@ func (c *Coordinator) csItems(now time.Time, lpc, lpp cs.Status, paired bool) []
 		// The state of the two HA number entities (S7 D2): W, 0 = none.
 		{hass.KeyTestLimit, testLimit(lpc)},
 		{hass.KeyTestLimitLPP, testLimit(lpp)},
-		{hass.KeyTrace, c.trace.Load()},
+		{hass.KeyTrace, c.deps.Trace != nil && c.deps.Trace.Enabled()},
 	}
+	if c.deps.LimitLog != nil {
+		out = append(out, item{hass.KeyLimitLogOK, c.deps.LimitLog.Health().OK})
+	}
+	return out
 }
 
 // testLimit is the test limit in force, 0 without one.
@@ -204,7 +208,7 @@ func (c *Coordinator) ownTopics() []string {
 	for _, k := range []string{
 		hass.KeyPaired, hass.KeyHeartbeatOK, hass.KeyHeartbeatLast,
 		hass.KeyFailsafeDurationMinimum, hass.KeyTestLimitActive,
-		hass.KeyTestLimit, hass.KeyTestLimitLPP, hass.KeyTrace,
+		hass.KeyTestLimit, hass.KeyTestLimitLPP, hass.KeyTrace, hass.KeyLimitLogOK,
 	} {
 		out = append(out, hass.StateTopic(c.root, c.own, hass.GroupCS, k))
 	}

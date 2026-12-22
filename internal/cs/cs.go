@@ -143,6 +143,11 @@ type useCase struct {
 	verdict      *Verdict
 	testValue    *float64
 	testUntil    time.Time
+
+	// journal (journal.go)
+	rule      string    // the rule of this evaluation, see mark
+	testEnded time.Time // end of a test limit that ran out in it
+	last      recorded
 }
 
 // Machine is the state machine of both use cases. Safe for concurrent use.
@@ -154,7 +159,8 @@ type Machine struct {
 	heartbeatFrom time.Time // first heartbeat since it was last missing
 	returnedAt    time.Time // heartbeat back while a use case is in init/failsafe
 
-	uc [2]*useCase
+	uc      [2]*useCase
+	journal journal
 }
 
 // New starts the machine: both use cases enter init with the failsafe limit
@@ -162,7 +168,8 @@ type Machine struct {
 func New(cfg Config, now time.Time) *Machine {
 	m := &Machine{cfg: cfg}
 	for _, k := range []Kind{LPC, LPP} {
-		m.uc[k] = &useCase{kind: k, state: Init, since: now}
+		m.uc[k] = &useCase{kind: k, state: Init, since: now, rule: "T1"}
+		m.record(m.uc[k], now)
 	}
 	return m
 }
@@ -311,15 +318,19 @@ func (m *Machine) SetTestLimit(k Kind, value float64, until, now time.Time) bool
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.evaluate(now)
 	m.uc[k].testValue, m.uc[k].testUntil = &value, until
+	m.record(m.uc[k], now)
 	return true
 }
 
 // ClearTestLimit removes the simulated limit.
-func (m *Machine) ClearTestLimit(k Kind) {
+func (m *Machine) ClearTestLimit(k Kind, now time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.evaluate(now)
 	m.uc[k].testValue, m.uc[k].testUntil = nil, time.Time{}
+	m.record(m.uc[k], now)
 }
 
 // TakeDeactivations returns the use cases whose stored limit the machine
@@ -451,8 +462,10 @@ func (m *Machine) evaluate(now time.Time) {
 			m.applyLimit(uc, now)
 		}
 		if uc.testValue != nil && !now.Before(uc.testUntil) {
+			uc.testEnded = uc.testUntil
 			uc.testValue, uc.testUntil = nil, time.Time{}
 		}
+		m.record(uc, now)
 	}
 }
 
@@ -465,6 +478,7 @@ func (m *Machine) updateState(uc *useCase, hb bool, now time.Time) bool {
 		if !m.lastHeartbeat.IsZero() {
 			since = m.lastHeartbeat.Add(HeartbeatTimeout)
 		}
+		uc.mark("T4")
 		m.set(uc, Failsafe, since)
 		m.deactivate(uc)
 		return false
@@ -474,16 +488,20 @@ func (m *Machine) updateState(uc *useCase, hb bool, now time.Time) bool {
 		written := m.follows(uc)
 		switch {
 		case written: // T2
+			uc.mark("T2")
 		case uc.state == Init && !now.Before(uc.since.Add(ReleaseTimeout)): // T3
+			uc.mark("T3")
 		// T5: heartbeat back for 120 s without a limit; [LPC-921] permits
 		// this before the failsafe duration minimum, as evcc does (owner,
 		// 2026-12-21, F1).
 		case uc.state == Failsafe && hb && !m.returnedAt.IsZero() &&
 			!now.Before(m.returnedAt.Add(ReleaseTimeout)):
+			uc.mark("T5")
 		// T6b, only with the switch (D4) and never before the failsafe
 		// duration minimum (T6c); T6 otherwise.
 		case uc.state == Failsafe && !hb && m.cfg.ExitAfterDuration &&
 			!now.Before(uc.since.Add(m.cfg.FailsafeDuration)):
+			uc.mark("T6b")
 		default:
 			return false
 		}
@@ -501,6 +519,7 @@ func (m *Machine) updateState(uc *useCase, hb bool, now time.Time) bool {
 		if !m.follows(uc) {
 			return false
 		}
+		uc.mark("T7")
 		m.set(uc, UnlimitedControlled, now)
 	}
 	return true
@@ -510,15 +529,18 @@ func (m *Machine) updateState(uc *useCase, hb bool, now time.Time) bool {
 func (m *Machine) applyLimit(uc *useCase, now time.Time) {
 	if !uc.applied && uc.stored.Active && (uc.kind == LPC || m.cfg.ProductionNominalMax > 0) {
 		uc.applied, uc.appliedSince = true, uc.storedAt // T9
+		uc.mark("T9")
 	}
 	if uc.applied {
 		switch {
 		case !uc.stored.Active: // T10
+			uc.mark("T10")
 			uc.applied = false
 		// T11; at the deadline itself (evcc: strictly after, on its 10 s
 		// loop), so the tick at NextDeadline takes it (C4).
 		case uc.stored.HasDuration && uc.stored.Duration > 0 &&
 			!now.Before(uc.appliedSince.Add(uc.stored.Duration)):
+			uc.mark("T11")
 			uc.applied = false
 			m.deactivate(uc)
 		}
@@ -555,16 +577,21 @@ func (m *Machine) failsafeLimit(k Kind) (float64, bool) {
 	return 0, false
 }
 
-func (m *Machine) effective(uc *useCase, now time.Time) Effective {
-	var e Effective
+// base is the limit in force without the test limit.
+func (m *Machine) base(uc *useCase) Effective {
 	switch {
 	case uc.state.failsafe():
 		if v, ok := m.failsafeLimit(uc.kind); ok {
-			e = Effective{Active: true, Value: v}
+			return Effective{Active: true, Value: v}
 		}
 	case uc.applied:
-		e = Effective{Active: true, Value: uc.stored.Value}
+		return Effective{Active: true, Value: uc.stored.Value}
 	}
+	return Effective{}
+}
+
+func (m *Machine) effective(uc *useCase, now time.Time) Effective {
+	e := m.base(uc)
 	if uc.testValue != nil && now.Before(uc.testUntil) && (!e.Active || *uc.testValue < e.Value) {
 		e = Effective{Active: true, Value: *uc.testValue}
 	}

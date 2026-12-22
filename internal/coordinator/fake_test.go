@@ -23,6 +23,7 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
 	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
 	"github.com/SukramJ/go-eebus2mqtt/internal/hass"
+	"github.com/SukramJ/go-eebus2mqtt/internal/limitlog"
 )
 
 const (
@@ -140,6 +141,7 @@ type fakeSource struct {
 	serve     eebus.GridServeStatus
 	onChange  func()
 	onVerdict func(eebus.VerdictRecord)
+	onLimit   func(eebus.LimitChange)
 	calls     []string
 }
 
@@ -169,6 +171,12 @@ func (f *fakeSource) OnVerdict(fn func(eebus.VerdictRecord)) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.onVerdict = fn
+}
+
+func (f *fakeSource) OnLimitChange(fn func(eebus.LimitChange)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.onLimit = fn
 }
 
 func (f *fakeSource) SetTestLimit(k cs.Kind, w float64, ttl time.Duration) bool {
@@ -289,6 +297,8 @@ type fixture struct {
 	clock  *clock
 	cfg    *config.Config
 	guards *fakeGuards
+	limits *fakeLimitLog
+	trace  *fakeTrace
 }
 
 func loadConfig(t *testing.T, extra string) *config.Config {
@@ -305,6 +315,74 @@ func newFixture(t *testing.T, extra string) *fixture {
 	return newFixtureLogged(t, extra, slog.New(slog.DiscardHandler))
 }
 
+// fakeLimitLog collects the records; health is what the test sets.
+type fakeLimitLog struct {
+	mu       sync.Mutex
+	records  []limitlog.Record
+	health   limitlog.Health
+	onHealth func()
+}
+
+func (f *fakeLimitLog) Append(r limitlog.Record) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.records = append(f.records, r)
+}
+
+func (f *fakeLimitLog) Health() limitlog.Health {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.health
+}
+
+func (f *fakeLimitLog) OnHealth(fn func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.onHealth = fn
+}
+
+func (f *fakeLimitLog) setHealth(h limitlog.Health) {
+	f.mu.Lock()
+	f.health = h
+	fn := f.onHealth
+	f.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
+}
+
+// fakeTrace is a trace switch that remembers who switched it.
+type fakeTrace struct {
+	mu       sync.Mutex
+	on       bool
+	sources  []string
+	onChange func()
+}
+
+func (f *fakeTrace) Enabled() bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.on
+}
+
+func (f *fakeTrace) Set(on bool, source string) error {
+	f.mu.Lock()
+	f.on = on
+	f.sources = append(f.sources, source)
+	fn := f.onChange
+	f.mu.Unlock()
+	if fn != nil {
+		fn()
+	}
+	return nil
+}
+
+func (f *fakeTrace) OnChange(fn func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.onChange = fn
+}
+
 // newFixtureLogged is newFixture with the coordinator's log going to log.
 func newFixtureLogged(t *testing.T, extra string, log *slog.Logger) *fixture {
 	t.Helper()
@@ -319,6 +397,8 @@ func newFixtureLogged(t *testing.T, extra string, log *slog.Logger) *fixture {
 	src := &fakeSource{}
 	src.set(initStatus(cs.LPC), initStatus(cs.LPP), eebus.BoxState{})
 	guards := &fakeGuards{}
+	limits := &fakeLimitLog{health: limitlog.Health{OK: true}}
+	trc := &fakeTrace{}
 	c := New(Deps{
 		Cfg:          cfg,
 		Source:       src,
@@ -328,8 +408,10 @@ func newFixtureLogged(t *testing.T, extra string, log *slog.Logger) *fixture {
 		NewHARuntime: newRT,
 		StatePlane:   publisher.StateFor(rt, stCfg),
 		Guards:       guards,
+		LimitLog:     limits,
+		Trace:        trc,
 	})
-	return &fixture{c: c, broker: broker, src: src, clock: clk, cfg: cfg, guards: guards}
+	return &fixture{c: c, broker: broker, src: src, clock: clk, cfg: cfg, guards: guards, limits: limits, trace: trc}
 }
 
 // run starts Run and stops it at cleanup.
