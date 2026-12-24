@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package cs is the §14a state machine of the Controllable System: one
 // instance per use case (LPC, LPP) sharing one heartbeat. It is pure: no

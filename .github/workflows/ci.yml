@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 The go-eebus2mqtt Authors.
+#
 # GitHub Actions CI for go-eebus2mqtt.
 #
 # Five jobs: lint (gofumpt + go vet), test (matrix across the OS

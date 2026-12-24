@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package failsafe keeps the failsafe values the control box writes, so they
 // survive a restart. The configured values are presets: once the box has

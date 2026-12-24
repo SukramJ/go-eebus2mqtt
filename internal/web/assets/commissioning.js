@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 //
 // Commissioning page of go-eebus2mqtt. Relative URLs only (Home Assistant
 // Ingress); labels from the dashboard's merged i18n bundle. Everything the

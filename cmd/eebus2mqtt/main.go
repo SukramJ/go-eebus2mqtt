@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Command eebus2mqtt bridges an eeBUS control box (§14a EnWG) to an MQTT
 // broker.

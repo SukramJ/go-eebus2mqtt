@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package evcc derives the values evcc's `hems: type: custom` (and the
 // `relay` alternative) reads from this bridge (plan §5):

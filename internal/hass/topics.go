@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package hass renders this bridge's topic schema through
 // sukramj.dev/go-hamqtt (and, from S7, its Home Assistant discovery

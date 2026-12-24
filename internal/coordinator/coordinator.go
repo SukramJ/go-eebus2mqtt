@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package coordinator wires the controllable-system adapter to MQTT: it
 // reads the state of the two use cases from a [Source], publishes it as

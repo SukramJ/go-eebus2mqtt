@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package e2e runs the whole chain in containers: andig/controlbox, a
 // control box simulator on the unpatched upstream eeBUS libraries, the

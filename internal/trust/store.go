@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package trust is the bridge's trust store: the control boxes it trusts,
 // the SHIP Pairing Service secret and the pairing replay ring buffer, kept

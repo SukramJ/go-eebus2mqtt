@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package web is this bridge's side of go-bridgeui, the dashboard every
 // go-*2mqtt bridge embeds: an adapter presenting the controller's state as

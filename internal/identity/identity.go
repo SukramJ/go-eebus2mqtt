@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package identity owns the bridge's SHIP identity: the certificate, its
 // private key, the SKI derived from it and the SHIP id. The control box

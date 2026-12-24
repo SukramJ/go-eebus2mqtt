@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# Copyright (C) 2026 The go-eebus2mqtt Authors.
 # Multi-stage build for go-eebus2mqtt.
 #
 # CGO is disabled so the resulting binary is statically linked against

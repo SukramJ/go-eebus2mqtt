@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 The go-eebus2mqtt Authors.
+#
 # go-eebus2mqtt configuration
 # Every key can be overridden by an environment variable EEBUS_<KEY>,
 # e.g. EEBUS_MQTT_PASSWORD. Durations are Go duration strings with a

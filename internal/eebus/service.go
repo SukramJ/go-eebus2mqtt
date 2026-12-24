@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package eebus owns the bridge's eeBUS (SHIP/SPINE) service: the local
 // device, its entity and, in later slices, the use cases the bridge takes

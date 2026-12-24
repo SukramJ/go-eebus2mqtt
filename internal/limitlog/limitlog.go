@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package limitlog keeps the limitation log: one CSV row per change of the
 // limit in force and per verdict on a write of the control box, in one file

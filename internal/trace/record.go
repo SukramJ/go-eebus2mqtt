@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package trace records what the eeBUS libraries log, including every SHIP
 // message, into rotated JSON Lines files (notes/s10-guard-spec.md §4), and

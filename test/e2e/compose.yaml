@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# Copyright (C) 2026 The go-eebus2mqtt Authors.
 # The whole chain on one machine: control box simulator → bridge → broker →
 # evcc. Driven by e2e_test.go (`make e2e`, `make e2e-up`), which pairs the
 # bridge with the box and writes evcc's configuration from docs/evcc.md.

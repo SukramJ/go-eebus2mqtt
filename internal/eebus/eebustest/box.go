@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package eebustest is a fake Energy Guard (control box) for tests: an
 // eebus-go service with the EG use cases LPC and LPP, modelled on evcc

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package diag states the bridge's condition for the commissioning page and
 // builds the diagnostic report (notes/s10-guard-spec.md §7, §8).
