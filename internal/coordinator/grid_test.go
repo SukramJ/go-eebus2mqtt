@@ -15,11 +15,11 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/hass"
 )
 
-// The grid publisher of notes/s9-guard-spec.md §6 on a fake Source: a valid
-// value is published raw under the box and derived under evcc/grid; an
-// invalid value or a disconnect clears the raw topic (D1) and turns a
-// published evcc key into the literal ErrNotAvailable (D2); a key never
-// valid has no topic. Every value is one we chose.
+// The grid publisher on a fake Source: a valid value is published raw under
+// the box and derived under evcc/grid; an invalid value or a disconnect clears
+// the raw topic and turns a published evcc key into the literal
+// ErrNotAvailable; a key never valid has no topic. Every value is one we
+// chose.
 
 // valid is a snapshot entry that carries v.
 func valid(v float64) eebus.GridValue { return eebus.GridValue{Offered: true, Valid: true, Value: v} }
@@ -62,7 +62,7 @@ func (f *fixture) evccGrid(key string) string { return f.topic(hass.GroupEVCCGri
 // TestGridGolden steps the grid through "grid" (every key valid), "grid
 // invalid" (two keys turn invalid) and "grid disconnected" (the box and
 // with it the snapshot are gone) and compares every publish with the grid
-// sections of testdata/topics.golden (plan §6; D1, D2).
+// sections of testdata/topics.golden.
 func TestGridGolden(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, "")

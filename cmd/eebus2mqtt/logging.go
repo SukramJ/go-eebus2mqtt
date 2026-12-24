@@ -17,7 +17,7 @@ import (
 // newLogger is the daemon's logger: the console at level, and around it the
 // capture whose records the commissioning page and the report show at every
 // level. Both know the secrets given to the redactor (go-keba2mqtt:
-// main.go:73-84).
+// cmd/keba2mqtt/main.go).
 func newLogger(w io.Writer, level slog.Leveler) (*slog.Logger, *diagreport.Capture) {
 	redactor := diagreport.NewRedactor()
 	console := slog.NewTextHandler(w, &slog.HandlerOptions{Level: level, ReplaceAttr: redactAttr(redactor)})

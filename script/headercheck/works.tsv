@@ -1,1 +1,4 @@
 # work	notice	licence	texts	named by
+evcc	evcc, Copyright evcc.io (andig, naltatis, premultiply), MIT	MIT	licenses/evcc-MIT.txt	\bevcc\b
+eebus-go	eebus-go, Copyright 2022 Andreas Linde & Timo Vogel, Copyright 2023-2024 Andreas Linde, MIT	MIT	licenses/eebus-go-MIT.txt	\beebus-go\b
+spine-go	spine-go, Copyright 2022 Andreas Linde & Timo Vogel, Copyright 2022-2025 Andreas Linde, MIT	MIT	licenses/spine-go-MIT.txt	\bspine-go\b

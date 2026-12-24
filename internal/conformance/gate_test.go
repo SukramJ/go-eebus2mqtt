@@ -327,9 +327,9 @@ var boundRun = sync.OnceValues(func() ([]event, error) {
 })
 
 // The catalog holds the ids of the roles the bridge takes, counted per
-// specification and actor (notes/s11-guard-spec.md §2.1,
-// notes/s11-transport-ids.md §9.3), each once and well-formed.
-// Bite: delete a catalog row.
+// specification and actor (notes/conformance-catalog.md §1–§4,
+// notes/transport-ids.md §9.3), each once and well-formed. Bite: delete a
+// catalog row.
 func TestCatalog_Counts(t *testing.T) {
 	t.Parallel()
 	b, err := os.ReadFile(catalogFile)

@@ -14,9 +14,9 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/diag"
 )
 
-// The stored reports are as locked as the ZIP report (S10 F1): without
-// WEB_USER only this host and Ingress read them.
-// Bite: pass the store as Options.Reports of the dashboard instead.
+// The stored reports are as locked as the ZIP report: without WEB_USER only
+// this host and Ingress read them. Bite: pass the store as Options.Reports of
+// the dashboard instead.
 func TestStoredReportsAreGuarded(t *testing.T) {
 	store, err := diagreport.Open(diagreport.Options{Catalog: diag.Catalog()})
 	if err != nil {

@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// allowed are the transitions of plan §4 as one input can show them (T2
+// allowed are the transitions of docs/state-machine.md as one input can show them (T2
 // passes through unlimited_controlled to limited within one evaluation).
 var allowed = map[State]map[State]bool{
 	Init:                {Limited: true, UnlimitedControlled: true, UnlimitedAutonomous: true},
@@ -20,15 +20,14 @@ var allowed = map[State]map[State]bool{
 }
 
 // FuzzInvariants drives the machine with random inputs and checks the
-// invariants of plan §4 after every one: the effective limit is never
-// negative; in init and failsafe it is the failsafe limit, or a stricter
-// test limit; a NACK never
-// changes the stored limit; states change only along the table; failsafe
-// is never left for unlimited_autonomous before the failsafe duration
-// minimum; after a tick no deadline lies in the past (C4); the journal is
-// a chain per use case and ends at what Status says; a refused failsafe
-// value changes nothing, and what is in force is a valid power and lies
-// within 2 h … 24 h.
+// invariants of docs/state-machine.md after every one: the effective limit is
+// never negative; in init and failsafe it is the failsafe limit, or a stricter
+// test limit; a NACK never changes the stored limit; states change only along
+// the table; failsafe is never left for unlimited_autonomous before the
+// failsafe duration minimum; after a tick no deadline lies in the past; the
+// journal is a chain per use case and ends at what Status says; a refused
+// failsafe value changes nothing, and what is in force is a valid power and
+// lies within 2 h … 24 h.
 func FuzzInvariants(f *testing.F) {
 	f.Add([]byte{0, 1, 2, 10, 3, 200, 1, 5, 4, 0})
 	f.Add([]byte{7, 22, 8, 0})                                   // a test limit set and cleared
@@ -184,7 +183,7 @@ func check(t *testing.T, m *Machine, now time.Time, prev *[2]State, failsafeSinc
 				want = Effective{Active: true, Value: fs}
 			}
 			// never looser than the failsafe limit; only a test limit
-			// may tighten it (F6)
+			// may tighten it
 			if st.TestLimit == nil && st.Effective != want ||
 				st.TestLimit != nil && ok && (!st.Effective.Active || st.Effective.Value > fs) {
 				t.Fatalf("%s in %s: effective %+v, failsafe %+v, test %v", kk, st.State, st.Effective, want, st.TestLimit)
@@ -194,7 +193,7 @@ func check(t *testing.T, m *Machine, now time.Time, prev *[2]State, failsafeSinc
 			if !allowed[p][st.State] {
 				t.Fatalf("%s: %s → %s not in the table", kk, p, st.State)
 			}
-			// T6c: without heartbeat, never before the minimum (T5 may, F1)
+			// T6c: without heartbeat, never before the minimum (T5 may)
 			if p == Failsafe && st.State == UnlimitedAutonomous && !m.heartbeatOK(now) &&
 				st.Since.Sub(failsafeSince[kk]) < m.cfg.FailsafeDuration {
 				t.Fatalf("%s left failsafe after %s < minimum %s", kk, st.Since.Sub(failsafeSince[kk]), m.cfg.FailsafeDuration)

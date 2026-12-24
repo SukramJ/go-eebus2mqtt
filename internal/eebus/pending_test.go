@@ -13,12 +13,11 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
 )
 
-// The rows of the pendingLimit table of notes/s5-s6-guard-spec.md §1:
-// present elements win, a partial write keeps the stored ones (LPC TS
-// §3.4.1.4) unless the delete filter names timePeriod, a full write
-// replaces the list (spine-go: spine/function_data.go:59-63); a full write
-// leaving an active limit without value is NaN (design decision). LPP
-// values are magnitudes of the negative wire value.
+// The rows of pendingLimit: present elements win, a partial write keeps the
+// stored ones (LPC TS §3.4.1.4) unless the delete filter names timePeriod, a
+// full write replaces the list (spine-go: spine/function_data.go:59-63); a
+// full write leaving an active limit without value is NaN (design decision).
+// LPP values are magnitudes of the negative wire value.
 func TestPendingLimit(t *testing.T) {
 	stored := cs.Limit{Value: 4200, Active: true, Duration: 300 * time.Second, HasDuration: true}
 	v := model.NewScaledNumberType

@@ -23,9 +23,9 @@ import (
 
 var _ Source = (*eebus.Controller)(nil)
 
-// TestFakeBoxToTopics (guard spec §4): a pipe-linked fake control box
-// writes an active limit of 6000 W after its heartbeat; the evcc topics
-// follow through the real adapter — maxconsumptionpower 6000, limit true.
+// TestFakeBoxToTopics: a pipe-linked fake control box writes an active limit
+// of 6000 W after its heartbeat; the evcc topics follow through the real
+// adapter — maxconsumptionpower 6000, limit true.
 func TestFakeBoxToTopics(t *testing.T) {
 	cert, err := eebus.NewCertificate("go-eebus2mqtt", "EEBUS2MQTT_TEST")
 	if err != nil {

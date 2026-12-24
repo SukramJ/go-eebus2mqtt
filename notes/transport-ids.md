@@ -1,4 +1,4 @@
-# S11 transport ids — SHIP, SPINE and SHIP Pairing Service test cases (2026-12-22)
+# Transport test ids: SHIP, SPINE and SHIP Pairing Service
 
 > **Specification notice.** The EEBus specifications this note refers to are
 > © EEBus Initiative e.V. (Cologne). They are not included in this repository
@@ -8,15 +8,13 @@
 > are the specifications'; for the steps, values and verdicts of a test, read
 > the test specification itself.
 
-Companion to `s11-guard-spec.md` (G5, decision (b): the transport ids join the
-catalog in S11). It classifies every test case id of three test
-specifications and settles how the gate treats a `library` row. **The catalog
-proves coverage of the ids, not conformance** (as in `s11-guard-spec.md`).
+This note classifies every test case id of three test specifications for the
+roles the bridge takes. The ids are in
+`internal/conformance/testdata/atc_catalog.tsv`, the test bound to each is in
+`coverage.tsv` beside it; where the two files and this note differ, the files
+hold. **The catalog proves coverage of the ids, not conformance.**
 
-Read at: branch `feat/commissioning`, `3a16b3a` (our files are cited from
-`git show HEAD:`; the working tree was being edited by another session).
-Documents, from the untracked `spec/`, text extracted with `pdftotext`
-outside the repository:
+Read on 2026-12-22. Documents, from the untracked `spec/`:
 
 | Short name | Document | Version |
 | --- | --- | --- |
@@ -39,22 +37,15 @@ table is our reading of the test case in our own words, never its text.
 
 ## 1. Result
 
-| Document | ids | `test` | `new` | `library` | `not-applicable` | `open` |
-| --- | --- | --- | --- | --- | --- | --- |
-| TS-SHIP | 33 | 0 | 0 | 15 | 1 | 17 |
-| TS-SPINE | 31 | 1 | 1 | 3 | 5 | 21 |
-| TS-SPS | 40 | 2 | 0 | 9 | 18 | 11 |
-| Sum | 104 | 3 | 1 | 27 | 24 | 49 |
+| Document | ids | `test` | `library` | `not-applicable` | `open` |
+| --- | --- | --- | --- | --- | --- |
+| TS-SHIP | 33 | 0 | 15 | 1 | 17 |
+| TS-SPINE | 31 | 2 | 3 | 5 | 21 |
+| TS-SPS | 40 | 2 | 9 | 18 | 11 |
+| Sum | 104 | 4 | 27 | 24 | 49 |
 
-`new` counts ids whose class becomes `test` once the test exists; two further
-new tests cover only our share of an id and are listed as `also` (§7). The
-three `test` rows name existing tests that lack the id in their name — the
-gate needs a rename or a wrapper (§7.4).
-
-Catalog total, two readings (§9.3): **249** if ids of roles the bridge does
-not take stay out of the files, as `s11-guard-spec.md` D1 does for the
-use-case documents (167 + 33 + 27 + 22); **271** if every id of the three
-documents gets a row (167 + 104). Recommended: 249.
+The ids of roles the bridge does not take stay out of the catalog (§9.3):
+33 + 27 + 22 transport ids join the 167 of the use-case documents, 249 in all.
 
 ## 2. How the ids were measured
 
@@ -67,9 +58,6 @@ the overview table.
 | TS-SHIP | **33** | §4.1.1–§4.11.4 | 33 | Table 3 (§3.2), 33 rows | 34 distinct `TC_SHIP_…` tokens: one is the bare prefix in the naming rule |
 | TS-SPINE | **31** | §4.1.1–§4.9.3 | 31 | Table 4 (§3.2), 31 rows | 32 tokens: the bare prefix `TC_SPINE_` in the naming rule; `TC_SPINE_BIND_001` is also used there as the example and is a real test case |
 | TS-SPS | **40** | §4 (35) and §5, parallel requests (5) | 40 (the label is spelled "Test Case ID") | table of §3.2, 40 rows | 40 |
-
-`s11-guard-spec.md` §2.1 says "33, 32 and 40" for these documents; that was
-the pattern count. TS-SPINE has 31 test cases.
 
 Applicability marks. TS-SHIP Table 3 and TS-SPINE Table 4 have a column M/O;
 **all 33 and all 31 rows are `M`**. TS-SPS has no such column (its table has
@@ -90,7 +78,7 @@ the tables below as `if …`.
 | TS-SPS | devA | yes, when `PAIRING_SERVICE` is on | listener mode with our secret (`cmd/eebus2mqtt/source.go`, `shipapi.PairingModeListener`); the QR text carries the secret |
 | TS-SPS | devZ | **no** | the bridge never announces a pairing request; ship-go's announcer is not configured |
 
-Class criteria, as the task set them and as applied here:
+How a row gets its class:
 
 - `library` only when the named upstream tests were **opened** and assert
   every expected result of the id at the library's seam. A unit seam (state
@@ -101,7 +89,7 @@ Class criteria, as the task set them and as applied here:
 - Not opened is not covered: where a candidate test exists but its body was
   not read, the note says so and the class is `open`.
 - Whether a cited upstream test is part of the upstream tag or of the
-  SukramJ fork was not checked per test; `fork-diff-facts.md:297-298` says
+  SukramJ fork was not checked per test; `fork-diff-facts.md` says
   the ship-go fork is v0.7.0 plus one copy-on-write fix, so the id-tagged
   tests are *inferred* to be upstream's.
 
@@ -117,7 +105,7 @@ marks are `M`. Server test cases apply where the DUT offers the SHIP service
 
 | id | Role | Summary (ours) | Class | Evidence | Note |
 | --- | --- | --- | --- | --- | --- |
-| TC_SHIP_MDNS_001 | S | the announced TXT record has the mandatory keys with the allowed values and lengths, optional brand, model and type within their length limit (§4.1.1) | open | new, as `also`: §7.2 | missing: a test that asserts the announced TXT record. The record is built in `mdns/mdns.go:714-733`; upstream tests pass `mock.Anything` for it. Our inputs are unchecked: `internal/config/validate.go:139-143` only refuses an empty brand or model — finding F1 |
+| TC_SHIP_MDNS_001 | S | the announced TXT record has the mandatory keys with the allowed values and lengths, optional brand, model and type within their length limit (§4.1.1) | open | `also`: §7.2 | missing: a test that asserts the announced TXT record. The record is built in `mdns/mdns.go:714-733`; upstream tests pass `mock.Anything` for it. Our inputs keep the byte limits (§7.2) |
 | TC_SHIP_CONN_001 | S&C | two connections to the same peer: the older one is closed, the newest kept, in time (§4.2.1) | library | `hub/hub_connections_doubleconn_conn001_test.go`: `TestDoubleConn_TC_SHIP_CONN_001_IncomingDuringInflightDial`, `…_IncomingAfterEstablished`, `…_ClosesBeforeHandshakeCompletes` | asserts connection A closed, B kept and continued, one connection left; the third closes A before B's TLS handshake ends |
 | TC_SHIP_ROLE_001 | S | as server: CMI exchange, then hello | open | partial: `ship/hs_init_server_test.go`: `InitServerSuite.Test_ServerWait`; ours `internal/eebus/pairing_test.go:108` `TestShipPeer_Connects` | missing: an assertion on the hello message and the wait of the test case. Our test completes a handshake between two ship-go ends, which shows self-consistency only |
 | TC_SHIP_ROLE_002 | C | as client: CMI exchange, then hello | open | partial: `ship/hs_init_client_test.go`: `InitClientSuite.Test_Start`, `Test_ClientWait` | missing: as ROLE_001; none of our tests has the bridge dial |
@@ -133,7 +121,7 @@ marks are `M`. Server test cases apply where the DUT offers the SHIP service
 | TC_SHIP_CMI_004 | C | the same as client | open | partial: `InitClientSuite.Test_ClientWait_Timeout` (`:107`) | missing: as CMI_003 |
 | TC_SHIP_CMI_005 | S | CMI head other than zero | library | `ship/hs_init_server_test.go:116` `InitServerSuite.Test_ServerWait_InvalidData` | state error with the reply sent |
 | TC_SHIP_CMI_006 | C | the same as client | library | `ship/hs_init_client_test.go:127` `InitClientSuite.Test_ClientWait_InvalidData` | state error |
-| TC_SHIP_HELLO_001 | S | hello ready on both sides, then the next phase | open | partial: `ship/hs_hello_server_test.go`: `HelloSuite.Test_InitialState` (`:93`), `Test_ReadyListen_Ok` (`:128`) | missing: the last expected result. Our reading of the test case has the server DUT send the protocol handshake message; the library's server waits for the client's (`ship/hs_prot.go:14-24`). How a tester judges that step is *unverified* — finding F2 |
+| TC_SHIP_HELLO_001 | S | hello ready on both sides, then the next phase | open | partial: `ship/hs_hello_server_test.go`: `HelloSuite.Test_InitialState` (`:93`), `Test_ReadyListen_Ok` (`:128`) | missing: the last expected result. Our reading of the test case has the server DUT send the protocol handshake message; the library's server waits for the client's (`ship/hs_prot.go:14-24`). How a tester judges that step is *unverified* (§10) |
 | TC_SHIP_HELLO_002 | S | prolongation requests are granted | open | partial: `HelloSuite.Test_ReadyListen_Prolongation_IncreasesTimer` (`:246`), `…FirstTwoAcceptedWithoutWaitingForTrust` (`:269`) | missing: as HELLO_001 for the final step |
 | TC_SHIP_HELLO_003 | S | the waiting value is in the allowed range and the DUT aborts after it | open | partial: `HelloSuite.Test_ReadyListen_Timeout` (`:148`) | missing: an assertion on the waiting value and on the abort message's content; `ship/types.go:22` has 60 s |
 | TC_SHIP_HELLO_004 | S | a pending hello without a prolongation request is ignored while ready | open | partial: `HelloSuite.Test_ReadyListen_Ignore` (`:159`) | missing: as HELLO_001 for the final step |
@@ -186,9 +174,9 @@ paths are relative to `spine`, package directory `spine/`.
 | TC_SPINE_RTC_003 | EG | — | not-applicable | — | DUT actor Energy Guard (§3); `eebus: usecases/usecase/events_test.go:69` is the EG side |
 | TC_SPINE_RTS_001 | CS | a known but unexpected client feature type at the guard does not stop commissioning | open | partial: `spine/rts_forward_compat_test.go:49` `RTSSuite.TestRTS001_DiscoveryReply_ArbitraryKnownClientType` | missing: the scenario after discovery (binding, subscription, heartbeat); the test asserts the discovery reply is taken |
 | TC_SPINE_RTS_002 | CS | an unknown future feature type likewise | open | partial: `spine/rts_forward_compat_test.go:69` `RTSSuite.TestRTS002_DiscoveryReply_UnknownFutureClientType` | missing: as RTS_001 |
-| TC_SPINE_RTS_003 | CS | with two guard entities the CS subscribes to the heartbeat of the one that bound only | test | `internal/eebus`: `box_test.go` `TestBox_TwoGuardEntities_HeartbeatAfterBinding` | covers the subscription at the binding entity and none at the other, checked once instead of over the window; the name lacks the id (§7.4) |
+| TC_SPINE_RTS_003 | CS | with two guard entities the CS subscribes to the heartbeat of the one that bound only | test | `internal/eebus`: `TestATC_TC_SPINE_RTS_003_HeartbeatOnlyAtBindingEntity` | covers the subscription at the binding entity and none at the other, checked once instead of over the window; the name lacks the id (§7.4) |
 | TC_SPINE_RTS_004 | CS | an unknown element in a limit write is ignored and the write acknowledged | open | — | missing: a raw write with an unknown element; `eebustest.Box` writes typed data only |
-| TC_SPINE_RTS_005 | CS | a partial limit write without a scale is taken with the stored scale | new | §7.1 | finding F3: `internal/eebus/pending.go:135` computes the value of the written item alone, so a number without scale counts as scale 0 |
+| TC_SPINE_RTS_005 | CS | a partial limit write without a scale is taken with the stored scale | test | `internal/eebus`: `TestATC_TC_SPINE_RTS_005_PartialWriteWithoutScale` | §7.1 |
 
 ## 6. TS-SPS V1.0.0 — 40 ids
 
@@ -207,7 +195,7 @@ The document has no M/O column. Evidence paths are relative to `ship`.
 | TC_SPS_TXT_009 | malformed values with a digest that matches them: rejected by format | library | `api/shippairing_format_test.go:38` `TestShipPairingTXTValidate_MalformedValues` | id-tagged, 74 cases; samples the shortened lengths instead of all. The listener validates first (`pairing/listener.go:197-201`) |
 | TC_SPS_DIGEST_001 | valid digests accepted, invalid ones rejected | open | partial: `pairing/hmac_test.go:25` `HMACTestSuite.TestHMACCalculation_SpecificationTestVectors` (one valid vector); `ListenerTestSuite.TestValidatePairingRequest_InvalidHMAC` (`:210`, mocked calculator) | missing: a rejection with the real calculator. Not opened: `pairing/integration_spec_test.go:449`, `:495` |
 | TC_SPS_DIGEST_002 | the digest history holds at least the required number, blocks a replay and overwrites the oldest | library | `pairing/ring_buffer_security_test.go:417` `RingBufferSecurityTestSuite.TestRingBufferMinimumSize`, `:26` `TestRingBufferReplayAttackProtection`; `pairing/ring_buffer_persistence_test.go:257` `TestRingBufferHistoryProviderPersistenceIntegration` (subtest `RingBufferWrapAround`); `ListenerTestSuite.TestValidatePairingRequest_ReplayAttack` (`:251`) | minimum of 10 enforced, seen digest reported, the eleventh entry overwrites the first, the listener rejects a seen digest |
-| TC_SPS_DIGEST_003 | the history survives a power cycle | test | `internal/trust`: `trust_test.go:114` `TestRingBufferRoundTrip`; also `pairing/ring_buffer_persistence_test.go:257` (subtest `RoundTripPersistence`) | the persistence is ours (the trust store); upstream shows the provider reloads from a persistence. The name lacks the id (§7.4) |
+| TC_SPS_DIGEST_003 | the history survives a power cycle | test | `internal/trust`: `TestATC_TC_SPS_DIGEST_003_RingBufferSurvivesRestart`; also `pairing/ring_buffer_persistence_test.go:257` (subtest `RoundTripPersistence`) | the persistence is ours (the trust store); upstream shows the provider reloads from a persistence. The name lacks the id (§7.4) |
 | TC_SPS_PROC_001 | no second request is accepted while a control unit is paired | library | `hub/hub_pairing_test.go:3021` `EnablePairingListenerTestSuite.TestRegisterRemoteService_AfterStart_TrustedAddCu_StopsListener`, `:2971` `TestStartPairingService_TrustedAddCuPresent_ListenerNotStarted`; `pairing/listener_test.go:136` `ListenerTestSuite.TestValidatePairingRequest_ValidHMAC` | listener stopped on acceptance and on registration, not started at boot with a trusted unit. Our share — the stored entry keeps its pairing type over a restart — is the `also` test of §7.3 |
 | TC_SPS_PROC_002 | not within the waiting time after the connection is lost | open | partial: `hub/addcu_replacement_tracker_test.go:43` (15 min default); `hub/hub_connections_registry_test.go:355` asserts nothing, by its own comment | missing: an assertion that the listener stays off during the window after a loss |
 | TC_SPS_PROC_003 | accepted after the waiting time without a connection | library | `hub/hub_pairing_test.go:2914` `EnablePairingListenerTestSuite.TestOnPairingSuccess_NoConnection_TimerFiresAndReactivatesListener`; `hub/addcu_replacement_tracker_test.go:43` `AddCuReplacementTrackerSuite.TestAddCuReplacementTracker_NewTracker` | the timer's expiry restarts the listener (with a 30 ms timer); the default is 15 min; acceptance is then the normal path |
@@ -216,7 +204,7 @@ The document has no M/O column. Evidence paths are relative to `ship`.
 | TC_SPS_PROC_009 | the re-opened listening ends when the first control unit reconnects | open | partial: `hub/hub_test.go:1269` (the timer is stopped on a completed handshake) | missing: an assertion that the listener is stopped (`hub/hub_pairing.go:377-388`) |
 | TC_SPS_TRUST_001 | a connection is made in time after an accepted request | open | partial: `hub/hub_pairing_test.go:1412` `OnPairingSuccessTestSuite.TestOnPairingSuccess_MdnsRequestTriggered` | missing: the connection itself; the test asserts the mDNS lookup is requested |
 | TC_SPS_TRUST_002 | trust in the previous control unit is removed | library | `hub/hub_pairing_test.go:931` `OnPairingSuccessTestSuite.TestOnPairingSuccess_AddCuReplacementScenario`; also ours `internal/trust`: `trust_test.go:211` `TestAutoTrustedIsPersisted` | the old service is gone, the new one trusted; ours removes the stored entry on the library's removal callback |
-| TC_SPS_QR_001 | the QR text has the id, the certificate fingerprint and the secret in their formats | test | `internal/eebus`: `pairing_test.go:252` `TestQR_SPSECWithServiceOn`; also `hub/hub_pairing_test.go:1587` `HubPairingQRTestSuite.TestGeneratePairingQR_ValidSecret` | ours: the secret of our store, a fingerprint and our SHIP id are in the text, and absent with the service off; upstream: the formats. The optional fingerprints of further certificates do not apply. The name lacks the id (§7.4) |
+| TC_SPS_QR_001 | the QR text has the id, the certificate fingerprint and the secret in their formats | test | `internal/eebus`: `TestATC_TC_SPS_QR_001_QRText`; also `hub/hub_pairing_test.go:1587` `HubPairingQRTestSuite.TestGeneratePairingQR_ValidSecret` | ours: the secret of our store, a fingerprint and our SHIP id are in the text, and absent with the service off; upstream: the formats. The optional fingerprints of further certificates do not apply. The name lacks the id (§7.4) |
 | TC_SPS_FP_002 | a wrong fingerprint in a request with a consistent digest leads to no connection | library | `hub/hub_connections_sec_test.go:237` `TestSpoofedServerCertificateAbortsTlsHandshake` (subtest `ship_pairing_impostor_announcing_trusted_ship_id`) | the client connection fails on the fingerprint; the accepting direction was not looked for |
 | TC_SPS_PARA_001 (if devA does not announce pairing) | devA announces no pairing service | open | — | missing: an explicit assertion. The condition holds (listener mode); the strict mDNS mocks of `pairing/listener_test.go` would fail on an announcement (*inferred*) |
 | TC_SPS_PARA_004 | devA never connects to the port of a pairing announcement | open | — | missing: any test; none found |
@@ -233,74 +221,32 @@ lifetime and withdrawal.
 
 ## 7. Own tests
 
-### 7.1 New test, class `new`: `TC_SPINE_RTS_005`
+### 7.1 `TC_SPINE_RTS_005`
 
-Name `TestATC_TC_SPINE_RTS_005_PartialWriteWithoutScale`, `internal/eebus`
-(`box_test.go`, the harness of `TestBox_LimitShapes_LPC`). Implemented in the
-coordinating session (eeBUS semantics).
+`TestATC_TC_SPINE_RTS_005_PartialWriteWithoutScale` (`internal/eebus`): the
+fake box writes the consumption limit partially with number 42, scale 2,
+active, then partially with number 30 and no scale. Both writes are
+acknowledged; after the second the limit of the state machine, the effective
+limit and the box's read-back are 3000 W.
 
-- Stimulus: the fake box writes the consumption limit partially with number
-  42, scale 2, active; then partially with number 30 and **no** scale. Needs
-  a box helper that sends a given `LoadControlLimitDataType` partially
-  (`WriteLimit` builds the value with `model.NewScaledNumberType`,
-  `eebustest/box.go:387-392`).
-- Expected: both writes acknowledged; after the second the limit the state
-  machine got, the published effective limit and the box's read-back are
-  3000 W.
-- Expected **red today** (*inferred*, not run): `pendingLimit` takes
-  `item.Value.GetValue()` (`pending.go:135`), which is 30 for a value
-  without scale. Whether spine-go's partial merge keeps the stored scale in
-  the feature data is *unverified*; `limitOf` (`limitreader.go:76`) reads
-  what is stored.
-- Bite, once fixed: the line of `pendingLimit` that applies the stored scale
-  to a value without one.
+### 7.2 `TC_SHIP_MDNS_001`, as `also`
 
-### 7.2 New test, `also` for `TC_SHIP_MDNS_001`
+`TestATC_TC_SHIP_MDNS_001_IdentityLengths` (`internal/config`): brand and model
+of more than 32 bytes and a SHIP id of more than 63 are refused, the limits
+themselves are taken; bytes count, not characters. The id stays `open`: the
+keys the library fills in (version, path, SKI, register) have no asserting
+test.
 
-Name `TestATC_TC_SHIP_MDNS_001_IdentityLengths`, `internal/config`
-(`validate_test.go`, beside `TestValidationRules`).
+### 7.3 `TC_SPS_PROC_001`, as `also`
 
-- Stimulus: a configuration with `DEVICE_BRAND` of 33 bytes; one with
-  `DEVICE_MODEL` of 33 bytes; one with `SHIP_ID` of 64 bytes; the same with
-  32, 32 and 63 bytes; one multi-byte value that is 32 characters but more
-  bytes.
-- Expected: a validation issue naming the variable for the long ones, none
-  for the limits.
-- Needs a production rule first: `internal/config/validate.go:139-143` has
-  none (F1). The generated SHIP id is 27 bytes (`internal/identity/
-  identity.go:228`); a configured one is taken as it is.
-- Bite: remove the new length rule.
-- The id stays `open`: the keys the library fills in (version, path, SKI,
-  register) have no asserting test.
-
-### 7.3 New test, `also` for `TC_SPS_PROC_001`
-
-Name `TestATC_TC_SPS_PROC_001_RestartKeepsControlUnit`, `internal/trust`
-(`trust_test.go`, beside `TestAutoTrustedIsPersisted`).
-
-- Stimulus: `ServiceAutoTrusted` with an identity of pairing type addCu; a
-  new manager on the same directory; `Attach` with the fake service.
-- Expected: the identity registered at the service carries pairing type
-  addCu (ship-go then keeps the listener off at start,
-  `hub/hub_pairing_test.go:2971`).
-- Bite: clear the pairing type where the store returns identities
-  (`internal/trust/store.go`, `Identities`). Whether the field is written
-  today was not read — *unverified*; the test settles it.
-
-### 7.4 Existing tests that need the id in their name
-
-`s11-guard-spec.md` §3.1 binds a `test` row to a test whose name contains
-the id. Rename, or add a subtest-free wrapper of the same body:
-
-| id | Today | Proposed | Change beside the name |
-| --- | --- | --- | --- |
-| TC_SPINE_RTS_003 | `TestBox_TwoGuardEntities_HeartbeatAfterBinding` | `TestATC_TC_SPINE_RTS_003_HeartbeatOnlyAtBindingEntity` | hold the "no subscription at the other entity" check over a short window instead of once |
-| TC_SPS_DIGEST_003 | `TestRingBufferRoundTrip` | `TestATC_TC_SPS_DIGEST_003_RingBufferSurvivesRestart` | none |
-| TC_SPS_QR_001 | `TestQR_SPSECWithServiceOn` | `TestATC_TC_SPS_QR_001_QRText` | assert 32 hex digits after `SPSEC:`, 64 after `FPH256:` and the `ID:` key |
+`TestATC_TC_SPS_PROC_001_RestartKeepsControlUnit` (`internal/trust`): an
+identity the Pairing Service trusted is registered again after a restart with
+its pairing type, so ship-go keeps the listener off at start
+(`hub/hub_pairing_test.go:2971`).
 
 ## 8. The gate and a `library` row
 
-### 8.1 Decision
+### 8.1 The cited tests run
 
 `TestCoverage_LibraryRows` runs the named upstream tests; a declaration
 check alone is not enough. Three measured reasons:
@@ -313,7 +259,7 @@ check alone is not enough. Three measured reasons:
 - A misspelled suite method selects nothing and `go test` still exits 0
   (tried: one unknown method name among three, no event for it, exit 0).
 
-### 8.2 Does it work from our module — measured
+### 8.2 Running them from this module — measured
 
 Run from the repository root, `GOMAXPROCS=2 go test -mod=readonly -p 2
 -count=1 [-json] [-run …] <import path>`, the import path being upstream's
@@ -355,16 +301,14 @@ Evidence of a `library` row (and of a library-shaped `also` row, §9.2):
    exactly one runner `func TestY(t *testing.T)` that passes `new(Suite)` or
    `&Suite{…}` to `suite.Run`; the run name is `TestY/Method`.
 3. Per upstream package one nested `go test -json -count=1 -mod=readonly
-   -run '<anchored alternation of the run names>' <import path>`, with the
-   `GOMAXPROCS` and `-p` share of `s11-guard-spec.md` §3.1, without `-race`.
+   -run '<anchored alternation of the run names>' <import path>`, without
+   `-race`.
 4. Each cited run name needs a `pass` event, and no `skip` or `fail` event
-   on it, its parents or its children — the rules of §3.1 there. A package
+   on it, its parents or its children, as for a `test` row. A package
    whose run ends without a final `pass` for the package is red for all its
    rows.
-5. Timeout of the nested runs together: 300 s (the 100 s of §3.1 do not
-   cover a cold build). The test is skipped under `-short` and is part of
-   the second, race-free `go test ./internal/conformance/` step that
-   `s11-guard-spec.md` §3.1 already names.
+5. Each nested run has a timeout of 300 s. The gate runs without the race
+   detector, in a step of its own (`make test`, `ci.yml`).
 
 Runners of the suites cited above (measured, `suite.Run` in the same file):
 `InitServerSuite` → `TestInitServerSuite`, `InitClientSuite` →
@@ -384,78 +328,36 @@ All run names of the 27 `library` rows passed in the restricted runs of
 §8.2, except that `TestVerifyPeerCertificate` and the `also` evidence of
 §5–§6 were run only where the table shows them.
 
-### 8.4 Guard row
-
-| Guard | Stimulus | Expectation | Bite |
-| --- | --- | --- | --- |
-| `TestCoverage_LibraryRows_RunsTheEvidence` | a fixture coverage file with three library rows: (a) `…ship-go@v0.7.0-sukramj.1:mdns/helper_test.go:TestValidateTxtversOrder`, declared and skipping; (b) `…:ship/hs_init_server_test.go:InitServerSuite.Test_NoSuchMethod`; (c) `…:ship/hs_init_server_test.go:InitServerSuite.Test_ServerWait_InvalidMsgType` | (a) reported with "skip", (b) with "not declared" by step 2, (c) green; with (b) spelled as a declared method of another suite's file: "no pass event" | drop steps 3–4 (declaration only): (a) turns green. Drop step 2's method lookup: (b) reaches the run and must still be red by step 4 |
-
 ## 9. What the gate pins
 
 ### 9.1 Columns and ids
 
-- `spec` column, three new values: `TS-SHIP`, `TS-SPINE`, `TS-SPS`.
+- `spec` column: `TS-SHIP`, `TS-SPINE`, `TS-SPS`.
 - `status` column: `M` for every TS-SHIP and TS-SPINE row (the documents'
-  upper-case mark); empty for TS-SPS, which has no mark. If the file format
-  of `s11-guard-spec.md` §2.2 refuses an empty field, `-`.
-- `test_id`: `^TC_(SHIP|SPINE|SPS)_[A-Z]+_[0-9]{3}$`, beside the existing
-  `^ATC_…` pattern. All 104 measured ids match; the bare prefixes of the
-  naming rules do not.
-- Group names that occur (for a typo check, optional): SHIP — MDNS, CONN,
-  ROLE, SEC, MSG, CMI, HELLO, PROT, PIN, TERM, AM, AMDATA; SPINE — COMP,
-  DATA, FC, DDISC, BIND, SUBS, ENTITY, RTC, RTS; SPS — DISC, TXT, DIGEST,
-  PROC, TRUST, QR, FP, PARA.
+  mark); `-` for TS-SPS, which has none.
+- `test_id`: the form `TC_(SHIP|SPINE|SPS)_<group>_<three digits>`.
 
-### 9.2 Rules of `s11-guard-spec.md` that have to change
+### 9.3 Counts
 
-| Where | Today | Needed |
-| --- | --- | --- |
-| §2.1 | "33, 32 and 40" | 33, 31 and 40 test cases (§2) |
-| §2.3, D5 | `library` is defined and used by no id | used by 27 ids |
-| §2.3 | `also` only beside `test` or `open` | also beside `library`; an `also` row may carry library-shaped evidence (several upstream tests per id, or upstream beside ours), checked by §8.3 |
-| §3.1 | nested run `-run ATC`, a bound top-level name must match `ATC` | unchanged, if the transport tests are named `TestATC_<id>_…` (§7); a name that starts with `TestTC_SHIP_…` would not be selected |
-| §3.2 | `TestCoverage_LibraryRows` checks the declaration; its example `…heartbeat_manager_test.go:Test_HeartbeatSuccess` is a suite method, not a function | §8.3; write the example as `HeartBeatManagerSuite.Test_HeartbeatSuccess` |
-| §3.1 | "14 CPUs" | this host has 5; the share is computed, not a constant |
+Ids of roles the bridge does not take stay out of the files, as the Monitored
+Unit ids of HL-MPC do: the 4 Energy Guard ids of TS-SPINE and the 18 devZ ids
+of TS-SPS. Ids that are ours by role but excluded by a condition stay in, as
+`not-applicable` (`TC_SHIP_AMDATA_004`, `TC_SPINE_DDISC_002`).
 
-### 9.3 Counts and total
-
-`s11-guard-spec.md` D1 keeps ids of roles the bridge does not take out of
-the files (the Monitored Unit ids of HL-MPC). The same rule here removes the
-4 Energy Guard ids of TS-SPINE and the 18 devZ ids of TS-SPS; ids that are
-ours by role but excluded by a condition stay in, as `not-applicable`
-(`TC_SHIP_AMDATA_004`, `TC_SPINE_DDISC_002`).
-
-| | TS-SHIP | TS-SPINE | TS-SPS | Transport | Catalog total |
+| | TS-SHIP | TS-SPINE | TS-SPS | Transport | Catalog |
 | --- | --- | --- | --- | --- | --- |
-| Recommended (D1 applied) | 33 | 27 | 22 | 82 | **249** |
-| Every id a row | 33 | 31 | 40 | 104 | 271 |
+| Rows | 33 | 27 | 22 | 82 | **249** |
 
-Classes of the 82: `test` 3, `new` 1 (enters as `open` until built),
-`library` 27, `not-applicable` 2, `open` 49. The gate pins the count per
-`spec` value and the total. This is the one point where this note and the
-task that produced it differ from D1; the owner or the coordinating session
-decides, and the tables above carry the rows for both.
+Classes of the 82: `test` 4, `library` 27, `not-applicable` 2, `open` 49.
 
-## 10. Findings
+## 10. Open readings
 
-- **F1** (measured). Brand, model and SHIP id go into the announcement
-  unchecked for length: `internal/config/validate.go:139-143`. Our reading
-  of TC_SHIP_MDNS_001 (TS-SHIP V1.0.0 §4.1.1) gives byte limits for them.
-  Fix with §7.2.
-- **F2** (*unverified*). Our reading of TC_SHIP_HELLO_001, _002 and _004
-  ends with a protocol handshake message from a server DUT, while
-  TC_SHIP_PROT_001 has the server wait for the client's; the pinned ship-go
-  waits. Either the reading is wrong or a tester has to interpret the step.
-  No code change proposed; kept as the reason these three stay `open`.
-- **F3** (*inferred*, not run). A partial limit write without a scale is
-  valued with scale 0 in `internal/eebus/pending.go:135`, where our reading
-  of TC_SPINE_RTS_005 expects the stored scale. It matters only after a
-  write with a scale other than 0. Fix and test: §7.1, in the coordinating
-  session.
-- **F4** (measured). The pinned ship-go does not check that the version key
-  leads a TXT record (`mdns/helper.go:7-12`, switched off with a comment
-  about avahi). Not an id of the bridge's roles by itself; recorded because
-  a later re-activation changes TC_SPS_TXT_002's ground.
+- *Unverified*: our reading of TC_SHIP_HELLO_001, _002 and _004 ends with a
+  protocol handshake message from a server under test, while TC_SHIP_PROT_001
+  has the server wait for the client's; the pinned ship-go waits. That is why
+  these three stay `open`.
+- Measured: the pinned ship-go does not check that the version key leads a TXT
+  record (`mdns/helper.go:7-12`). TC_SPS_TXT_002 rests on that.
 
 ## 11. Not determined
 
@@ -473,6 +375,5 @@ decides, and the tables above carry the rows for both.
 - TS-SPINE's conditions rest on the manufacturer's declaration; the values
   assumed here (the bridge reads detailed discovery and subscribes; no
   initial timeout) are read from the library, not from a filled-in sheet.
-- The ring buffer size the bridge ends up with, and whether the trust store
-  writes the pairing type (§7.3).
+- The ring buffer size the bridge ends up with.
 - The cold-cache cost of the nested upstream run on the CI runner (§8.2).

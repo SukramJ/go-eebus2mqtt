@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 The go-eebus2mqtt Authors.
+// Copyright (C) 2026 The go-eebus2mqtt Authors. Portions derived from evcc, Copyright evcc.io (andig, naltatis, premultiply), MIT.
 
 // Package eebus owns the bridge's eeBUS (SHIP/SPINE) service: the local
-// device, its entity and, in later slices, the use cases the bridge takes
+// device, its entity and the use cases the bridge takes
 // part in (CS LPC, CS LPP, MA MGCP, MA MPC). It is the only package that
 // imports the enbility libraries.
 package eebus
@@ -27,10 +27,10 @@ import (
 // (evcc f8b532c8a: server/eebus/eebus.go:185-187, cmd/setup.go:82-84).
 const DefaultPort = 4712
 
-// HeartbeatTimeout is the default of the local device's heartbeat timeout,
-// the value evcc configures for its EMS device (evcc f8b532c8a:
-// server/eebus/eebus.go:216); decision D5 of notes/2026-12-21-plan.md.
-// Options.HeartbeatTimeout (config HEARTBEAT_TIMEOUT) overrides it.
+// HeartbeatTimeout is the default of the local device's heartbeat timeout, the
+// value evcc configures for its EMS device (evcc f8b532c8a:
+// server/eebus/eebus.go:216). Options.HeartbeatTimeout (config
+// HEARTBEAT_TIMEOUT) overrides it.
 const HeartbeatTimeout = 4 * time.Second
 
 // Identity is what the local device announces about itself.
@@ -62,7 +62,7 @@ type Options struct {
 	Pairing    *shipapi.PairingConfig
 	RingBuffer shipapi.RingBufferPersistence
 	// GridConnectionPoint adds the entity the bridge serves the grid
-	// meter's values on (E1; ControllerOptions.GridServe).
+	// meter's values on (ControllerOptions.GridServe).
 	GridConnectionPoint bool
 }
 
@@ -181,7 +181,7 @@ func SKI(c tls.Certificate) (string, error) {
 }
 
 // NewCertificate creates a fresh self-signed SHIP certificate. Persisting it,
-// and never regenerating it, is internal/identity's job (slice S3).
+// and never regenerating it, is internal/identity's job.
 func NewCertificate(brand, deviceCode string) (tls.Certificate, error) {
 	return cert.CreateCertificate("", brand, "DE", deviceCode)
 }

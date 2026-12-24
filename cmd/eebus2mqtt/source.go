@@ -77,7 +77,7 @@ func openIdentity(cfg *config.Config, logger *slog.Logger) (*identityBase, error
 	}
 
 	// The trust store only after the identity exists: trust.json without
-	// the key is ErrIdentityLost on the next start (identity.go:195-203).
+	// the key is ErrIdentityLost on the next start (internal/identity).
 	store, err := trust.Open(cfg.DataDir)
 	if err != nil {
 		return nil, err

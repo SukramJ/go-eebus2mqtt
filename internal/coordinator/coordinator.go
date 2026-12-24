@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 The go-eebus2mqtt Authors.
 
-// Package coordinator wires the controllable-system adapter to MQTT: it
-// reads the state of the two use cases from a [Source], publishes it as
-// mqtt-smarthome 2.0 status objects (plan §6), derives the evcc values
-// (plan §5) and holds them guarded by the Last Wills of [Guards], and
-// routes the bridge's two commands (cs/trace, cs/test_limit).
+// Package coordinator wires the controllable-system adapter to MQTT: it reads
+// the state of the two use cases from a [Source], publishes it as
+// mqtt-smarthome 2.0 status objects, derives the evcc values and holds them
+// guarded by the Last Wills of [Guards], and routes the bridge's commands
+// (cs/trace, cs/test_limit, cs/test_limit_lpp).
 //
 // The structure mirrors go-keba2mqtt's internal/coordinator (Deps, the
 // Home Assistant runtime factory, the state plane, PublishOnline on every
-// connect, PublishOffline on a clean stop); the citations name that file.
+// connect, PublishOffline on a clean stop).
 // All I/O lives in the wired-in collaborators.
 package coordinator
 
@@ -36,8 +36,8 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/hass"
 )
 
-// Source is everything the coordinator consumes of internal/eebus
-// (notes/s5-s6-guard-spec.md §4); eebus.Controller implements it.
+// Source is everything the coordinator consumes of internal/eebus;
+// eebus.Controller implements it.
 type Source interface {
 	// SKI is the bridge's own SKI, the device segment of every bridge topic.
 	SKI() string
@@ -61,7 +61,7 @@ type Source interface {
 	// OnLimitChange registers the receiver of every change of the state or
 	// the limit in force.
 	OnLimitChange(func(eebus.LimitChange))
-	// SetTestLimit sets the simulated limit of D8 for ttl.
+	// SetTestLimit sets the simulated limit for ttl.
 	SetTestLimit(k cs.Kind, w float64, ttl time.Duration) bool
 	// ClearTestLimit removes it.
 	ClearTestLimit(cs.Kind)
@@ -69,20 +69,18 @@ type Source interface {
 	Run(ctx context.Context) error
 }
 
-// MQTTPublisher is the publish half of *mqtt.TCPClient
-// (go-keba2mqtt: internal/coordinator/coordinator.go:57-60).
+// MQTTPublisher is the publish half of *mqtt.TCPClient.
 type MQTTPublisher interface {
 	Publish(ctx context.Context, topic string, payload []byte, qos mqtt.QoS, retain bool, opts ...mqtt.PublishOption) error
 }
 
-// MQTTSubscriber is the subscribe half of *mqtt.TCPClient
-// (go-keba2mqtt: internal/coordinator/coordinator.go:62-66).
+// MQTTSubscriber is the subscribe half of *mqtt.TCPClient.
 type MQTTSubscriber interface {
 	Subscribe(ctx context.Context, filter string, qos mqtt.QoS, handler mqtt.MessageHandler, opts ...mqtt.SubscribeOption) (mqtt.SubscribeResult, error)
 	Unsubscribe(ctx context.Context, filter string) error
 }
 
-// GuardSet holds the Last Wills of the evcc topics (plan §5, D2a);
+// GuardSet holds the Last Wills of the evcc topics, one connection each;
 // [*Guards] is the go-mqtt implementation.
 type GuardSet interface {
 	// Hold makes the guard of every topic carry its value as Will. A topic
@@ -108,7 +106,7 @@ type Deps struct {
 	// NewHARuntime builds the Home Assistant plane for one broker
 	// connection. Required. A factory, because the runtime remembers what
 	// it published per connection; built at the composition root, because
-	// its Will is part of CONNECT (go-keba2mqtt: coordinator.go:83-87).
+	// its Will is part of CONNECT.
 	NewHARuntime func() *publisher.Runtime
 	// StatePlane writes every retained status object. Required.
 	StatePlane *publisher.StatePublisher
@@ -119,11 +117,11 @@ type Deps struct {
 	// topics are published but not guarded.
 	Guards GuardSet
 	// TrustedBoxes lists the SKIs of the trusted boxes, for the box's
-	// Home Assistant document while no box is linked. Optional; read-only
-	// (spec D9: the coordinator changes no trust).
+	// Home Assistant document while no box is linked. Optional; read-only: the
+	// coordinator changes no trust.
 	TrustedBoxes func() []string
-	// Paired reports whether a box is trusted (plan §6 cs/paired: at least
-	// one trusted identity). Optional; nil falls back to a known box SKI.
+	// Paired reports whether a box is trusted (cs/paired: at least one trusted
+	// identity). Optional; nil falls back to a known box SKI.
 	Paired func() bool
 	// LimitLog takes a row per change of the limit in force and per answer
 	// to the box. Optional; without it cs/limit_log_ok is not published.
@@ -137,20 +135,18 @@ type Deps struct {
 }
 
 // StateQoS is the delivery guarantee of every state publish (mqtt-smarthome
-// §4: QoS 0), stated because publisher.QoS's zero value resolves to QoS 1
-// (go-keba2mqtt: coordinator.go:123-126).
+// §4: QoS 0), stated because publisher.QoS's zero value resolves to QoS 1.
 const StateQoS = publisher.QoSAtMostOnce
 
-// CommandQoS is the command subscription's QoS (go-keba2mqtt:
-// coordinator.go:128-130).
+// CommandQoS is the command subscription's QoS.
 const CommandQoS = publisher.QoSAtLeastOnce
 
 // DiscoveryQoS is the QoS of the retained discovery document and of the
-// bridge availability marker (go-keba2mqtt: coordinator.go:132-134).
+// bridge availability marker.
 const DiscoveryQoS = publisher.QoSAtMostOnce
 
 // HARuntimeConfig is the publisher.Config the Home Assistant plane runs
-// on, as go-keba2mqtt: coordinator.go:136-155.
+// on, as go-keba2mqtt: internal/coordinator/coordinator.go.
 func HARuntimeConfig(cfg *config.Config, logger *slog.Logger) publisher.Config {
 	return publisher.Config{
 		Prefix:     cfg.HASSBaseTopic,
@@ -165,7 +161,7 @@ func HARuntimeConfig(cfg *config.Config, logger *slog.Logger) publisher.Config {
 }
 
 // StateConfig is the publisher.StateConfig of the state plane, as
-// go-keba2mqtt: cmd/keba2mqtt/main.go:241-248.
+// go-keba2mqtt: cmd/keba2mqtt/main.go.
 func StateConfig(cfg *config.Config, logger *slog.Logger) publisher.StateConfig {
 	return publisher.StateConfig{
 		QoS:            StateQoS,
@@ -239,8 +235,7 @@ func New(d Deps) *Coordinator {
 		discWake:   make(chan struct{}, 1),
 	}
 	c.haRuntime.Store(rt)
-	// The router subscribes and dispatches, never publishes
-	// (go-keba2mqtt: coordinator.go:246-256).
+	// The router subscribes and dispatches, never publishes.
 	c.commands = publisher.NewCommandRouter(hagomqtt.Split(d.MQTT, d.MQTT), publisher.CommandConfig{
 		QoS:     CommandQoS,
 		Workers: 1,
@@ -252,10 +247,10 @@ func New(d Deps) *Coordinator {
 	return c
 }
 
-// Run executes the daemon loop until ctx is cancelled: it routes the
-// commands, publishes the first snapshot — before any box is linked, so
-// evcc finds its topics on its first read (plan §5) — and then runs the
-// Source and republishes on every change signal.
+// Run executes the daemon loop until ctx is cancelled: it routes the commands,
+// publishes the first snapshot — before any box is linked, so evcc finds its
+// topics on its first read — and then runs the Source and republishes on every
+// change signal.
 func (c *Coordinator) Run(ctx context.Context) error {
 	c.log.Info("coordinator.starting",
 		slog.String("ski", c.own),
@@ -285,8 +280,7 @@ func (c *Coordinator) Run(ctx context.Context) error {
 	}
 	err := g.Wait()
 
-	// Stop the command plane before `connected` goes to 0
-	// (go-keba2mqtt: coordinator.go:336-343).
+	// Stop the command plane before `connected` goes to 0.
 	stopCtx, stopCancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
 	if serr := c.commands.Stop(stopCtx); serr != nil {
 		c.log.Warn("coordinator.command_stop_failed", slog.String("err", serr.Error()))
@@ -323,7 +317,7 @@ func (c *Coordinator) loop(ctx context.Context) error {
 
 // installInbound subscribes the Home Assistant birth topic and routes
 // `<name>/set/+/+/+` and the maintenance commands through the library's
-// command router (go-keba2mqtt: coordinator.go:352-378).
+// command router.
 func (c *Coordinator) installInbound(ctx context.Context) error {
 	if c.deps.Cfg.HASSEnable {
 		if err := c.retryWithBackoff(ctx, "coordinator.subscribe_retry", func(ctx context.Context) error {
@@ -353,8 +347,7 @@ func (c *Coordinator) installInbound(ctx context.Context) error {
 }
 
 // checkCommandDisjoint refuses a boot in which anything this daemon
-// publishes would land inside its own command subscription
-// (go-keba2mqtt: coordinator.go:380-399).
+// publishes would land inside its own command subscription.
 func (c *Coordinator) checkCommandDisjoint() error {
 	topics := append([]string{hass.ConnectedTopic(c.root)}, c.ownTopics()...)
 	if err := c.commands.CheckDisjoint(topics...); err != nil {
@@ -370,8 +363,7 @@ var (
 	startupMaxBackoff = 30 * time.Second
 )
 
-// retryWithBackoff runs fn until it succeeds or ctx is cancelled
-// (go-keba2mqtt: coordinator.go:401-431).
+// retryWithBackoff runs fn until it succeeds or ctx is cancelled.
 func (c *Coordinator) retryWithBackoff(ctx context.Context, event string, fn func(context.Context) error, attrs ...slog.Attr) error {
 	backoff := startupBackoff
 	for {
@@ -398,11 +390,10 @@ func (c *Coordinator) retryWithBackoff(ctx context.Context, event string, fn fun
 // ha returns the Home Assistant plane of the current broker connection.
 func (c *Coordinator) ha() *publisher.Runtime { return c.haRuntime.Load() }
 
-// PublishOnline (re)announces this daemon on a broker connection. Wired to
-// the main connection's OnConnect hook (go-keba2mqtt: coordinator.go:678-716):
-// a fresh Home Assistant plane and the discovery documents re-sent,
-// `<name>/connected` at 2 (box connected) or 1, `<name>/info`, every
-// cached status object re-sent, then a snapshot.
+// PublishOnline (re)announces this daemon on a broker connection. Wired to the
+// main connection's OnConnect hook: a fresh Home Assistant plane and the
+// discovery documents re-sent, `<name>/connected` at 2 (box connected) or 1,
+// `<name>/info`, every cached status object re-sent, then a snapshot.
 func (c *Coordinator) PublishOnline(ctx context.Context) {
 	fresh := c.deps.NewHARuntime()
 	if fresh != nil {
@@ -411,7 +402,7 @@ func (c *Coordinator) PublishOnline(ctx context.Context) {
 		}
 	}
 	// The fresh runtime has published nothing: the documents go out
-	// again (go-keba2mqtt: coordinator.go:694-695).
+	// again.
 	c.discoveryGen.Add(1)
 	c.discoverySent.Store(false)
 	var err error
@@ -435,7 +426,7 @@ func (c *Coordinator) PublishOnline(ctx context.Context) {
 // Republish re-sends every cached status object. Besides the main
 // connection's reconnect it runs on every guard reconnect: a guard whose
 // connection dropped had its Will published by the broker, which
-// overwrote the current evcc value (plan §5).
+// overwrote the current evcc value.
 func (c *Coordinator) Republish(ctx context.Context) {
 	if n, err := c.deps.StatePlane.Republish(ctx); err != nil {
 		c.log.Warn("coordinator.state_republish_failed", slog.Int("sent", n), slog.String("err", err.Error()))
@@ -444,8 +435,8 @@ func (c *Coordinator) Republish(ctx context.Context) {
 
 // PublishOffline is the clean stop: the evcc failsafe row first — a clean
 // DISCONNECT suppresses every Will, so evcc would otherwise keep the last
-// values (plan §5, "graceful stop") — then `<name>/connected` 0. No
-// snapshot runs after it.
+// values ("graceful stop") — then `<name>/connected` 0. No snapshot runs after
+// it.
 func (c *Coordinator) PublishOffline(ctx context.Context) {
 	c.pubMu.Lock()
 	defer c.pubMu.Unlock()

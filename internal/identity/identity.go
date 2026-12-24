@@ -32,7 +32,7 @@ const (
 	// MarkerFile records that an identity was created, with its SKI. Its
 	// presence without the certificate or key is a start-up error.
 	MarkerFile = "identity.json"
-	// TrustStoreFile is the trust store of slice S8; its presence also
+	// TrustStoreFile is the trust store of internal/trust; its presence also
 	// proves that a pairing may exist.
 	TrustStoreFile = "trust.json"
 	// ShipIDFile holds the generated SHIP id.
@@ -173,8 +173,7 @@ func create(opts Options) (*Identity, error) {
 
 // EncodePEM encodes the certificate and its ECDSA key in the PEM form evcc
 // keeps in its `eebus.certificate` settings (evcc f8b532c8a:
-// server/eebus/certificate.go:22-60), so the identity can be handed to evcc
-// (plan D7).
+// server/eebus/certificate.go:22-60), so the identity can be handed to evcc.
 func EncodePEM(c tls.Certificate) (certPEM, keyPEM []byte, err error) {
 	if len(c.Certificate) == 0 {
 		return nil, nil, errors.New("identity: empty certificate")

@@ -2,9 +2,9 @@
 // Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package hass renders this bridge's topic schema through
-// sukramj.dev/go-hamqtt (and, from S7, its Home Assistant discovery
-// document). It owns no I/O: one function per topic, so the publisher,
-// the command router and the discovery document cannot disagree.
+// sukramj.dev/go-hamqtt (and its Home Assistant discovery document). It owns
+// no I/O: one function per topic, so the publisher, the command router and the
+// discovery document cannot disagree.
 //
 // The grammar is mqtt-smarthome 2.0 (openccu-loom ADR 0083), as in
 // go-keba2mqtt's internal/hass:
@@ -14,7 +14,7 @@
 //	<name>/connected                     bridge: 0 (Will) / 1 / 2
 //
 // <ski> is the bridge's own SKI for the bridge's items and the box's SKI
-// for what the box announces (plan §6).
+// for what the box announces.
 package hass
 
 import (
@@ -22,7 +22,7 @@ import (
 	"sukramj.dev/go-hamqtt/topic"
 )
 
-// Item groups (plan §6). evcc's are two levels deep.
+// Item groups. evcc's are two levels deep.
 var (
 	GroupCS       = []string{"cs"}
 	GroupLPC      = []string{"lpc"}
@@ -71,7 +71,7 @@ func CommandTopic(root, ski string, group []string, key string) string {
 
 // CommandFilter is the subscription for every command this daemon takes:
 // "<name>/set/+/+/+" (ski, group, key). Every command is one level deep
-// in its group (plan §6: cs/trace, cs/test_limit).
+// in its group (cs/trace, cs/test_limit).
 func CommandFilter(root string) string {
 	return NewLayout(root).Name() + "/" + topic.FunctionSet + "/+/+/+"
 }
@@ -83,7 +83,7 @@ func ConnectedTopic(root string) string { return NewLayout(root).Connected() }
 
 // StatusPrefix is "<name>/status/<ski>", the root of every status item of
 // one device, for StatePublisher.EvictPrefix when a box's document is
-// retracted (spec §1).
+// retracted.
 func StatusPrefix(root, ski string) string {
 	return NewLayout(root).State(hamodel.Slot{Address: ski})
 }

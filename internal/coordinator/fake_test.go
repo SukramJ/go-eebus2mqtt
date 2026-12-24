@@ -35,7 +35,7 @@ func init() {
 	startupBackoff = 10 * time.Millisecond
 }
 
-// --- a broker stub (pattern go-keba2mqtt: internal/coordinator/coordinator_test.go:40-115)
+// --- a broker stub (pattern go-keba2mqtt: internal/coordinator/coordinator_test.go)
 
 type stubMQTT struct {
 	mu       sync.Mutex
@@ -261,8 +261,8 @@ func (f *fakeSource) takeCalls() []string {
 
 // --- fixtures -------------------------------------------------------------------
 
-// testYAML is our test data (plan §5/§7 keys); the numbers have no source
-// beyond being plausible.
+// testYAML is our test data; the numbers have no source beyond being
+// plausible.
 const testYAML = `
 MQTT_SERVER: broker
 CONTRACTUAL_CONSUMPTION_NOMINAL_MAX: 11000
@@ -446,7 +446,7 @@ func eventually(t *testing.T, what string, cond func() bool) {
 
 func ptr(v float64) *float64 { return &v }
 
-// initStatus is the state of plan §4 at process start: init, the
+// initStatus is the state of docs/state-machine.md at process start: init, the
 // failsafe limit in force.
 func initStatus(k cs.Kind) cs.Status {
 	fs := 4200.0

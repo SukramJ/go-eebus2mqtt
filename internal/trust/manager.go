@@ -32,7 +32,7 @@ type Trusted struct {
 	SKI, ShipID, IPv4 string
 	Source            string
 	Added             time.Time // zero for the configured one
-	Removable         bool      // false for REMOTE_SKI (D6)
+	Removable         bool      // false for REMOTE_SKI
 }
 
 // Pending is a pairing request waiting for accept or deny.
@@ -47,10 +47,9 @@ type Pending struct {
 // not stored.
 var ErrUnknown = errors.New("trust: unknown identity")
 
-// Manager keeps the trust store and the running service in step and is
-// the eeBUS service reader (notes/s7-s8-guard-spec.md §2). Every action
-// persists first and then acts; a failed save fails the action. No pending
-// request is ever trusted without Accept.
+// Manager keeps the trust store and the running service in step and is the
+// eeBUS service reader. Every action persists first and then acts; a failed
+// save fails the action. No pending request is ever trusted without Accept.
 type Manager struct {
 	store        *Store
 	configured   shipapi.ServiceIdentity // REMOTE_SKI; SKI "" when unset
@@ -116,7 +115,7 @@ func (m *Manager) service() Service {
 	return m.svc
 }
 
-// Paired reports whether at least one box is trusted (plan §6 cs/paired).
+// Paired reports whether at least one box is trusted (cs/paired).
 func (m *Manager) Paired() bool {
 	return m.configured.SKI != "" || len(m.store.Identities()) > 0
 }

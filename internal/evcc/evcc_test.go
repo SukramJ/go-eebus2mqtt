@@ -13,7 +13,7 @@ import (
 
 func ptr(v float64) *float64 { return &v }
 
-// The table of plan §5, row by row, on cs's effective limits.
+// The table of docs/evcc.md, row by row, on cs's effective limits.
 func TestDerive(t *testing.T) {
 	t.Parallel()
 	on := func(v float64) cs.Effective { return cs.Effective{Active: true, Value: v} }
@@ -37,7 +37,7 @@ func TestDerive(t *testing.T) {
 	}
 }
 
-// The Will payload: the failsafe row of plan §5.
+// The Will payload: the failsafe row of docs/evcc.md.
 func TestFailsafe(t *testing.T) {
 	t.Parallel()
 	if got, want := Failsafe(4200, nil, 10000), (map[string]any{KeyMaxConsumptionPower: 4200.0, KeyCurtailedPercent: 100, KeyLimit: true}); !reflect.DeepEqual(got, want) {
@@ -48,11 +48,10 @@ func TestFailsafe(t *testing.T) {
 	}
 }
 
-// The load convention is kept on the way to evcc: power is passed on as
-// sent, positive for import, and the feed-in energy becomes a positive
-// returnenergy in kWh ([MGCP-001], MGCP TS V1.0.0 §2.6.1, our reading; plan
-// §6). A feed-in energy that arrives positive is taken by magnitude too
-// (notes/s9-guard-spec.md D7).
+// The load convention is kept on the way to evcc: power is passed on as sent,
+// positive for import, and the feed-in energy becomes a positive returnenergy
+// in kWh ([MGCP-001], MGCP TS V1.0.0 §2.6.1, our reading). A feed-in energy
+// that arrives positive is taken by magnitude too.
 func TestGrid_Sign(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 The go-eebus2mqtt Authors.
+// Copyright (C) 2026 The go-eebus2mqtt Authors. Portions derived from evcc, Copyright evcc.io (andig, naltatis, premultiply), MIT.
 
 package trust
 
@@ -65,7 +65,7 @@ func pending(m *Manager, ski string) {
 		shipapi.NewConnectionStateDetail(shipapi.ConnectionStateReceivedPairingRequest, nil))
 }
 
-// plan §10 S8: restart keeps trust; the file is 0600.
+// A restart keeps trust; the file is 0600.
 func TestRestartKeepsTrust(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -243,7 +243,7 @@ func TestATC_TC_SPS_PROC_001_RestartKeepsControlUnit(t *testing.T) {
 	}
 }
 
-// REMOTE_SKI (D6): registered, never written, not removable.
+// REMOTE_SKI: registered, never written, not removable.
 func TestConfiguredSKIIsNotStored(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

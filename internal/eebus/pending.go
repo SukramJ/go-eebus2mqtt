@@ -14,10 +14,10 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
 )
 
-// captureWait bounds the wait for the raw message of a pending write; then
-// the adapter falls back to the upstream pending value (design decision,
-// notes/s5-s6-guard-spec.md §1). Well inside the library's 10 s write
-// timeout (spine-go: spine/feature_local.go:46).
+// captureWait bounds the wait for the raw message of a pending write; then the
+// adapter falls back to the upstream pending value (a design decision). Well
+// inside the library's 10 s write timeout (spine-go:
+// spine/feature_local.go:46).
 const captureWait = 2 * time.Second
 
 // captureTTL drops captured messages nobody asked for.
@@ -115,7 +115,7 @@ func limitItem(msg *spineapi.Message, id model.LoadControlLimitIdType) (item mod
 // mergeNumber is the scaled number a partial write leaves stored: an element
 // it omits keeps the stored one, so a number without scale has the stored
 // scale (EEBus SPINE Test Specification V1.1.0 §4.8.5, our reading in
-// notes/s11-transport-ids.md §7.1). The library merges the same way when it
+// notes/transport-ids.md §7.1). The library merges the same way when it
 // applies the write (spine-go v0.8.0:
 // model/collection_operations.go:115-150).
 func mergeNumber(written, stored *model.ScaledNumberType) *model.ScaledNumberType {
@@ -132,14 +132,13 @@ func mergeNumber(written, stored *model.ScaledNumberType) *model.ScaledNumberTyp
 	return &merged
 }
 
-// pendingLimit is the limit a pending write will leave stored
-// (notes/s5-s6-guard-spec.md §1): in a partial write only the elements
-// present are overwritten (LPC TS §3.4.1.4, notes/lpc-lpp-facts.md §2), a
-// full write replaces the list (spine-go: spine/function_data.go:59-63). A
-// full write that leaves an active limit without value gets NaN, which cs
-// NACKs as invalid — a design decision, such a write is outside the
-// specification (notes/fork-diff-facts.md §3). stored is the limit stored
-// now, as readLimit reads it.
+// pendingLimit is the limit a pending write will leave stored: in a partial
+// write only the elements present are overwritten (LPC TS §3.4.1.4,
+// notes/lpc-lpp-facts.md §2), a full write replaces the list (spine-go:
+// spine/function_data.go:59-63). A full write that leaves an active limit
+// without value gets NaN, which cs NACKs as invalid — a design decision, such
+// a write is outside the specification (notes/fork-diff-facts.md §3). stored
+// is the limit stored now, as readLimit reads it.
 func pendingLimit(k cs.Kind, item model.LoadControlLimitDataType, partial, deletesPeriod bool, stored cs.Limit) cs.Limit {
 	var l cs.Limit
 

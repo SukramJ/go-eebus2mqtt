@@ -220,7 +220,7 @@ func newIdentityInfo(id *identity.Identity) identityInfo {
 	return info
 }
 
-// install names how the bridge runs (go-keba2mqtt: internal/diag/env.go:39-51).
+// install names how the bridge runs (go-keba2mqtt: internal/diag/env.go).
 // Only whether SUPERVISOR_TOKEN is set is read, never kept.
 func install(getenv func(string) string, exists func(string) bool) string {
 	switch {

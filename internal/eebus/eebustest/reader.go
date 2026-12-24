@@ -16,11 +16,10 @@ import (
 	"github.com/enbility/spine-go/model"
 )
 
-// The box as a Monitoring Appliance for MGCP (notes/s9b-guard-spec.md §8):
-// the use case ma/mgcp on the box's first entity, the pattern of evcc
-// f8b532c8a: server/eebus/test/gcp_test.go:26-79. It reads the grid
-// connection point the bridge serves on its own entity. The zero Options
-// leave the box as it was.
+// The box as a Monitoring Appliance for MGCP: the use case ma/mgcp on the
+// box's first entity, the pattern of evcc f8b532c8a:
+// server/eebus/test/gcp_test.go:26-79. It reads the grid connection point the
+// bridge serves on its own entity. The zero Options leave the box as it was.
 
 // ServedItem is one measurement of the entity the bridge serves, as the box
 // holds it: the description, the electrical connection parameter that names

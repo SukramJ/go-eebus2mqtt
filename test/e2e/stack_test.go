@@ -161,7 +161,7 @@ type boxLimit struct {
 	IsActive bool
 }
 
-// boxMessage is the part of the box's Message (frontend.go:89-101) read here.
+// boxMessage is the part of the box's Message (frontend.go:81-92) read here.
 type boxMessage struct {
 	SKI         string `json:",omitempty"`
 	Type        int
@@ -460,7 +460,7 @@ func (s *stack) pair(t *testing.T) {
 }
 
 // connected waits for the box's link and for a heartbeat after since: only
-// then does the bridge take a limit (plan §4).
+// then does the bridge take a limit.
 func (s *stack) connected(t *testing.T, since time.Time) {
 	t.Helper()
 	eventually(t, 90*time.Second, "box connected, heartbeat", func() error {

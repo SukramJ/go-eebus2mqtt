@@ -22,10 +22,10 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/evcc"
 )
 
-// The Monitoring Appliance tests of notes/s9-guard-spec.md §4: the fake box
-// (eebustest) offers a grid connection point or a monitored unit, the
-// bridge's Controller reads it through its real use cases, and the test
-// asserts the snapshot Controller.Grid / Controller.MonitoredUnit.
+// The Monitoring Appliance tests: the fake box (eebustest) offers a grid
+// connection point or a monitored unit, the bridge's Controller reads it
+// through its real use cases, and the test asserts the snapshot
+// Controller.Grid / Controller.MonitoredUnit.
 //
 // The library race of eebustest.SkipLibraryRace is
 // avoided as the eebustest smoke tests do: values are set before the link,
@@ -239,7 +239,7 @@ func (s side) pt(g group, tested int, signed bool) func(*testing.T) {
 }
 
 // nt: the tested point carries each invalid state; it is not taken over,
-// while its neighbours in the group (D5, one phase hides only itself) and a
+// while its neighbours in the group (one phase hides only itself) and a
 // witness of another scenario are.
 func (s side) nt(g group, tested int, witness point, bothSigns bool) func(*testing.T) {
 	return func(t *testing.T) { //nolint:thelper // a subtest body, not a helper
@@ -620,7 +620,7 @@ func TestGrid_ValueOnlyNotifyAfterError(t *testing.T) {
 }
 
 // TestGrid_OtherUnitNotPublished: a power description with the unit VA, or
-// without one, is not offered (D4) and warns once; the other values stay.
+// without one, is not offered and warns once; the other values stay.
 func TestGrid_OtherUnitNotPublished(t *testing.T) {
 	t.Parallel()
 	for name, unit := range map[string]*model.UnitOfMeasurementType{

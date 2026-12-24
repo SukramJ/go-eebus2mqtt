@@ -59,10 +59,10 @@ func hasEntity(list []eebusapi.RemoteEntityScenarios) bool {
 	return false
 }
 
-// Two back-to-back local devices complete discovery over the pipe link:
-// each side reports the other's use cases. Source: (d), a session we run
-// ourselves — this test is the measurement (notes/s5-s6-guard-spec.md §2,
-// §5 item 1). Also measured: the box's binding requests reach the bridge.
+// Two back-to-back local devices complete discovery over the pipe link: each
+// side reports the other's use cases. Source: a session we run ourselves; this
+// test is the measurement. Also measured: the box's binding requests reach the
+// bridge.
 func TestPipe_Discovers(t *testing.T) {
 	bridge := newBridgeService(t)
 	csLPC := cslpc.NewLPC(bridge.Entity(), nil)

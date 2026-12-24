@@ -9,3 +9,14 @@ script/headercheck/*.tsv	-	a list a check reads
 .gitignore	-	a list of patterns
 .dockerignore	-	a list of patterns
 .claude/	-	configuration of a tool
+licenses/	-	licence texts of others, verbatim
+internal/conformance/testdata/*.tsv	-	a list the conformance gate reads; it opens with the notice on the specifications
+internal/coordinator/testdata/limitlog.golden	-	expected rows of the limitation log, compared by a test
+internal/coordinator/testdata/topics.golden	-	recorded output of this module: its test compares with it, -update writes it again
+internal/coordinator/testdata/replay/	-	a session with the fake box, recorded by this module; -update records it again
+internal/hass/testdata/discovery.golden	-	recorded output of this module: its test compares with it, -update writes it again
+internal/limitlog/testdata/rows.golden	-	expected rows of the limitation log, compared by a test
+internal/trace/testdata/trace.golden.jsonl	-	expected lines of the trace, compared by a test
+internal/eebus/testdata/spine/	spine-go	JSON has no comments: SPINE messages of its spine/testdata; spinefix_test.go names them
+internal/web/i18n/*.json	-	JSON has no comments: the texts of the pairing page
+test/e2e/controlbox/package-lock.json	-	written by npm

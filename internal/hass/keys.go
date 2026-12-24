@@ -3,9 +3,7 @@
 
 package hass
 
-// Item keys of plan §6 (notes/2026-12-21-plan.md, "MQTT topics and Home
-// Assistant entities"), spelled as that table spells them. The evcc keys
-// live in internal/evcc.
+// Item keys of the status topics. The evcc keys live in internal/evcc.
 
 // Keys under [GroupCS] of the bridge's own SKI.
 const (
@@ -13,16 +11,16 @@ const (
 	KeyHeartbeatOK             = "heartbeat_ok"              // bool, heartbeat seen within 120 s
 	KeyHeartbeatLast           = "heartbeat_last"            // timestamp of the last heartbeat
 	KeyFailsafeDurationMinimum = "failsafe_duration_minimum" // s
-	KeyTestLimitActive         = "test_limit_active"         // bool, D8
-	KeyTestLimit               = "test_limit"                // W, the LPC test limit in force, 0 = none (S7 D2)
-	KeyTestLimitLPP            = "test_limit_lpp"            // W, the LPP test limit in force, 0 = none (S7 D2)
+	KeyTestLimitActive         = "test_limit_active"         // bool
+	KeyTestLimit               = "test_limit"                // W, the LPC test limit in force, 0 = none
+	KeyTestLimitLPP            = "test_limit_lpp"            // W, the LPP test limit in force, 0 = none
 	KeyTrace                   = "trace"                     // bool, trace file on/off
-	KeyLimitLogOK              = "limit_log_ok"              // bool, the limitation log can be written (S10 F4)
+	KeyLimitLogOK              = "limit_log_ok"              // bool, the limitation log can be written
 )
 
 // Keys under [GroupLPC] and [GroupLPP] ("the same eight keys").
 const (
-	KeyState          = "state"           // enum of plan §4
+	KeyState          = "state"           // enum of docs/state-machine.md
 	KeyEffectiveLimit = "effective_limit" // W, 0 = none
 	KeyLimit          = "limit"           // W, as stored from the box
 	KeyLimitActive    = "limit_active"    // bool
@@ -34,7 +32,7 @@ const (
 
 // KeyReader is the second key under [GroupGCP] of the bridge's own SKI, next
 // to [KeyState]: the grid meter the bridge serves to the box, only while
-// serving is configured (S9b E10).
+// serving is configured.
 const KeyReader = "reader" // bool, the box announces that it reads MGCP
 
 // KeyCurtailedPercent is the one key only [GroupLPP] carries (%).

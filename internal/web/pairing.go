@@ -35,11 +35,11 @@ import (
 //go:embed assets
 var assetsFS embed.FS
 
-// IngressProxy is the Supervisor's address on the hassio network, from
-// which the Ingress proxy reaches an add-on (supervisor:
+// IngressProxy is the Supervisor's address on the hassio network, from which
+// the Ingress proxy reaches an add-on (supervisor:
 // supervisor/docker/network.py:188-190; go-ha2fabric:
-// internal/config/config.go:94-98). That the proxied requests leave from
-// it is inferred from the Supervisor being the proxy, not observed.
+// internal/config/config.go). That the proxied requests leave from it is
+// inferred from the Supervisor being the proxy, not observed.
 const IngressProxy = "172.30.32.2"
 
 // maxBody caps a pairing request body; an import carries two PEM blocks.
@@ -51,8 +51,8 @@ type pairing struct {
 	access
 }
 
-// access is owner decision D4 (S8), taken over for the commissioning page
-// (S10 F1).
+// access says who may act: without WEB_USER only this host and Home
+// Assistant Ingress. The commissioning page takes it over.
 type access struct {
 	// authOn mirrors go-bridgeui's condition for Basic auth on the whole
 	// mux (server.go:194-212): then every request reaching a route is
@@ -60,9 +60,9 @@ type access struct {
 	authOn bool
 }
 
-// register adds the pairing page and its routes to the dashboard's mux.
-// Every mutating route is SameOrigin (JSON, same origin;
-// go-bridgeui: server.go:215-287) around the credential guard (D4).
+// register adds the pairing page and its routes to the dashboard's mux. Every
+// mutating route is SameOrigin (JSON, same origin; go-bridgeui:
+// server.go:215-287) around the credential guard.
 func (p *pairing) register(mux *http.ServeMux) {
 	servePage(mux, "pairing")
 
@@ -113,7 +113,7 @@ func (p access) privileged(r *http.Request) bool {
 	return ip != nil && (ip.IsLoopback() || ip.Equal(net.ParseIP(IngressProxy)))
 }
 
-// credential answers 403 to an unprivileged request (D4).
+// credential answers 403 to an unprivileged request.
 func (p access) credential(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !p.privileged(r) {
@@ -190,15 +190,15 @@ type stateView struct {
 	Fingerprint    string      `json:"fingerprint,omitempty"`
 	Interfaces     []Interface `json:"interfaces"`
 	PairingService bool        `json:"pairing_service"`
-	// Locked is true when this request may not see the QR code nor act (D4).
+	// Locked is true when this request may not see the QR code nor act.
 	Locked bool `json:"locked"`
 	// QRText carries the secret with the Pairing Service on; only for a
 	// privileged request.
 	QRText  string        `json:"qr_text,omitempty"`
 	Trusted []trustedView `json:"trusted"`
 	Pending []pendingView `json:"pending"`
-	// Multiple warns that more than one box is trusted (D8): the limit
-	// server takes one binding (plan §11).
+	// Multiple warns that more than one box is trusted: the limit server takes
+	// one binding.
 	Multiple bool `json:"multiple"`
 }
 
@@ -315,7 +315,7 @@ func (p *pairing) act(w http.ResponseWriter, name, ski string, f func() error) {
 }
 
 type exportRequest struct {
-	// PrivateKey adds the key and the pairing secret (D7: the key leaves
+	// PrivateKey adds the key and the pairing secret (the key leaves
 	// only by an explicit request).
 	PrivateKey bool   `json:"private_key"`
 	BoxSKI     string `json:"box_ski"`
@@ -370,7 +370,7 @@ func (p *pairing) exportBox(asked string) (string, error) {
 type importRequest struct {
 	Certificate string `json:"certificate"`
 	PrivateKey  string `json:"private_key"`
-	// ConfirmSKI is the new SKI typed by the operator (D5).
+	// ConfirmSKI is the new SKI typed by the operator.
 	ConfirmSKI string `json:"confirm_ski"`
 }
 
@@ -381,9 +381,9 @@ type importAnswer struct {
 	Restart bool   `json:"restart"`
 }
 
-// handleImport replaces the certificate and key (D5): without the new
-// SKI typed it only answers old and new SKI; with it identity.Import
-// writes, keeps backups and the trust store, and the daemon restarts.
+// handleImport replaces the certificate and key: without the new SKI typed it
+// only answers old and new SKI; with it identity.Import writes, keeps backups
+// and the trust store, and the daemon restarts.
 func (p *pairing) handleImport(w http.ResponseWriter, r *http.Request) {
 	var req importRequest
 	if !decode(w, r, &req) {
@@ -453,7 +453,7 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 
 // assetsETag fingerprints the embedded pages once; revalidating makes the
 // browser check back before reusing them (go-daikin2mqtt:
-// internal/web/web.go:256-300, after go-bridgeui: server.go:142-189).
+// internal/web/web.go, after go-bridgeui: server.go:142-189).
 var assetsETag = func() string {
 	h := fnv.New64a()
 	_ = fs.WalkDir(assetsFS, ".", func(path string, d fs.DirEntry, err error) error {

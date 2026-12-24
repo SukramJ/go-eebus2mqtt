@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 The go-eebus2mqtt Authors.
+// Copyright (C) 2026 The go-eebus2mqtt Authors. Portions derived from evcc, Copyright evcc.io (andig, naltatis, premultiply), MIT.
 
 package cs
 
@@ -8,17 +8,17 @@ import (
 	"time"
 )
 
-// Tests are named after the rows of notes/2026-12-21-plan.md §4; the
-// specification test ids beside them are the ones facts §5 pairs with the
+// Tests are named after the rows of docs/state-machine.md; the specification
+// test ids beside them are the ones notes/lpc-lpp-facts.md §5 pairs with the
 // row (notes/conformance-catalog.md maps them).
 
 // The specification's timings, written out so a changed constant in cs.go
 // turns the tests red: heartbeat timeout and release timeout 120 s
-// ([LPC-911], [LPC-906], [LPC-921]; facts §5).
+// ([LPC-911], [LPC-906], [LPC-921]; notes/lpc-lpp-facts.md §5).
 const (
 	specHeartbeatTimeout = 120 * time.Second
 	specReleaseTimeout   = 120 * time.Second
-	// evcc's limit-write window, 5 s above the specification's 60 s (C1).
+	// evcc's limit-write window, 5 s above the specification's 60 s.
 	specLimitWriteWindow = 65 * time.Second
 )
 
@@ -142,8 +142,8 @@ func limited(t *testing.T, c Config) *harness {
 	return h
 }
 
-// T4, CSTransition5_001, C4: heartbeat missing for 120 s → failsafe, at
-// last heartbeat + 120 s exactly; the stored limit is deactivated and stated.
+// T4, CSTransition5_001: heartbeat missing for 120 s → failsafe, at last
+// heartbeat + 120 s exactly; the stored limit is deactivated and stated.
 func TestT4MissingHeartbeatEntersFailsafeAtTheDeadline(t *testing.T) {
 	h := limited(t, cfg())
 	last := at(time.Second)
@@ -174,7 +174,7 @@ func failsafe(t *testing.T, c Config) (*harness, time.Time) {
 }
 
 // T5, [LPC-921]: heartbeat back without a limit releases 120 s after its
-// return, also before the failsafe duration minimum (owner, F1).
+// return, also before the failsafe duration minimum.
 func TestT5HeartbeatBackReleasesAfter120s(t *testing.T) {
 	h, entered := failsafe(t, cfg())
 	back := entered.Add(time.Minute)
@@ -198,7 +198,7 @@ func TestT5ReturnMarkClearedOnHeartbeatLoss(t *testing.T) {
 	h.want(LPC, b.Add(time.Minute), Failsafe, fs4200)
 }
 
-// F2: a gap no tick observed is still taken as failsafe when the next
+// A gap no tick observed is still taken as failsafe when the next
 // heartbeat arrives.
 func TestUnobservedHeartbeatGapEntersFailsafe(t *testing.T) {
 	h := limited(t, cfg())
@@ -212,7 +212,7 @@ func TestUnobservedHeartbeatGapEntersFailsafe(t *testing.T) {
 	}
 }
 
-// T4, C4: evaluated late, failsafe still begins at last heartbeat + 120 s.
+// T4: evaluated late, failsafe still begins at last heartbeat + 120 s.
 func TestT4FailsafeBeginsAtTheDeadlineWhenEvaluatedLate(t *testing.T) {
 	h := limited(t, cfg())
 	h.m.Tick(at(200 * time.Second))
@@ -228,7 +228,7 @@ func keepAlive(h *harness, from, to time.Time) {
 	}
 }
 
-// T6, CSFS_002, D4 default: without heartbeat failsafe has no upper bound.
+// T6, CSFS_002, the default: without heartbeat failsafe has no upper bound.
 func TestT6FailsafeStaysWithoutHeartbeat(t *testing.T) {
 	h, entered := failsafe(t, cfg())
 	h.want(LPC, entered.Add(72*time.Hour), Failsafe, fs4200)
@@ -237,7 +237,8 @@ func TestT6FailsafeStaysWithoutHeartbeat(t *testing.T) {
 	}
 }
 
-// T6b, CSTransition10_001, D4 switch: leave after the duration minimum.
+// T6b, CSTransition10_001, with FAILSAFE_EXIT_AFTER_DURATION: leave after the
+// duration minimum.
 func TestT6bExitAfterDurationSwitch(t *testing.T) {
 	c := cfg()
 	c.ExitAfterDuration = true
@@ -314,7 +315,7 @@ func TestT11DurationExpiry(t *testing.T) {
 	}
 }
 
-// Verdict "active with duration 0": ACK, stored deactivated (facts §2).
+// Verdict "active with duration 0": ACK, stored deactivated (notes/lpc-lpp-facts.md §2).
 func TestActiveLimitWithZeroDurationIsAcceptedDeactivated(t *testing.T) {
 	h := start(t, cfg())
 	h.m.Heartbeat(at(time.Second))
@@ -342,7 +343,7 @@ func TestInvalidLimitIsDeniedButCountsAsWritten(t *testing.T) {
 	}
 }
 
-// Verdict C6: an active LPP limit without nominal max is denied.
+// An active LPP limit without nominal max is denied.
 func TestActiveLPPLimitWithoutNominalMaxIsDenied(t *testing.T) {
 	c := cfg()
 	c.ProductionNominalMax = 0
@@ -357,7 +358,7 @@ func TestActiveLPPLimitWithoutNominalMaxIsDenied(t *testing.T) {
 }
 
 // Verdicts "while controlled" (CSLimited_002) and the 65 s window from
-// unlimited_autonomous (NT_CSUnlAuto_001, C1).
+// unlimited_autonomous (NT_CSUnlAuto_001).
 func TestLimitWriteWindow(t *testing.T) {
 	h := limited(t, cfg())
 	if v := h.m.ApproveLimit(LPC, active(4000), at(91*time.Second)); !v.Accept {
@@ -412,7 +413,7 @@ func TestApproveConfig(t *testing.T) {
 	}
 }
 
-// SetFailsafe: a value written by the box applies at once in failsafe (C3).
+// SetFailsafe: a value written by the box applies at once in failsafe.
 func TestSetFailsafeAppliesInFailsafe(t *testing.T) {
 	h := start(t, cfg())
 	h.m.SetFailsafe(3800, nil, 3*time.Hour, at(time.Second))
@@ -420,7 +421,7 @@ func TestSetFailsafeAppliesInFailsafe(t *testing.T) {
 	h.want(LPP, at(time.Second), Init, none)
 }
 
-// D8: the test limit only tightens and ends by itself.
+// The test limit only tightens and ends by itself.
 func TestTestLimitOnlyTightens(t *testing.T) {
 	h := limited(t, cfg())
 	h.m.SetTestLimit(LPC, 6000, at(time.Minute), at(3*time.Second))
@@ -443,7 +444,7 @@ func TestNACKOutsideTheWindowDoesNotCount(t *testing.T) {
 	h.want(LPC, hb.Add(90*time.Second), UnlimitedAutonomous, none)
 }
 
-// The C6 NACK counts as written like an invalid one (evcc events.go:234-237).
+// That NACK counts as written like an invalid one (evcc events.go:234-237).
 func TestNoNominalMaxNACKCountsAsWritten(t *testing.T) {
 	c := cfg()
 	c.ProductionNominalMax = 0
@@ -453,7 +454,7 @@ func TestNoNominalMaxNACKCountsAsWritten(t *testing.T) {
 	h.want(LPP, at(2*time.Second), UnlimitedControlled, none)
 }
 
-// F8: an active LPP limit with duration 0 is a deactivation and accepted
+// An active LPP limit with duration 0 is a deactivation and accepted
 // without a nominal max.
 func TestLPPZeroDurationAcceptedWithoutNominalMax(t *testing.T) {
 	c := cfg()
@@ -477,7 +478,7 @@ func TestLPPLimitNotAppliedWithoutNominalMax(t *testing.T) {
 	h.want(LPP, at(2*time.Second), UnlimitedControlled, none)
 }
 
-// F7: invalid failsafe values change nothing.
+// Invalid failsafe values change nothing.
 func TestSetFailsafeRefusesInvalidValues(t *testing.T) {
 	h := start(t, cfg())
 	for _, tc := range []struct {
@@ -492,7 +493,7 @@ func TestSetFailsafeRefusesInvalidValues(t *testing.T) {
 	h.want(LPC, at(time.Second), Init, fs4200)
 }
 
-// F6: the test limit tightens below the failsafe limit, never above it.
+// The test limit tightens below the failsafe limit, never above it.
 func TestTestLimitInFailsafe(t *testing.T) {
 	h := start(t, cfg())
 	h.m.SetTestLimit(LPC, 1000, at(time.Minute), t0)

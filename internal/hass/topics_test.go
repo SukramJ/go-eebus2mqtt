@@ -5,9 +5,8 @@ package hass
 
 import "testing"
 
-// The topic golden of plan §6: the strings evcc.yaml and Home Assistant
-// are configured with, written out so a change in go-hamqtt or here turns
-// red.
+// The topic golden: the strings evcc.yaml and Home Assistant are configured
+// with, written out so a change in go-hamqtt or here turns red.
 func TestTopicGolden(t *testing.T) {
 	t.Parallel()
 	const own = "0123456789abcdef0123456789abcdef01234567"

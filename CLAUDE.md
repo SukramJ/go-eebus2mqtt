@@ -15,9 +15,7 @@ the grid operator's control box (the box is the *Energy Guard*), the
 failsafe) and publishes the *effective* limit — for Home Assistant and for
 evcc's `hems: type: custom`. It replaces evcc's own `hems: type: eebus`.
 
-**Status** (2026-12-22): slices S1–S13 and S10b are done (S14 and the 0.1.0 release are open).
-The plan and its slices S1–S14 are in [`notes/2026-12-21-plan.md`](notes/2026-12-21-plan.md); the
-library choice is enbility eebus-go / ship-go / spine-go, each pinned to a
+**Libraries**: the choice is enbility eebus-go / ship-go / spine-go, each pinned to a
 SukramJ fork that is the upstream tag plus fixes, per [`notes/fork-diff-facts.md`](notes/fork-diff-facts.md).
 
 ## Key Characteristics
@@ -27,14 +25,16 @@ SukramJ fork that is the upstream tag plus fixes, per [`notes/fork-diff-facts.md
 - **License**: MIT ([LICENSE](./LICENSE)); every Go source file starts with:
   ```go
   // SPDX-License-Identifier: MIT
-  // Copyright (C) 2026 SukramJ
+  // Copyright (C) 2026 The go-eebus2mqtt Authors.
   ```
+  A file with portions of another project names it on the second line
+  ([`docs/provenance.md`](docs/provenance.md)); `script/headercheck` holds it.
 - **Deployment**: a static binary (`CGO_ENABLED=0`), a Docker image
   (distroless runtime) and a Home Assistant add-on (`addon/`).
 - **Dependencies** are added deliberately; `make licenses` rejects
   forbidden, restricted and reciprocal (GPL/AGPL/LGPL/MPL) licenses.
-- **Environment**: settings are read from `EEBUS_*` variables
-  (so far only `EEBUS_DEBUG`); the add-on's `script/run.sh` maps its
+- **Environment**: settings are read from `EEBUS_*` variables;
+  the add-on's `script/run.sh` maps its
   options onto them.
 
 ## Reference facts
@@ -114,10 +114,10 @@ is Fable's. CPU-bound fan-out is sized from the host and pinned
 
 ```
 cmd/eebus2mqtt/        daemon entry point (main.go)
-notes/                 plan (YYYY-MM-DD-topic.md) and fact notes (*-facts.md)
+notes/                 fact notes: specifications, forks, test ids
 spec/                  EEBus specifications — local only, git-ignored, never published
 .claude/agents/        impl, guard, sweep, hunt (adapted from go-mtec2mqtt)
-docs/                  evcc.md, grid-meter.md, commissioning.md, rehearsal.md
+docs/                  evcc.md, grid-meter.md, commissioning.md, rehearsal.md, state-machine.md, provenance.md
 internal/cs/           §14a state machine (LPC, LPP) with its journal of changes
 internal/eebus/        eeBUS service, controller, library logger; eebustest/ holds the fake control box and the replayer
 internal/coordinator/  MQTT: status topics, commands, evcc guards, grid meter input
@@ -131,7 +131,7 @@ internal/config/, identity/, trust/, failsafe/   configuration; certificate and 
 internal/version/      build-info package (Version/Commit/BuildDate, set via ldflags)
 test/e2e/              the whole chain in containers: controlbox simulator, bridge, mosquitto, evcc; the add-on's image (addon.yaml)
 addon/                 Home Assistant add-on packaging (Dockerfile, config.yaml, DOCS.md, CHANGELOG.md)
-script/                run.sh (add-on entrypoint), extract-release-notes.sh
+script/                run.sh (add-on entrypoint), extract-release-notes.sh, headercheck/ (heads, notices, labels)
 .github/workflows/     ci.yml, codeql.yml, docker-build-push.yml, addon-image.yml, release-on-tag.yml, dependabot-auto-merge.yml, issue-guard.yml
 ```
 
@@ -149,7 +149,7 @@ make fuzz           # every fuzz target for FUZZTIME (10s)
 make vet / fmt / fmt-check / lint
 make vuln           # govulncheck ./...
 make licenses       # go-licenses check
-make check          # vet + fmt-check + lint + test — the pre-commit/pre-push gate
+make check          # vet + fmt-check + lint + test — the local gate; no hook runs it
 make version-check  # internal/version, addon/config.yaml and changelog.md agree
 make release        # cross-compile archives into dist/
 make setup          # install tooling + git hooks

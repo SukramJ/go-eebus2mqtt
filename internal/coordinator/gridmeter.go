@@ -19,7 +19,7 @@ import (
 )
 
 // gridInput is one input topic of the grid meter the bridge serves to the
-// box (notes/s9b-guard-spec.md §4).
+// box.
 type gridInput struct {
 	topic   string
 	key     string // eebus.Meter… key
@@ -42,7 +42,7 @@ func gridInputs(cfg *config.Config) []gridInput {
 	all := []gridInput{
 		{cfg.GridPowerTopic, eebus.MeterPower, power},
 		{cfg.GridEnergyTopic, eebus.MeterEnergyConsumed, func(v float64) float64 { return v * wh }},
-		// a counter that arrives negative is taken by magnitude (E9)
+		// a counter that arrives negative is taken by magnitude
 		{cfg.GridReturnEnergyTopic, eebus.MeterEnergyFeedIn, func(v float64) float64 { return -math.Abs(v) * wh }},
 		{cfg.GridCurrentL1Topic, eebus.MeterCurrentL1, same},
 		{cfg.GridCurrentL2Topic, eebus.MeterCurrentL2, same},

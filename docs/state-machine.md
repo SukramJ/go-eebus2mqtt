@@ -1,0 +1,85 @@
+# The state machine
+
+`internal/cs` decides which limit is in force. It holds one state per use case,
+LPC (consumption) and LPP (feed-in), and one heartbeat for both. It has no
+clock and no I/O: every input carries its time, and the caller wakes the
+machine at the next deadline it names.
+
+The rules follow evcc's `hems/eebus` at `f8b532c8a` unless a row says
+otherwise. [notes/lpc-lpp-facts.md](../notes/lpc-lpp-facts.md) §5 holds evcc's
+source lines and our reading of the EEBus specifications for each of them. The
+specifications are © EEBus Initiative e.V. and not part of this repository; a
+requirement or test id in a row is where to look there.
+
+## States
+
+| State | Limit in force |
+| --- | --- |
+| `init` | the failsafe limit |
+| `limited` | the box's limit |
+| `unlimited_controlled` | none |
+| `failsafe` | the failsafe limit |
+| `unlimited_autonomous` | none |
+
+A test limit applies in every state, but only while it is stricter than what is
+in force. For LPP without a failsafe feed-in limit, `init` and `failsafe`
+limit nothing.
+
+## Transitions
+
+The names of the rows are what the column `reason` of the
+[limitation log](commissioning.md) carries.
+
+| Row | From | Condition | To | Also |
+| --- | --- | --- | --- | --- |
+| T1 | — | start of the process | `init` | |
+| T2 | `init`, `failsafe` | a heartbeat, and after it a limit of this use case | `limited` or `unlimited_controlled` | the received limit applies |
+| T3 | `init` | 120 s without T2 | `unlimited_autonomous` | the stored limit is stated deactivated |
+| T4 | `limited`, `unlimited_controlled` | no heartbeat for 120 s | `failsafe` | the stored limit is stated deactivated |
+| T5 | `failsafe` | the heartbeat is back for 120 s, no limit came | `unlimited_autonomous` | the failsafe duration minimum does not hold this up ([LPC-921] permits it) |
+| T6 | `failsafe` | the heartbeat is missing | stays | no upper bound |
+| T6b | `failsafe` | only with `FAILSAFE_EXIT_AFTER_DURATION`: the failsafe duration minimum is over, the heartbeat still missing | `unlimited_autonomous` | not in evcc; [LPC-922] permits it |
+| T6c | `failsafe` | the failsafe duration minimum is not over, the heartbeat missing | stays | with either setting |
+| T7 | `unlimited_autonomous` | a heartbeat, and after it a limit of this use case | `limited` or `unlimited_controlled` | |
+| T8 | `unlimited_autonomous` | the heartbeat is missing | stays | |
+| T9 | `unlimited_controlled` | the stored limit is active | `limited` | |
+| T10 | `limited` | the stored limit is inactive | `unlimited_controlled` | |
+| T11 | `limited` | the duration of the limit is over | `unlimited_controlled` | every received limit restarts the duration; the limit is stated deactivated |
+
+Losing or regaining the connection is no input. Only a start of the process
+leads to `init`.
+
+## Answers to the box
+
+| Write | Answer |
+| --- | --- |
+| a limit below 0 (feed-in: above 0 on the wire), NaN or infinite | refused; if it would have been evaluated it counts as a received limit for T2 and T7 |
+| an active feed-in limit while `PRODUCTION_NOMINAL_MAX` is 0 | refused; counts like the row above |
+| a limit in `limited` or `unlimited_controlled` | accepted |
+| a limit in another state, at most 65 s after a heartbeat | accepted |
+| a limit in another state otherwise | refused: no preceding heartbeat |
+| an active limit with a duration of 0 | accepted, stored as deactivated |
+| failsafe values without a heartbeat, or while the use case is not in `limited` or `unlimited_controlled` | refused |
+| a failsafe limit below 0 | refused |
+| a failsafe duration minimum outside 2 h … 24 h | refused; above 24 h the bridge sets its own value to 24 h |
+| other failsafe values | accepted and stored for the next start |
+
+A refused write never changes the stored limit.
+
+## Where the bridge differs
+
+- **65 s instead of 60 s.** The specification evaluates a limit up to 60 s
+  after a heartbeat. The bridge keeps evcc's 65 s: a box that writes at the end
+  of its 60 s must not be turned away because the two arrive on different
+  paths.
+- **No limit is `0`, not the contractual maximum.** evcc would treat a
+  published maximum as a limit that never ends.
+- **Failsafe values the box wrote survive a restart** and win over the
+  configured ones. evcc keeps them in memory only.
+- **Timer rules fire at their deadline.** evcc evaluates them on a loop of
+  10 s, so T4 can come up to 10 s late there.
+- **`CONTRACTUAL_CONSUMPTION_NOMINAL_MAX` is required** and always stated to
+  the box. evcc states it only when it is configured.
+- **A feed-in limit without `PRODUCTION_NOMINAL_MAX` is refused**, as in evcc,
+  although the specification does not name this reason: the bridge could not
+  give evcc a share of an unknown power.

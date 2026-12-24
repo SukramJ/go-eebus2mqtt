@@ -3,7 +3,7 @@
 
 // Package e2e runs the whole chain in containers: andig/controlbox, a
 // control box simulator on the unpatched upstream eeBUS libraries, the
-// bridge's own image, mosquitto and evcc (plan §8 c, slice S12).
+// bridge's own image, mosquitto and evcc.
 //
 // It needs Docker and several minutes and is not part of `make check`:
 // `make e2e` runs the check, `make e2e-up` leaves the paired set-up running

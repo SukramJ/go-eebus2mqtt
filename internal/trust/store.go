@@ -3,7 +3,7 @@
 
 // Package trust is the bridge's trust store: the control boxes it trusts,
 // the SHIP Pairing Service secret and the pairing replay ring buffer, kept
-// in <DATA_DIR>/trust.json (notes/s7-s8-guard-spec.md §2).
+// in <DATA_DIR>/trust.json.
 //
 // The store fails closed: a file that cannot be read or parsed is an
 // error, never an empty store — an empty store would mint a new secret
@@ -30,7 +30,7 @@ import (
 )
 
 // Sources of a stored identity. REMOTE_SKI is "configured" and never
-// stored (owner decision D6).
+// stored.
 const (
 	SourceConfigured     = "configured"
 	SourceManual         = "manual"          // SKI typed on the pairing page
@@ -208,7 +208,7 @@ func (s *Store) SaveRingBuffer(entries []shipapi.DigestEntry, nextIndex int) err
 // save writes the file atomically with mode 0600; callers hold mu (or own s).
 func (s *Store) save() error {
 	// The secret belongs in this 0600 file; it is the store's purpose.
-	b, err := json.MarshalIndent(s.f, "", "  ") // #nosec G117 -- the pairing secret is persisted on purpose (spec §2)
+	b, err := json.MarshalIndent(s.f, "", "  ") // #nosec G117 -- the pairing secret is persisted on purpose
 	if err != nil {
 		return fmt.Errorf("trust: encode: %w", err)
 	}

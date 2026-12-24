@@ -3,7 +3,7 @@
 
 // Package limitlog keeps the limitation log: one CSV row per change of the
 // limit in force and per verdict on a write of the control box, in one file
-// per month (notes/s10-guard-spec.md §3).
+// per month.
 //
 // The log is append-only. No row is ever rewritten; retention deletes whole
 // files. A single goroutine writes, so [Log.Append] never waits for the disk.
@@ -37,7 +37,7 @@ const (
 )
 
 // BasisMQTT is the basis of a limit the bridge accepted because it is
-// published on MQTT (plan R2 (a)).
+// published on MQTT.
 const BasisMQTT = "mqtt"
 
 // MinRetention is the floor of [Options.Retention]. It repeats the bound of

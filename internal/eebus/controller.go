@@ -39,7 +39,7 @@ type ControllerOptions struct {
 	Service *Service
 	Store   FailsafeStore
 	// Preset are the configured failsafe values; a value the box wrote
-	// earlier (Store) wins (plan C3).
+	// earlier (Store) wins.
 	Preset failsafe.Values
 	// ConsumptionNominalMax is CONTRACTUAL_CONSUMPTION_NOMINAL_MAX,
 	// ProductionNominalMax PRODUCTION_NOMINAL_MAX, both W.
@@ -56,8 +56,7 @@ type ControllerOptions struct {
 
 // Controller is the bridge's Controllable System for LPC and LPP: it feeds
 // the eeBUS events into the state machine (internal/cs), answers the box's
-// writes with the machine's verdicts and states deactivated limits back
-// (notes/s5-s6-guard-spec.md §1).
+// writes with the machine's verdicts and states deactivated limits back.
 type Controller struct {
 	svc      *Service
 	store    FailsafeStore
@@ -95,7 +94,7 @@ type Controller struct {
 	boxMu sync.Mutex
 	box   BoxState
 	grid  Grid // the box's grid connection point (MGCP)
-	unit  Grid // a monitored unit of the box's device (MPC, D3)
+	unit  Grid // a monitored unit of the box's device (MPC)
 
 	wake chan struct{}
 
@@ -115,9 +114,8 @@ type Controller struct {
 	inflight sync.WaitGroup
 }
 
-// NewController sets the use cases up and states the bridge's values to
-// the box, in the order of notes/s5-s6-guard-spec.md §1. A store that
-// cannot be read is a start-up error.
+// NewController sets the use cases up and states the bridge's values to the
+// box. A store that cannot be read is a start-up error.
 func NewController(opts ControllerOptions) (*Controller, error) {
 	if opts.Service == nil || opts.Store == nil {
 		return nil, errors.New("eebus: controller needs a service and a store")
@@ -165,7 +163,7 @@ func NewController(opts ControllerOptions) (*Controller, error) {
 		ExitAfterDuration:    opts.ExitAfterDuration,
 	}, c.now())
 
-	// eebus-go: usecases/cs/lpc/usecase.go:43, cs/lpp/usecase.go:43
+	// eebus-go: usecases/cs/lpc/usecase.go:43, cs/lpp/usecase.go:44
 	c.lpc = lpc.NewLPC(c.entity, c.onEvent)
 	if err := c.svc.AddUseCase(c.lpc); err != nil {
 		return nil, fmt.Errorf("eebus: add LPC: %w", err)
@@ -174,8 +172,8 @@ func NewController(opts ControllerOptions) (*Controller, error) {
 	if err := c.svc.AddUseCase(c.lpp); err != nil {
 		return nil, fmt.Errorf("eebus: add LPP: %w", err)
 	}
-	// The Monitoring Appliance on the same entity (plan D6), with its own
-	// callback (eebus-go: usecases/ma/mgcp/usecase.go:24, ma/mpc/usecase.go:24).
+	// The Monitoring Appliance on the same entity, with its own callback
+	// (eebus-go: usecases/ma/mgcp/usecase.go:24, ma/mpc/usecase.go:24).
 	c.gridRd.log = c.log
 	c.mgcp = mgcp.NewMGCP(c.entity, c.onGridEvent)
 	if err := c.svc.AddUseCase(c.mgcp); err != nil {
@@ -197,8 +195,9 @@ func NewController(opts ControllerOptions) (*Controller, error) {
 	}
 
 	// State the values; the library starts all of them at 0 (eebus-go:
-	// usecases/cs/lpc/usecase.go:309-339). The nominal max always (C5;
-	// cs/lpc/public.go:364; evcc: hems/eebus/eebus.go:184).
+	// usecases/cs/lpc/usecase.go:309-339). The nominal max is always
+	// stated; evcc states the one for consumption only when it is configured
+	// (hems/eebus/eebus.go:170-186).
 	steps := []struct {
 		name string
 		fn   func() error
@@ -269,7 +268,7 @@ func (c *Controller) Grid() Grid {
 }
 
 // MonitoredUnit is the snapshot of a monitored unit on the box's device
-// (MPC). It is read and tested only; no topic carries it (D3).
+// (MPC). It is read and tested only; no topic carries it.
 func (c *Controller) MonitoredUnit() Grid {
 	c.boxMu.Lock()
 	defer c.boxMu.Unlock()
@@ -322,7 +321,7 @@ func (c *Controller) OnLimitChange(f func(LimitChange)) {
 	c.notify()
 }
 
-// SetTestLimit sets a simulated limit for ttl (plan D8); see
+// SetTestLimit sets a simulated limit for ttl; see
 // cs.Machine.SetTestLimit.
 func (c *Controller) SetTestLimit(k cs.Kind, w float64, ttl time.Duration) bool {
 	now := c.now()
@@ -351,8 +350,7 @@ func (c *Controller) Step(now time.Time) {
 
 // Run ticks the machine at its next deadline, at most StateInterval apart,
 // and after every event, until ctx ends. The loop lives here, not in the
-// coordinator, because the statement must follow each tick
-// (notes/s5-s6-guard-spec.md §1, deviation from plan §3).
+// coordinator, because the statement must follow each tick.
 func (c *Controller) Run(ctx context.Context) error {
 	if c.gcp != nil {
 		var wg sync.WaitGroup

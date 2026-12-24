@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 The go-eebus2mqtt Authors.
+// Copyright (C) 2026 The go-eebus2mqtt Authors. Portions derived from evcc, Copyright evcc.io (andig, naltatis, premultiply), MIT.
 
 package eebustest
 
@@ -18,12 +18,12 @@ import (
 	"github.com/enbility/spine-go/util"
 )
 
-// The grid connection point and the monitored unit of the fake box
-// (notes/s9-guard-spec.md §4, F6). Each lives on its own entity of a type
-// the Monitoring Appliance accepts (eebus-go v0.8.0:
-// usecases/ma/mgcp/usecase.go:26-29, usecases/ma/mpc/usecase.go:25-33),
-// created after the pattern of evcc f8b532c8a: server/eebus/gcp.go:79-101.
-// Every value is one the test chooses; none is device data.
+// The grid connection point and the monitored unit of the fake box. Each lives
+// on its own entity of a type the Monitoring Appliance accepts (eebus-go
+// v0.8.0: usecases/ma/mgcp/usecase.go:26-29,
+// usecases/ma/mpc/usecase.go:25-33), created after the pattern of evcc
+// f8b532c8a: server/eebus/gcp.go:79-101. Every value is one the test chooses;
+// none is device data.
 
 // GridOptions shape the box's grid connection point, an entity of type
 // GridConnectionPointOfPremises running eebus-go usecases/gcp/mgcp. The

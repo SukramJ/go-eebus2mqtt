@@ -82,10 +82,10 @@ PRODUCTION_NOMINAL_MAX: 0 # Installed generator power; 0 (default) = active LPP 
 
 # Failsafe / timing
 FAILSAFE_DURATION_MINIMUM: 2h # Failsafe duration minimum, 2h..24h
-FAILSAFE_EXIT_AFTER_DURATION: false # Plan decision D4
+FAILSAFE_EXIT_AFTER_DURATION: false # true: leave failsafe after the minimum without a heartbeat
 HEARTBEAT_TIMEOUT: 4s # Local heartbeat timeout, > 2s and <= 60s
 STATE_INTERVAL: 10s # State-machine tick, > 0
-TEST_LIMIT_TTL: 15m # Plan decision D8, > 0
+TEST_LIMIT_TTL: 15m # A test limit ends by itself after this time, > 0
 LIMIT_LOG_RETENTION: 26280h # Limitation log retention (3 years), >= 17520h (2 years)
 
 # Grid meter for the control box (optional). The control box may ask the home

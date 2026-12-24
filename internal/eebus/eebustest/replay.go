@@ -23,9 +23,8 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/trace"
 )
 
-// Recorder keeps the messages of a pipe as spine records of the trace
-// format (notes/s11-guard-spec.md §6.2): recv for box → bridge, send for
-// bridge → box, both under the box's SKI.
+// Recorder keeps the messages of a pipe as spine records of the trace format:
+// recv for box → bridge, send for bridge → box, both under the box's SKI.
 type Recorder struct {
 	now func() time.Time
 	ski string
@@ -85,12 +84,12 @@ type ReplayOptions struct {
 	AfterRecord   func(n int) error
 }
 
-// Replay feeds the recv records of one connection to the bridge as SHIP
-// would (notes/s11-guard-spec.md §6): it sets the clock to the record's
-// time, stepping the timer rules on the way, waits for the request a
-// recorded answer refers to and rewrites the reference to this run's
-// message counter. It refuses a trace with a gap or a withheld message, and
-// fails when the bridge refuses what it accepted in the recording.
+// Replay feeds the recv records of one connection to the bridge as SHIP would:
+// it sets the clock to the record's time, stepping the timer rules on the way,
+// waits for the request a recorded answer refers to and rewrites the reference
+// to this run's message counter. It refuses a trace with a gap or a withheld
+// message, and fails when the bridge refuses what it accepted in the
+// recording.
 func Replay(o ReplayOptions) error {
 	payloads, err := replayable(o.Records)
 	if err != nil {

@@ -11,8 +11,7 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
 )
 
-// What the trace keeps of a SHIP message (notes/s10-guard-spec.md §6). The
-// secret and the PIN are invented.
+// What the trace keeps of a SHIP message. The secret and the PIN are invented.
 func TestWithhold(t *testing.T) {
 	secret := []byte("\xde\xad\xbe\xef\x01\x23\x45\x67\x89\xab\xcd\xef\xfe\xdc\xba\x98")
 	lower := hex.EncodeToString(secret)

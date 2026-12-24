@@ -20,7 +20,7 @@ func (r *rig) records() []eebus.VerdictRecord {
 }
 
 // The record of a verdict names the writer and what was in force when the
-// write was answered (notes/s10-guard-spec.md §3).
+// write was answered.
 func TestVerdictRecord_SKIAndState(t *testing.T) {
 	r := newRig(t, rigOptions{})
 	r.write(cs.LPC, limitWrite(cs.LPC, 6000, true, nil))

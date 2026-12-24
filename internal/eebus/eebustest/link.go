@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 The go-eebus2mqtt Authors.
+// Copyright (C) 2026 The go-eebus2mqtt Authors. Portions derived from evcc, Copyright evcc.io (andig, naltatis, premultiply), MIT.
 
 package eebustest
 
@@ -136,11 +136,11 @@ func Record(r *Recorder) LinkOption {
 	}
 }
 
-// LinkPipe connects two devices without SHIP: each device sets up the other
-// as a remote device (spine-go: api/device.go:27) and its writer feeds the
-// other side's reader, the pattern of internal/eebus/spinefix_test.go and
-// eebus-go v0.8.0 integration_tests/helper_test.go:28 (notes/s5-s6-guard-spec.md §2).
-// skiA and skiB are the SKIs of a and b.
+// LinkPipe connects two devices without SHIP: each device sets up the other as
+// a remote device (spine-go: api/device.go:27) and its writer feeds the other
+// side's reader, the pattern of internal/eebus/spinefix_test.go and eebus-go
+// v0.8.0 integration_tests/helper_test.go:28. skiA and skiB are the SKIs of a
+// and b.
 func LinkPipe(a spineapi.DeviceLocalInterface, skiA string, b spineapi.DeviceLocalInterface, skiB string, opts ...LinkOption) *Link {
 	l := &Link{a: a, b: b, skiA: skiA, skiB: skiB, aToB: newPipe(), bToA: newPipe()}
 	for _, o := range opts {
@@ -186,7 +186,7 @@ func FreePort(tb testing.TB) int {
 // start, each trusts the other's SKI and the hub dials from mDNS (evcc
 // f8b532c8a: server/eebus/test/controlbox.go:37-47). It needs working
 // multicast; real SHIP without mDNS is not performable — missing: a public
-// way to inject an mDNS provider or dial an address (notes/s5-s6-guard-spec.md §2).
+// way to inject an mDNS provider or dial an address.
 func LinkSHIP(tb testing.TB, bridge *eebus.Service, box *Box) {
 	tb.Helper()
 	if err := bridge.Start(); err != nil {

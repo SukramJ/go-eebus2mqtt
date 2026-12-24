@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 The go-eebus2mqtt Authors.
+// Copyright (C) 2026 The go-eebus2mqtt Authors. Portions derived from eebus-go, Copyright 2022 Andreas Linde & Timo Vogel, Copyright 2023-2024 Andreas Linde, MIT.
 
 package eebus
 
@@ -13,8 +13,8 @@ import (
 	"github.com/enbility/spine-go/model"
 )
 
-// Raw keys of the grid connection point (plan §6, notes/s9-guard-spec.md §6
-// D6) and of a monitored unit (MPC, adapter only: D3).
+// Raw keys of the grid connection point and of a monitored unit (MPC, read by
+// the adapter, not published).
 const (
 	GridPower                 = "power"
 	GridPowerLimitationFactor = "power_limitation_factor"
@@ -42,7 +42,7 @@ type Grid map[string]GridValue
 
 // measurementSpec is one measurement the Monitoring Appliance reads. The
 // units are the ones the MA tables fix (MGCP TS V1.0.0 §3.2.1.3; MPC TS
-// V1.0.0 §3.2.1.3, our reading via notes/s9-guard-spec.md §2).
+// V1.0.0 §3.2.1.3, our reading).
 type measurementSpec struct {
 	key   string
 	mtype model.MeasurementTypeType
@@ -76,14 +76,14 @@ var mpcMeasurements = []measurementSpec{
 	{GridFrequency, model.MeasurementTypeTypeFrequency, model.ScopeTypeTypeACFrequency, model.UnitOfMeasurementTypeHz, false, false},
 }
 
-// gridReader reads snapshots item by item (D5): one invalid phase hides
-// only itself, unlike the library's group getters
-// (eebus-go v0.8.0: usecases/internal/measurement.go:79-83).
+// gridReader reads snapshots item by item: one invalid phase hides only
+// itself, unlike the library's group getters (eebus-go v0.8.0:
+// usecases/internal/measurement.go:79-83).
 type gridReader struct {
 	log *slog.Logger
 
 	mu     sync.Mutex
-	warned map[string]bool // one warning per key and cause (D4, D7)
+	warned map[string]bool // one warning per key and cause
 }
 
 func (g *gridReader) warnOnce(key, cause string, attrs ...any) {
@@ -152,7 +152,7 @@ func (g *gridReader) readMeasurement(out Grid, meas *client.Measurement, ec *cli
 			}
 			key += suffix
 		}
-		// D4: a unit other than the table's, or none, is not published
+		// A unit other than the table's, or none, is not published
 		if d.Unit == nil || *d.Unit != s.unit {
 			unit := "none"
 			if d.Unit != nil {
@@ -167,8 +167,8 @@ func (g *gridReader) readMeasurement(out Grid, meas *client.Measurement, ec *cli
 		}
 		v := GridValue{Offered: true}
 		if data, err := meas.GetDataForId(*d.MeasurementId); err == nil && data != nil && data.Value != nil {
-			// "A client SHALL always consider the content of valueState, if
-			// set." (MGCP TS V1.0.0 §3.1.8.1); absent counts as normal.
+			// A value state decides whether the value counts; without one the
+			// value is normal (MGCP TS V1.0.0 §3.1.8.1, our reading).
 			// The state is the stored item's, not a notify's (SPINE IG
 			// §3.3, notes/lpc-lpp-facts.md §1).
 			if data.ValueState == nil || *data.ValueState == model.MeasurementValueStateTypeNormal {
@@ -177,7 +177,7 @@ func (g *gridReader) readMeasurement(out Grid, meas *client.Measurement, ec *cli
 		}
 		// The feed-in energy is negative on the wire ([MGCP-001], MGCP TS
 		// V1.0.0 §2.6.1, our reading); a positive one is still published,
-		// by magnitude for evcc, with one warning (D7).
+		// by magnitude for evcc, with one warning.
 		if s.key == GridEnergyFeedIn && v.Valid && v.Value > 0 {
 			g.warnOnce(key, "sign", slog.Float64("value", v.Value))
 		}
@@ -238,7 +238,7 @@ func phaseSuffix(p *model.ElectricalConnectionParameterDescriptionDataType) (str
 }
 
 // readFactor reads the PV feed-in limitation factor, a scaled number with
-// unit pct, 0…100 (MGCP TS V1.0.0 Table 14, our reading; D9). It carries no
+// unit pct, 0…100 (MGCP TS V1.0.0 Table 14, our reading). It carries no
 // value state.
 func (g *gridReader) readFactor(out Grid, local spineapi.EntityLocalInterface, remote spineapi.EntityRemoteInterface) {
 	dc, err := client.NewDeviceConfiguration(local, remote)

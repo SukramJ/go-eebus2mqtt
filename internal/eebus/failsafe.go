@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 The go-eebus2mqtt Authors.
+// Copyright (C) 2026 The go-eebus2mqtt Authors. Portions derived from evcc, Copyright evcc.io (andig, naltatis, premultiply), MIT.
 
 package eebus
 
@@ -22,7 +22,7 @@ const (
 // takeOverFailsafe takes a failsafe value the box wrote: read the getter
 // (eebus-go: usecases/cs/lpc/public.go:166, :215; cs/lpp/public.go:168),
 // drop an invalid value (evcc f8b532c8a: hems/eebus/events.go:363-423),
-// persist it (plan C3) and hand the machine all three values in force.
+// persist it and hand the machine all three values in force.
 func (c *Controller) takeOverFailsafe(key failsafeKey) {
 	c.fsMu.Lock()
 	defer c.fsMu.Unlock()

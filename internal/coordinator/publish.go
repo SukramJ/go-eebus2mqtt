@@ -17,9 +17,9 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/hass"
 )
 
-// publishAll publishes one snapshot of every status item of plan §6. The
-// state plane deduplicates on the value, so an unchanged item costs
-// nothing on the wire (go-keba2mqtt: internal/coordinator/poll.go:192-202).
+// publishAll publishes one snapshot of every status item. The state plane
+// deduplicates on the value, so an unchanged item costs nothing on the wire
+// (go-keba2mqtt: internal/coordinator/poll.go).
 func (c *Coordinator) publishAll(ctx context.Context) {
 	c.pubMu.Lock()
 	defer c.pubMu.Unlock()
@@ -62,8 +62,8 @@ func (c *Coordinator) publishAll(ctx context.Context) {
 			{hass.KeySerial, box.Serial},
 			{hass.KeyShipID, box.ShipID},
 		} {
-			// "as announced by the box, if it does" (plan §6): an empty
-			// string is not announced.
+			// "as announced by the box, if it does": an empty string is not
+			// announced.
 			if s, ok := it.val.(string); ok && s == "" {
 				continue
 			}
@@ -76,8 +76,7 @@ func (c *Coordinator) publishAll(ctx context.Context) {
 		c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupGCP, hass.KeyState), string(s.State))
 		c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupGCP, hass.KeyReader), s.Reader)
 	}
-	// The evcc profile is always on (owner, 2026-12-21; plan §5): its
-	// topics exist from the first start.
+	// The evcc profile is always on: its topics exist from the first start.
 	row := evcc.Derive(lpc.Effective, lpp.Effective, c.deps.Cfg.ProductionNominalMax)
 	for _, k := range hemsOrder(row) {
 		c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupEVCCHEMS, k), row[k])
@@ -109,7 +108,7 @@ func (c *Coordinator) csItems(now time.Time, lpc, lpp cs.Status, paired bool) []
 		{hass.KeyHeartbeatLast, timestamp(hb)},
 		{hass.KeyFailsafeDurationMinimum, lpc.Duration.Seconds()},
 		{hass.KeyTestLimitActive, lpc.TestLimit != nil || lpp.TestLimit != nil},
-		// The state of the two HA number entities (S7 D2): W, 0 = none.
+		// The state of the two HA number entities: W, 0 = none.
 		{hass.KeyTestLimit, testLimit(lpc)},
 		{hass.KeyTestLimitLPP, testLimit(lpp)},
 		{hass.KeyTrace, c.deps.Trace != nil && c.deps.Trace.Enabled()},
@@ -168,7 +167,7 @@ func (c *Coordinator) useCaseItems(st, lpc, lpp *cs.Status) []item {
 }
 
 // failsafeRow is what evcc must read when the bridge is gone: the
-// failsafe values in force (configured or written by the box, C3).
+// failsafe values in force (configured or written by the box).
 func (c *Coordinator) failsafeRow(lpc, lpp cs.Status) map[string]any {
 	consumption := c.deps.Cfg.FailsafeConsumptionActivePowerLimit
 	if lpc.Failsafe != nil {

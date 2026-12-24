@@ -14,8 +14,8 @@ import (
 	"unicode/utf8"
 )
 
-// The golden file is the contract its readers rely on: every record form of
-// notes/s10-guard-spec.md §5 the daemon writes, produced by the recorder.
+// The golden file is the contract its readers rely on: every record form
+// the daemon writes, produced by the recorder.
 func TestFormat_Golden(t *testing.T) {
 	const bridge, box = "00112233445566778899aabbccddeeff00112233", "ffeeddccbbaa99887766554433221100ffeeddcc"
 	dir := t.TempDir()

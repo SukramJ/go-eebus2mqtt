@@ -2,8 +2,8 @@
 // Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package trace records what the eeBUS libraries log, including every SHIP
-// message, into rotated JSON Lines files (notes/s10-guard-spec.md §4), and
-// reads such files (§5). It does not import the libraries.
+// message, into rotated JSON Lines files, and reads such files. It does not
+// import the libraries.
 package trace
 
 import (

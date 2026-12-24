@@ -1,3 +1,14 @@
+# Version unreleased
+
+## Changed
+
+- The heads of the files name "The go-eebus2mqtt Authors" (`AUTHORS`), and the
+  work a file has portions of; `THIRD-PARTY-NOTICES.md` lists the works;
+  `docs/provenance.md` has the rules and `script/headercheck` checks them.
+- `docs/state-machine.md` describes the states, transitions and answers.
+- Comments and pages: statements about evcc, the libraries and this bridge
+  checked against the lines they describe, and corrected.
+
 # Version 0.1.0 (2026-12-22)
 
 First release. It has been tested against a simulated control box, not against
@@ -16,7 +27,7 @@ a real one.
   Energy Management System device.
 - **Configuration** (`internal/config`, `config-template.yaml`): flat
   YAML keys with `EEBUS_*` overrides, the family's MQTT, Home Assistant,
-  web and evcc keys and the eeBUS/§14a keys of the plan, named after evcc's
+  web and evcc keys and the eeBUS/§14a keys, named after evcc's
   where evcc has one. `CONTRACTUAL_CONSUMPTION_NOMINAL_MAX` and
   `FAILSAFE_CONSUMPTION_ACTIVE_POWER_LIMIT` are required. Keys are matched
   regardless of case; a key given twice in different case is refused.
@@ -37,7 +48,7 @@ a real one.
 - **§14a state machine** (`internal/cs`): LPC and LPP as Controllable
   System — init, limited, unlimited/controlled, failsafe,
   unlimited/autonomous — with the verdicts on limit and failsafe writes,
-  after the table in `notes/2026-12-21-plan.md` §4. Timer rules fire at
+  after the table in `docs/state-machine.md`. Timer rules fire at
   their deadline. Without heartbeat, failsafe is held at least for the
   failsafe duration minimum and, by default, until the heartbeat returns;
   with the heartbeat back but no limit it is released after 120 s, as

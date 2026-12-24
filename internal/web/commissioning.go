@@ -47,8 +47,7 @@ const (
 	monthLayout   = "2006-01"
 )
 
-// commissioning serves the commissioning page and its API
-// (notes/s10-guard-spec.md §8).
+// commissioning serves the commissioning page and its API.
 type commissioning struct {
 	d *Deps
 	access
@@ -75,7 +74,7 @@ func (c *commissioning) downloads() map[string]http.Handler {
 type commissioningView struct {
 	diag.View
 	// Locked is true when this request may not see the events, download or
-	// switch the trace (F1).
+	// switch the trace.
 	Locked bool     `json:"locked"`
 	Paired bool     `json:"paired"`
 	Months []string `json:"months"` // with a limitation log file
@@ -128,7 +127,7 @@ func (c *commissioning) handleTrace(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
-// handleLimitLog sends the stored rows, unchanged (G9).
+// handleLimitLog sends the stored rows, unchanged.
 func (c *commissioning) handleLimitLog(w http.ResponseWriter, r *http.Request) {
 	from, to := r.URL.Query().Get("from"), r.URL.Query().Get("to")
 	for _, m := range []string{from, to} {

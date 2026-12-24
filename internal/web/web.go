@@ -4,12 +4,10 @@
 // Package web is this bridge's side of go-bridgeui, the dashboard every
 // go-*2mqtt bridge embeds: an adapter presenting the controller's state as
 // go-bridgeui's Backend, and the pairing and the commissioning page with their
-// routes, served
-// through Options.Routes behind the same auth and headers
-// (notes/s7-s8-guard-spec.md §3). The server, the API, the hardening and
-// the single-page app are go-bridgeui's (v0.7.0). The construction follows
-// go-keba2mqtt's internal/web/web.go:66-83; the own page and its routes
-// follow go-daikin2mqtt's internal/web/web.go:220-254.
+// routes, served through Options.Routes behind the same auth and headers. The
+// server, the API, the hardening and the single-page app are go-bridgeui's
+// (v0.7.0). The construction follows go-keba2mqtt's internal/web/web.go; the
+// own page and its routes follow go-daikin2mqtt's internal/web/web.go.
 package web
 
 import (
@@ -31,8 +29,8 @@ import (
 )
 
 // i18nFS holds this bridge's labels, merged over go-bridgeui's built-in
-// bundles (go-keba2mqtt: internal/web/web.go:26-30). The pairing page
-// reads the merged bundle from i18n/<lang>.json too.
+// bundles (go-keba2mqtt: internal/web/web.go). The pairing page reads the
+// merged bundle from i18n/<lang>.json too.
 //
 //go:embed i18n
 var i18nFS embed.FS

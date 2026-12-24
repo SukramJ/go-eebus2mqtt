@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 The go-eebus2mqtt Authors.
+// Copyright (C) 2026 The go-eebus2mqtt Authors. Portions derived from evcc, Copyright evcc.io (andig, naltatis, premultiply), MIT.
 
 package eebus_test
 
@@ -21,11 +21,10 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/trust"
 )
 
-// The SHIP-level pairing tests of notes/s7-s8-guard-spec.md §4 (decision
-// D3): the bridge is a real eebus-go service with its trust manager, the
-// remote side the SHIP-only eebustest.ShipPeer, which dials 127.0.0.1
-// without mDNS. The bridge's own mDNS still starts (eebus-go creates its
-// provider privately, service/service.go:140-152); it is not needed for
+// The SHIP-level pairing tests: the bridge is a real eebus-go service with its
+// trust manager, the remote side the SHIP-only eebustest.ShipPeer, which dials
+// 127.0.0.1 without mDNS. The bridge's own mDNS still starts (eebus-go creates
+// its provider privately, service/service.go:140-152); it is not needed for
 // the connection.
 
 // shipBridge is one running bridge over a data directory.
@@ -157,7 +156,7 @@ func TestSHIP_UnknownSKIStaysPending(t *testing.T) {
 }
 
 // Accepting a pending request connects it, and the trust survives a
-// restart on the same DATA_DIR (plan S8 acceptance).
+// restart on the same DATA_DIR.
 func TestSHIP_AcceptPending(t *testing.T) {
 	t.Parallel()
 	peer := eebustest.NewShipPeer(t)

@@ -82,7 +82,7 @@ func limitedBox(f *fixture, ski string) {
 
 // TestDiscoveryTopicsArePublished: every state_topic of both documents is
 // published, and every command_topic is routed — its command shows up on
-// the entity's own state_topic (spec §4; publish.go, command.go).
+// the entity's own state_topic (publish.go, command.go).
 func TestDiscoveryTopicsArePublished(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, hassYAML)
@@ -131,7 +131,7 @@ func TestDiscoveryTopicsArePublished(t *testing.T) {
 }
 
 // TestDiscoveryBeforePairing: with no box the bridge document is retained
-// and no box document exists (plan §6).
+// and no box document exists.
 func TestDiscoveryBeforePairing(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, hassYAML)
@@ -152,7 +152,7 @@ func TestDiscoveryBeforePairing(t *testing.T) {
 }
 
 // TestDiscoveryRepublishOnBirth: Home Assistant's birth sends the document
-// again (go-keba2mqtt: coordinator.go:650-674).
+// again (go-keba2mqtt: internal/coordinator/coordinator.go).
 func TestDiscoveryRepublishOnBirth(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, hassYAML)
@@ -174,7 +174,7 @@ func TestDiscoveryRepublishOnBirth(t *testing.T) {
 
 // TestBoxDocumentFollowsTheBox: box A, then box B → A's document is
 // retracted (empty retained payload) and its status items evicted; B's
-// document names the bridge as via_device (spec §1).
+// document names the bridge as via_device.
 func TestBoxDocumentFollowsTheBox(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, hassYAML)
@@ -195,7 +195,7 @@ func TestBoxDocumentFollowsTheBox(t *testing.T) {
 }
 
 // TestBoxDocumentFromTrustedSKI: a trusted SKI without a linked box gets
-// the box document, named "EEBus control box" (owner, 2026-12-21).
+// the box document, named "EEBus control box".
 func TestBoxDocumentFromTrustedSKI(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, hassYAML)

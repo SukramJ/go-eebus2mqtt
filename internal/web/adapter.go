@@ -26,9 +26,9 @@ const (
 	tableBoxes = "boxes"
 )
 
-// Entry keys are the group and the key of the published topic, as the
-// Home Assistant entity keys of S7 (notes/s7-s8-guard-spec.md §1); the
-// writable items read their value from the entry of the same key.
+// Entry keys are the group and the key of the published topic, as the Home
+// Assistant entity keys; the writable items read their value from the entry of
+// the same key.
 var (
 	itemTestLimit    = groupCS + "_" + hass.CmdTestLimit
 	itemTestLimitLPP = groupCS + "_" + hass.CmdTestLimitLPP
@@ -119,7 +119,7 @@ func (a *adapter) Snapshot() bridgeui.Snapshot {
 	return bridgeui.Snapshot{Devices: []bridgeui.Device{dev}}
 }
 
-// boxes is the table of trusted boxes; more than one is allowed (D8), the
+// boxes is the table of trusted boxes; more than one is allowed, the
 // pairing page warns.
 func (a *adapter) boxes(connected bool, connectedSKI string) bridgeui.Table {
 	t := bridgeui.Table{
@@ -206,7 +206,7 @@ func (a *adapter) Health() bridgeui.Health {
 }
 
 // problems reports a limitation log that cannot be written: it is the
-// evidence of every limitation (S10 F4).
+// evidence of every limitation.
 func (a *adapter) problems() []bridgeui.Problem {
 	out := []bridgeui.Problem{}
 	if a.d.LimitLog != nil {
@@ -250,7 +250,7 @@ func (a *adapter) Config() []bridgeui.Tile {
 	return tiles
 }
 
-// Items are the two test limits (plan D8). The trace is switched on the
+// Items are the two test limits. The trace is switched on the
 // commissioning page, behind the credential guard.
 func (a *adapter) Items() []bridgeui.Item {
 	zero, step := 0.0, 1.0
@@ -266,7 +266,7 @@ func (a *adapter) Items() []bridgeui.Item {
 }
 
 // Write sets a test limit as the MQTT command does
-// (coordinator/command.go:67-85): W, 0 clears, negative is refused.
+// (internal/coordinator/command.go): W, 0 clears, negative is refused.
 func (a *adapter) Write(_ context.Context, _, k, value string) error {
 	var kind cs.Kind
 	switch k {
@@ -294,7 +294,7 @@ func (a *adapter) Write(_ context.Context, _, k, value string) error {
 
 func (a *adapter) Changes() (events <-chan struct{}, cancel func()) { return a.notifier.Subscribe() }
 
-// testLimit is the test limit in force, 0 without one (coordinator/publish.go:112-118).
+// testLimit is the test limit in force, 0 without one (internal/coordinator/publish.go).
 func testLimit(st cs.Status) float64 {
 	if st.TestLimit == nil {
 		return 0
@@ -303,7 +303,7 @@ func testLimit(st cs.Status) float64 {
 }
 
 // timestamp renders an instant as RFC 3339 in UTC, the zero time as ""
-// (coordinator/publish.go:172-177).
+// (internal/coordinator/publish.go).
 func timestamp(t time.Time) string {
 	if t.IsZero() {
 		return ""

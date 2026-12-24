@@ -109,7 +109,7 @@ ATC_LPP_INS1_PT_CSTransition1_001	open		missing: whether the id means the refusa
 ATC_LPP_INS2_PT_CSTransition1_001	not-applicable		the id is for a system that is not on a CEM; the bridge is one
 ATC_MGCP_COM_PT_GCPPolling_001	test	internal/coordinator:TestATC_MGCP_GCP/ATC_MGCP_COM_PT_GCPPolling_001	
 ATC_MGCP_COM_PT_GCPNotification_001	test	internal/coordinator:TestATC_MGCP_GCP/ATC_MGCP_COM_PT_GCPNotification_001	
-ATC_MGCP_SCE1_PT_GCPPowerLimitFactor_001	not-applicable		the PV feed-in limitation factor is not served (owner decision E4)
+ATC_MGCP_SCE1_PT_GCPPowerLimitFactor_001	not-applicable		the PV feed-in limitation factor is not served
 ATC_MGCP_SCE2_PT_GCPTotalActivePower_001	test	internal/coordinator:TestATC_MGCP_GCP/ATC_MGCP_SCE2_PT_GCPTotalActivePower_001	
 ATC_MGCP_SCE3_PT_GCPTotalFeedInEnergy_001	test	internal/coordinator:TestATC_MGCP_GCP/ATC_MGCP_SCE3_PT_GCPTotalFeedInEnergy_001	
 ATC_MGCP_SCE3_PT_GCPTotalFeedInEnergy_002	test	internal/coordinator:TestATC_MGCP_GCP/ATC_MGCP_SCE3_PT_GCPTotalFeedInEnergy_002	
@@ -121,10 +121,10 @@ ATC_MGCP_SCE5_PT_GCPActiveACCurrent_003	test	internal/coordinator:TestATC_MGCP_G
 ATC_MGCP_SCE6_PT_GCPACVoltage_001	test	internal/coordinator:TestATC_MGCP_GCP/ATC_MGCP_SCE6_PT_GCPACVoltage_001	
 ATC_MGCP_SCE6_PT_GCPACVoltage_002	test	internal/coordinator:TestATC_MGCP_GCP/ATC_MGCP_SCE6_PT_GCPACVoltage_002	
 ATC_MGCP_SCE6_PT_GCPACVoltage_003	test	internal/coordinator:TestATC_MGCP_GCP/ATC_MGCP_SCE6_PT_GCPACVoltage_003	
-ATC_MGCP_SCE6_PT_GCPACVoltage_004	not-applicable		the phase-to-phase voltages are not served (owner decision E4)
-ATC_MGCP_SCE6_PT_GCPACVoltage_005	not-applicable		the phase-to-phase voltages are not served (owner decision E4)
-ATC_MGCP_SCE6_PT_GCPACVoltage_006	not-applicable		the phase-to-phase voltages are not served (owner decision E4)
-ATC_MGCP_SCE7_PT_GCPFrequency_001	not-applicable		the frequency is not served (owner decision E4)
+ATC_MGCP_SCE6_PT_GCPACVoltage_004	not-applicable		the phase-to-phase voltages are not served
+ATC_MGCP_SCE6_PT_GCPACVoltage_005	not-applicable		the phase-to-phase voltages are not served
+ATC_MGCP_SCE6_PT_GCPACVoltage_006	not-applicable		the phase-to-phase voltages are not served
+ATC_MGCP_SCE7_PT_GCPFrequency_001	not-applicable		the frequency is not served
 ATC_MGCP_COM_PT_MAPolling_001	not-applicable		the bridge subscribes and does not poll at an interval, so it declares none
 ATC_MGCP_COM_PT_MANotification_001	test	internal/eebus:TestATC_MGCP_MA/ATC_MGCP_COM_PT_MANotification_001	
 ATC_MGCP_SCE1_PT_MAPowerLimitFactor_001	test	internal/eebus:TestATC_MGCP_MA/ATC_MGCP_SCE1_PT_MAPowerLimitFactor_001	
@@ -267,7 +267,7 @@ TC_SPS_DIGEST_002	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:pairing/ring_
 TC_SPS_DIGEST_002	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:pairing/ring_buffer_persistence_test.go:TestRingBufferHistoryProviderPersistenceIntegration/RingBufferWrapAround	part of the evidence of the library row
 TC_SPS_DIGEST_002	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:pairing/listener_test.go:ListenerTestSuite.TestValidatePairingRequest_ReplayAttack	part of the evidence of the library row
 TC_SPS_DIGEST_003	test	internal/trust:TestATC_TC_SPS_DIGEST_003_RingBufferSurvivesRestart	
-TC_SPS_PROC_001	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:hub/hub_pairing_test.go:EnablePairingListenerTestSuite.TestRegisterRemoteService_AfterStart_TrustedAddCu_StopsListener	listener stopped on acceptance and on registration, not started at boot with a trusted unit. Our share — the stored entry keeps its pairing type over a restart — is the also test of §7.3
+TC_SPS_PROC_001	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:hub/hub_pairing_test.go:EnablePairingListenerTestSuite.TestRegisterRemoteService_AfterStart_TrustedAddCu_StopsListener	listener stopped on acceptance and on registration, not started at boot with a trusted unit. Our share — the stored entry keeps its pairing type over a restart — is the also row below
 TC_SPS_PROC_001	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:hub/hub_pairing_test.go:EnablePairingListenerTestSuite.TestStartPairingService_TrustedAddCuPresent_ListenerNotStarted	part of the evidence of the library row
 TC_SPS_PROC_001	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:pairing/listener_test.go:ListenerTestSuite.TestValidatePairingRequest_ValidHMAC	part of the evidence of the library row
 TC_SPS_PROC_001	also	internal/trust:TestATC_TC_SPS_PROC_001_RestartKeepsControlUnit	the stored control unit keeps its pairing type over a restart

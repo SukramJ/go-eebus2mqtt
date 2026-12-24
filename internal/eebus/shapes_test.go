@@ -28,7 +28,7 @@ func (p predicted) String() string {
 }
 
 // matches compares a limit with the prediction; a duration may be up to 2 s
-// below the stated one (remaining wall-clock time, notes/s5-s6-guard-spec.md §3).
+// below the stated one (remaining wall-clock time).
 func (p predicted) matches(l cs.Limit) bool {
 	if l.Value != p.value || l.Active != p.active || l.HasDuration != (p.duration != nil) {
 		return false
@@ -36,15 +36,15 @@ func (p predicted) matches(l cs.Limit) bool {
 	return p.duration == nil || l.Duration <= *p.duration && l.Duration > *p.duration-2*time.Second
 }
 
-// The 17 message shapes of HL-LPC V1.0.2 §6.11.4 (Table 11), duration 60 s
-// and "delete" of §6.11.3; HL-LPP taken as identical (catalog §2). The
-// specification states no per-shape result: the prediction is the partial
-// rule — only the elements present are overwritten (LPC TS §3.4.1.4) —
-// applied to the baselines B1 = (4200, true, 300 s), B2 = (4200, false, none)
-// of notes/s5-s6-guard-spec.md §3, V1 = 6000. Every delete shape runs in
-// both DeleteForms. Asserted: result 0; the tolerant reader, Status.Stored
-// and the verdict's limit equal the prediction; limited iff predicted active.
-// Bite: make pendingLimit ignore stored; skip HasDuration.
+// The 17 message shapes of HL-LPC V1.0.2 §6.11.4 (Table 11), duration 60 s and
+// "delete" of §6.11.3; HL-LPP taken as identical (notes/conformance-catalog.md
+// §2). The specification states no per-shape result: the prediction is the
+// partial rule — only the elements present are overwritten (LPC TS §3.4.1.4) —
+// applied to the baselines B1 = (4200, true, 300 s), B2 = (4200, false, none),
+// V1 = 6000. Every delete shape runs in both DeleteForms. Asserted: result 0;
+// the tolerant reader, Status.Stored and the verdict's limit equal the
+// prediction; limited iff predicted active. Bite: make pendingLimit ignore
+// stored; skip HasDuration.
 func TestBox_LimitShapes_LPC(t *testing.T) { testShapes(t, cs.LPC) }
 
 // LPP namesake of TestBox_LimitShapes_LPC.

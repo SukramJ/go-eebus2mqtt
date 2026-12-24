@@ -73,11 +73,11 @@ func e2eBroker(t *testing.T) string {
 	return raw
 }
 
-// TestGuardWill_RealBroker (guard spec §4): a child process runs the main
-// connection, the coordinator and the guard connections, publishes the
-// unlimited row and prints "ready"; the parent kills it with SIGKILL and
-// then reads the retained evcc topics — the broker must have written the
-// failsafe row from the guards' Wills.
+// TestGuardWill_RealBroker: a child process runs the main connection, the
+// coordinator and the guard connections, publishes the unlimited row and
+// prints "ready"; the parent kills it with SIGKILL and then reads the retained
+// evcc topics — the broker must have written the failsafe row from the guards'
+// Wills.
 func TestGuardWill_RealBroker(t *testing.T) {
 	if root := os.Getenv(envGuardChild); root != "" {
 		guardChild(root)

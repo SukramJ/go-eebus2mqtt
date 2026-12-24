@@ -8,9 +8,8 @@
 // validation. The result is a single typed [Config] the rest of the
 // daemon reads from.
 //
-// The key set follows notes/2026-12-21-plan.md §7: the family keys
-// (MQTT_*, HASS_*, WEB_*, LANGUAGE, DEBUG) as in
-// go-mtec2mqtt, plus the eeBUS keys of that table.
+// The key set is the family keys (MQTT_*, HASS_*, WEB_*, LANGUAGE, DEBUG)
+// as in go-mtec2mqtt, plus the eeBUS keys of config-template.yaml.
 package config
 
 import (
@@ -105,7 +104,7 @@ type Config struct {
 
 	// --- SHIP / mDNS ---
 	// ShipPort is the SHIP/WebSocket listen port. Default 4712 (evcc
-	// counterpart: eebus `port`, plan §7).
+	// counterpart: eebus `port`).
 	ShipPort int `yaml:"SHIP_PORT"`
 	// ShipID is the SHIP identifier. Empty means the identity package
 	// generates one once and persists it (evcc: eebus `shipid`).
@@ -144,7 +143,7 @@ type Config struct {
 	// DeviceVendor / DeviceBrand / DeviceModel / DeviceSerial are the
 	// identity this daemon states (evcc: env EEBUS_VENDOR/BRAND/MODEL/
 	// SERIAL). Brand and model must not be empty; an empty serial means
-	// the SHIP id (plan §7).
+	// the SHIP id.
 	DeviceVendor string `yaml:"DEVICE_VENDOR"`
 	DeviceBrand  string `yaml:"DEVICE_BRAND"`
 	DeviceModel  string `yaml:"DEVICE_MODEL"`
@@ -159,9 +158,8 @@ type Config struct {
 	// limit in W. Required, > 0 (evcc:
 	// `failsafeconsumptionactivepowerlimit`).
 	FailsafeConsumptionActivePowerLimit float64 `yaml:"FAILSAFE_CONSUMPTION_ACTIVE_POWER_LIMIT"`
-	// ProductionNominalMax is the installed generator power in W.
-	// Default 0, which plan §7 defines as "active LPP limits are
-	// declined" (evcc: `productionnominalmax`).
+	// ProductionNominalMax is the installed generator power in W. Default 0:
+	// active LPP limits are declined (evcc: `productionnominalmax`).
 	ProductionNominalMax float64 `yaml:"PRODUCTION_NOMINAL_MAX"`
 	// FailsafeProductionActivePowerLimit is the failsafe production limit
 	// in W; nil when unset (evcc: `failsafeproductionactivepowerlimit`).
@@ -171,7 +169,9 @@ type Config struct {
 	// FailsafeDurationMinimum is the failsafe duration minimum preset,
 	// 2h..24h, default 2h (evcc: `failsafedurationminimum`).
 	FailsafeDurationMinimum time.Duration `yaml:"FAILSAFE_DURATION_MINIMUM"`
-	// FailsafeExitAfterDuration is decision D4 of the plan. Default false.
+	// FailsafeExitAfterDuration ends failsafe after the failsafe duration
+	// minimum even without a heartbeat. Default false: failsafe stays until
+	// the heartbeat is back, as in evcc.
 	FailsafeExitAfterDuration bool `yaml:"FAILSAFE_EXIT_AFTER_DURATION"`
 	// HeartbeatTimeout is the local heartbeat timeout, > 2s and <= 60s,
 	// default 4s.
@@ -179,7 +179,8 @@ type Config struct {
 	// StateInterval is the state-machine tick, default 10s (evcc: hems
 	// `interval`).
 	StateInterval time.Duration `yaml:"STATE_INTERVAL"`
-	// TestLimitTTL is decision D8 of the plan, default 15m.
+	// TestLimitTTL is how long a test limit lasts before it ends by itself,
+	// default 15m.
 	TestLimitTTL time.Duration `yaml:"TEST_LIMIT_TTL"`
 	// LimitLogRetention is how long the limitation log is kept, default
 	// 26280h (3 years), never below 17520h (2 years).

@@ -15,9 +15,8 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/limitlog"
 )
 
-// The served grid meter's status topics (notes/s9b-guard-spec.md §7, E10):
-// `gcp/state` and `gcp/reader` under the bridge's own SKI, only while
-// serving is configured.
+// The served grid meter's status topics: `gcp/state` and `gcp/reader` under
+// the bridge's own SKI, only while serving is configured.
 
 // gcpLines are the publishes since the last call that name a gcp topic.
 func gcpLines(f *fixture) string {
@@ -76,8 +75,8 @@ func TestOwnTopicsIncludeGCP(t *testing.T) {
 	}
 }
 
-// cs/limit_log_ok follows the health of the limitation log (owner,
-// 2026-12-22, F4) and is not published without one.
+// cs/limit_log_ok follows the health of the limitation log and is not
+// published without one.
 func TestLimitLogOKTopic(t *testing.T) {
 	t.Parallel()
 	t.Run("follows the health", func(t *testing.T) {
