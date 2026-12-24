@@ -1,4 +1,4 @@
-# Version unreleased
+# Version 0.1.1 (2026-12-24)
 
 ## Changed
 
@@ -10,6 +10,10 @@
   checked against the lines they describe, and corrected.
 - The release archives and the images carry `THIRD-PARTY-NOTICES.md` and
   `licenses/`; the images carry `LICENSE` as well.
+- Library updates: go-bridgeui v0.7.1: a diagnostic report that could not be
+  written to disk opens all the same, and the page gives the right advice for a
+  command the bridge cannot route and for a finished recording;
+  go-hamqtt v0.45.1, go-ha-catalog v0.6.2, go-mqtt v1.9.2.
 
 # Version 0.1.0 (2026-12-22)
 
