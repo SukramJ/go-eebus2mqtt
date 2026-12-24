@@ -35,6 +35,8 @@ FROM gcr.io/distroless/static-debian12:nonroot
 WORKDIR /app
 
 COPY --from=builder /out/eebus2mqtt /app/
+COPY LICENSE THIRD-PARTY-NOTICES.md /app/
+COPY licenses/ /app/licenses/
 
 # /config is the canonical mount point for the operator's configuration
 # (/config/eebus2mqtt/config.yaml). /data holds the certificate, the key and

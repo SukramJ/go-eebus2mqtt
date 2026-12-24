@@ -27,8 +27,10 @@ limit nothing.
 
 ## Transitions
 
-The names of the rows are what the column `reason` of the
-[limitation log](commissioning.md) carries.
+A change of state carries the name of its row in the column `reason` of the
+[limitation log](commissioning.md). A change of the limit without a change of
+state carries `value`, `failsafe-value` or `test` there, and a refused write
+the reason for the refusal.
 
 | Row | From | Condition | To | Also |
 | --- | --- | --- | --- | --- |

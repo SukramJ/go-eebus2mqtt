@@ -105,7 +105,7 @@ As in go-mtec2mqtt. The agents in `.claude/agents/` carry the defaults:
 Never delegated to an agent, implemented in the coordinating session: the
 eeBUS semantics (the §14a state machine in `internal/cs`, the use-case
 mapping of LPC, LPP, MGCP and MPC), the topic layout (mqtt-smarthome 2.0,
-ADR 0083, and the evcc profile), and credential handling (certificate,
+openccu-loom ADR 0083, and the evcc profile), and credential handling (certificate,
 private key, trust store, MQTT and web passwords). *Which* guard gets built
 is Fable's. CPU-bound fan-out is sized from the host and pinned
 (`GOMAXPROCS=<share> go test -p <share> …`); no sub-agent runs `make check`.
@@ -156,7 +156,7 @@ make setup          # install tooling + git hooks
 ```
 
 The local guard set before a pull request is `make check` plus
-`make build`, `make version-check`, `make vuln` and `make licenses` —
+`make build`, `make version-check`, `make vuln`, `make licenses` and `make fuzz` —
 together what the jobs of `.github/workflows/ci.yml` run.
 
 ## Code Conventions
@@ -170,7 +170,7 @@ together what the jobs of `.github/workflows/ci.yml` run.
   `main`/`master`. Work on a branch and open a pull request.
 - **Commit style**: Conventional Commits with a scope, e.g.
   `feat(eebus): …`, `fix(addon): …`, `chore(deps): …`.
-- **Release bookkeeping — three files move together.** A version bump
+- **Release bookkeeping — four files move together.** A version bump
   touches `internal/version/version.go` and `addon/config.yaml`, and every
   `changelog.md` entry is mirrored into `addon/CHANGELOG.md` (keep the two
   changelog files identical). Tags are `vX.Y.Z`; the tag workflows refuse a

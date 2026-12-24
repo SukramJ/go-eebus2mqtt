@@ -8,6 +8,8 @@
 - `docs/state-machine.md` describes the states, transitions and answers.
 - Comments and pages: statements about evcc, the libraries and this bridge
   checked against the lines they describe, and corrected.
+- The release archives and the images carry `THIRD-PARTY-NOTICES.md` and
+  `licenses/`; the images carry `LICENSE` as well.
 
 # Version 0.1.0 (2026-12-22)
 

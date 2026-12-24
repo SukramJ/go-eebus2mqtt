@@ -64,6 +64,8 @@ RUN go build -trimpath \
 FROM base-${BUILD_ARCH}
 
 COPY --from=builder /out/eebus2mqtt /usr/bin/eebus2mqtt
+COPY LICENSE THIRD-PARTY-NOTICES.md /usr/share/licenses/go-eebus2mqtt/
+COPY licenses/ /usr/share/licenses/go-eebus2mqtt/licenses/
 WORKDIR /app
 
 # Add-on entrypoint: reads /data/options.json and exec's the daemon.

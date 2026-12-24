@@ -21,8 +21,8 @@ const (
 
 // takeOverFailsafe takes a failsafe value the box wrote: read the getter
 // (eebus-go: usecases/cs/lpc/public.go:166, :215; cs/lpp/public.go:168),
-// drop an invalid value (evcc f8b532c8a: hems/eebus/events.go:363-423),
-// persist it and hand the machine all three values in force.
+// drop an invalid value (evcc f8b532c8a: hems/eebus/events.go:363-397 does so
+// for the limits, and takes the duration unchecked at :399-423), persist it and hand the machine all three values in force.
 func (c *Controller) takeOverFailsafe(key failsafeKey) {
 	c.fsMu.Lock()
 	defer c.fsMu.Unlock()

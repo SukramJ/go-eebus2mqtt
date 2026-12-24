@@ -104,7 +104,7 @@ GRID_VOLTAGE_L3_TOPIC: ""
 GRID_ENERGY_UNIT: kWh # Unit of the two energy topics: kWh or Wh
 GRID_POWER_INVERT: false # true if the source publishes export as positive
 GRID_TIMEOUT: 90s # Without any new value for this long the box sees the values as invalid
-GRID_UPDATE_INTERVAL: 10s # At most one update to the box per interval, < GRID_TIMEOUT
+GRID_UPDATE_INTERVAL: 10s # At most one update to the box per interval, except when the values become invalid or valid again; < GRID_TIMEOUT
 
 # SHIP/SPINE trace
 TRACE_ENABLE: false # Write the trace file from start

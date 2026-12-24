@@ -61,7 +61,8 @@ type GridServeOptions struct {
 	// Timeout without live input after which every value is restated with
 	// valueState error.
 	Timeout time.Duration
-	// UpdateInterval bounds the updates to the box.
+	// UpdateInterval bounds the updates to the box; the change to error after
+	// Timeout, and back, goes out at once.
 	UpdateInterval time.Duration
 }
 

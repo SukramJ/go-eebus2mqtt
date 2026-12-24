@@ -23,8 +23,8 @@ var allowed = map[State]map[State]bool{
 // invariants of docs/state-machine.md after every one: the effective limit is
 // never negative; in init and failsafe it is the failsafe limit, or a stricter
 // test limit; a NACK never changes the stored limit; states change only along
-// the table; failsafe is never left for unlimited_autonomous before the
-// failsafe duration minimum; after a tick no deadline lies in the past; the
+// the table; without a heartbeat, failsafe is never left for
+// unlimited_autonomous before the failsafe duration minimum; after a tick no deadline lies in the past; the
 // journal is a chain per use case and ends at what Status says; a refused
 // failsafe value changes nothing, and what is in force is a valid power and
 // lies within 2 h … 24 h.

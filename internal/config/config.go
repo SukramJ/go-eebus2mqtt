@@ -210,8 +210,8 @@ type Config struct {
 	// GridPowerInvert is for a source that publishes export as positive.
 	GridPowerInvert bool `yaml:"GRID_POWER_INVERT"`
 	// GridTimeout without any new input marks every value invalid,
-	// default 90s; GridUpdateInterval bounds the updates to the box,
-	// default 10s.
+	// default 90s; GridUpdateInterval bounds the updates to the box
+	// except the change to invalid and back, default 10s.
 	GridTimeout        time.Duration `yaml:"GRID_TIMEOUT"`
 	GridUpdateInterval time.Duration `yaml:"GRID_UPDATE_INTERVAL"`
 
