@@ -62,7 +62,7 @@ body:
       required: true
     attributes:
       label: Version von go-eebus2mqtt
-      placeholder: 0.1.0
+      placeholder: 0.1.1
       description: >-
         `eebus2mqtt --version`, die Add-on-Version in Home Assistant oder die Zeile
         `eebus2mqtt.boot` am Anfang des Logs.
