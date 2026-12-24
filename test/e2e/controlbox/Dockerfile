@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# Copyright (C) 2026 The go-eebus2mqtt Authors.
 # andig/controlbox (MIT, https://github.com/andig/controlbox) as a container:
 # the control box simulator of the E2E set-up and of the rehearsal
 # (docs/rehearsal.md). Upstream has no Dockerfile. Nothing of it is part of

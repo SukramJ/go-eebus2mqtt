@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package evcc derives the values evcc's `hems: type: custom` (and the
-// `relay` alternative) reads from this bridge (plan §5):
+// `relay` alternative) reads from this bridge:
 //
 //	<name>/status/<own ski>/evcc/hems/<key>   {"val": …}  (evcc: `jq: .val`)
 //
@@ -17,7 +17,7 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
 )
 
-// Status keys under evcc/hems (plan §5).
+// Status keys under evcc/hems.
 const (
 	KeyMaxConsumptionPower = "maxconsumptionpower" // W, 0 = no limit
 	KeyCurtailedPercent    = "curtailedpercent"    // 0…100, only with a nominal max
@@ -29,15 +29,15 @@ func HEMSKeys() []string {
 	return []string{KeyMaxConsumptionPower, KeyCurtailedPercent, KeyLimit}
 }
 
-// NotAvailable is the payload of an evcc/grid key whose value turned
-// invalid or whose box went away (notes/s9-guard-spec.md §6 D2). evcc maps
-// it to api.ErrNotAvailable before its jq pipeline runs (evcc f8b532c8a:
-// plugin/mqtt_handler.go:28-30, plugin/helper.go:23-33).
+// NotAvailable is the payload of an evcc/grid key whose value turned invalid
+// or whose box went away. evcc maps it to api.ErrNotAvailable before its jq
+// pipeline runs (evcc f8b532c8a: plugin/mqtt_handler.go:28-30,
+// plugin/helper.go:23-33).
 const NotAvailable = "ErrNotAvailable"
 
-// GridKeys are the keys under evcc/grid that evcc's custom grid meter
-// reads (plan §6), in publish order. There is no power per phase: MGCP has
-// none, and MPC measures a monitored unit, not the grid (D3).
+// GridKeys are the keys under evcc/grid that evcc's custom grid meter reads,
+// in publish order. There is no power per phase: MGCP has none, and MPC
+// measures a monitored unit, not the grid.
 func GridKeys() []string {
 	return []string{
 		"power", "energy", "returnenergy",
@@ -51,9 +51,9 @@ func GridKeys() []string {
 //
 //   - power: W as sent, positive = import ([MGCP-001], MGCP TS V1.0.0 §2.6.1,
 //     our reading);
-//   - energy: consumed energy, Wh ÷ 1000 → kWh (plan §10);
+//   - energy: consumed energy, Wh ÷ 1000 → kWh;
 //   - returnenergy: the magnitude of the feed-in energy, Wh ÷ 1000; the wire
-//     value is negative, a positive one is taken by magnitude too (D7);
+//     value is negative, a positive one is taken by magnitude too;
 //   - currents and voltages per phase as sent.
 //
 // A key without a valid raw value is absent.
@@ -100,9 +100,9 @@ func Derive(lpc, lpp cs.Effective, productionNominalMax float64) map[string]any 
 }
 
 // Failsafe is what evcc must read when the bridge is gone: Derive over the
-// failsafe limits (plan §5, "bridge killed": as failsafe). It is the
-// payload of the guard connections' Last Wills and of the graceful stop.
-// production nil means no failsafe feed-in limit is configured.
+// failsafe limits ("bridge killed": as failsafe). It is the payload of the
+// guard connections' Last Wills and of the graceful stop. production nil means
+// no failsafe feed-in limit is configured.
 func Failsafe(consumption float64, production *float64, productionNominalMax float64) map[string]any {
 	lpp := cs.Effective{}
 	if production != nil {

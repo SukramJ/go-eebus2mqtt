@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package config
 
@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// The grid meter served to the control box (notes/s9b-guard-spec.md §4).
+// The grid meter served to the control box.
 
 // gridMinimum is the smallest set that serves: the power and both energies.
 const gridMinimum = minimumYAML + `

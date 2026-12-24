@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors. Portions derived from evcc, Copyright evcc.io (andig, naltatis, premultiply), MIT.
 
 // Package cs is the §14a state machine of the Controllable System: one
 // instance per use case (LPC, LPP) sharing one heartbeat. It is pure: no
 // eeBUS library, no clock — every input carries the time it happened at,
 // and the caller wakes the machine at [Machine.NextDeadline].
 //
-// The rules are the table of notes/2026-12-21-plan.md §4 (rows T1–T11 and
-// the verdict table); each mirrors evcc at f8b532c8a (hems/eebus) unless the
-// row says otherwise, and notes/lpc-lpp-facts.md §5 and §9 hold the sources
-// and the specification's reading. Comments name the row.
+// The rules are the table of docs/state-machine.md (rows T1–T11 and the
+// verdict table); each mirrors evcc at f8b532c8a (hems/eebus) unless the row
+// says otherwise, and notes/lpc-lpp-facts.md §5 and §9 hold the sources and
+// the specification's reading. Comments name the row.
 //
 // Values are watts as magnitudes: the LPP feed-in limit, negative on the
 // wire, is positive here; the adapter converts.
@@ -21,7 +21,9 @@ import (
 	"time"
 )
 
-// Timings of plan §4.
+// Structure: parallel to hems/eebus/eebus.go (evcc) — a control box meets the same states, timeouts and answers here as at evcc.
+
+// Timings of docs/state-machine.md.
 const (
 	// HeartbeatTimeout: no heartbeat for this long is a missing heartbeat (T4).
 	HeartbeatTimeout = 120 * time.Second
@@ -30,7 +32,7 @@ const (
 	ReleaseTimeout = 120 * time.Second
 	// LimitWriteWindow: outside "controlled" a limit write is evaluated only
 	// this long after a heartbeat. The specification says 60 s; 65 s is
-	// evcc's value, kept on purpose (C1).
+	// evcc's value, kept on purpose.
 	LimitWriteWindow = 65 * time.Second
 	// MinFailsafeDuration and MaxFailsafeDuration bound the failsafe
 	// duration minimum a box may write (verdict table).
@@ -58,7 +60,7 @@ func (k Kind) String() string {
 // by whether a limit is in force.
 type State string
 
-// States of plan §4.
+// States of docs/state-machine.md.
 const (
 	Init                State = "init"
 	Limited             State = "limited"
@@ -72,7 +74,7 @@ func (s State) controlled() bool { return s == Limited || s == UnlimitedControll
 
 // Limit is a limit as the box states it. Duration is the time remaining at
 // receipt; HasDuration tells an absent duration (no expiry) from an
-// explicit 0, which the adapter must distinguish (facts §2).
+// explicit 0, which the adapter must distinguish (notes/lpc-lpp-facts.md §2).
 type Limit struct {
 	Value       float64
 	Active      bool
@@ -96,14 +98,14 @@ const (
 )
 
 // Config are the values in force at start: the failsafe values are the
-// configured presets or the ones the box wrote earlier (C3; the adapter
+// configured presets or the ones the box wrote earlier (the adapter
 // resolves them).
 type Config struct {
 	FailsafeConsumption  float64
 	FailsafeProduction   *float64 // nil: no failsafe feed-in limit
 	FailsafeDuration     time.Duration
-	ProductionNominalMax float64 // 0: active LPP limits are declined (C6)
-	ExitAfterDuration    bool    // D4, row T6b
+	ProductionNominalMax float64 // 0: active LPP limits are declined
+	ExitAfterDuration    bool    // row T6b
 }
 
 // Effective is the limit in force.
@@ -208,8 +210,8 @@ func (m *Machine) ApproveLimit(k Kind, l Limit, now time.Time) Verdict {
 	switch {
 	case invalid(l.Value):
 		v = Verdict{Reason: ReasonInvalidLimit}
-	// C6; an active limit with duration 0 is a deactivation (facts §2) and
-	// is accepted (owner, 2026-12-21, F8).
+	// An active limit with duration 0 is a deactivation (notes/lpc-lpp-facts.md §2) and
+	// is accepted.
 	case k == LPP && l.Active && (!l.HasDuration || l.Duration != 0) && m.cfg.ProductionNominalMax <= 0:
 		v = Verdict{Reason: ReasonNoNominalMax}
 	case !m.acceptsLimitWrite(uc, now):
@@ -228,7 +230,7 @@ func (m *Machine) ApproveLimit(k Kind, l Limit, now time.Time) Verdict {
 
 // LimitReceived stores a limit the box wrote (after an ACK). It is stored as
 // sent, also above the nominal max; an active limit with an explicit
-// duration 0 is stored deactivated (facts §2).
+// duration 0 is stored deactivated (notes/lpc-lpp-facts.md §2).
 func (m *Machine) LimitReceived(k Kind, l Limit, now time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -293,8 +295,8 @@ func (m *Machine) ApproveConfig(w ConfigWrite, now time.Time) ConfigVerdict {
 
 // SetFailsafe replaces the failsafe values in force, after the adapter has
 // stored what the box wrote. In init and failsafe the new limit applies at
-// once. Invalid values are refused and change nothing (evcc drops them too,
-// hems/eebus/events.go).
+// once. Invalid values are refused and change nothing. evcc drops an invalid
+// limit here too, but takes the duration unchecked (hems/eebus/events.go:363-423).
 func (m *Machine) SetFailsafe(consumption float64, production *float64, duration time.Duration, now time.Time) bool {
 	if invalid(consumption) || production != nil && invalid(*production) ||
 		duration < MinFailsafeDuration || duration > MaxFailsafeDuration {
@@ -309,9 +311,9 @@ func (m *Machine) SetFailsafe(consumption float64, production *float64, duration
 	return true
 }
 
-// SetTestLimit sets a simulated limit until until (D8). It only ever
+// SetTestLimit sets a simulated limit until until. It only ever
 // tightens: the effective limit is the stricter of the real and the test
-// one, in every state — in init and failsafe too (owner, 2026-12-21, F6).
+// one, in every state — in init and failsafe too.
 func (m *Machine) SetTestLimit(k Kind, value float64, until, now time.Time) bool {
 	if invalid(value) || !until.After(now) {
 		return false
@@ -390,7 +392,7 @@ func (m *Machine) Status(k Kind, now time.Time) Status {
 }
 
 // NextDeadline is the next instant a timer rule can fire (T3, T4, T5, T6b,
-// T11, the test limit's end); the caller ticks the machine then (C4).
+// T11, the test limit's end); the caller ticks the machine then.
 func (m *Machine) NextDeadline(now time.Time) (time.Time, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -472,7 +474,7 @@ func (m *Machine) evaluate(now time.Time) {
 // updateState advances one use case and reports whether it is controlled.
 func (m *Machine) updateState(uc *useCase, hb bool, now time.Time) bool {
 	// T4: heartbeat missing while controlled. Failsafe begins when the
-	// heartbeat went missing, not at a late evaluation (C4).
+	// heartbeat went missing, not at a late evaluation.
 	if !hb && uc.state.controlled() {
 		since := now
 		if !m.lastHeartbeat.IsZero() {
@@ -492,12 +494,11 @@ func (m *Machine) updateState(uc *useCase, hb bool, now time.Time) bool {
 		case uc.state == Init && !now.Before(uc.since.Add(ReleaseTimeout)): // T3
 			uc.mark("T3")
 		// T5: heartbeat back for 120 s without a limit; [LPC-921] permits
-		// this before the failsafe duration minimum, as evcc does (owner,
-		// 2026-12-21, F1).
+		// this before the failsafe duration minimum, as evcc does.
 		case uc.state == Failsafe && hb && !m.returnedAt.IsZero() &&
 			!now.Before(m.returnedAt.Add(ReleaseTimeout)):
 			uc.mark("T5")
-		// T6b, only with the switch (D4) and never before the failsafe
+		// T6b, only with the switch and never before the failsafe
 		// duration minimum (T6c); T6 otherwise.
 		case uc.state == Failsafe && !hb && m.cfg.ExitAfterDuration &&
 			!now.Before(uc.since.Add(m.cfg.FailsafeDuration)):
@@ -537,7 +538,7 @@ func (m *Machine) applyLimit(uc *useCase, now time.Time) {
 			uc.mark("T10")
 			uc.applied = false
 		// T11; at the deadline itself (evcc: strictly after, on its 10 s
-		// loop), so the tick at NextDeadline takes it (C4).
+		// loop), so the tick at NextDeadline takes it.
 		case uc.stored.HasDuration && uc.stored.Duration > 0 &&
 			!now.Before(uc.appliedSince.Add(uc.stored.Duration)):
 			uc.mark("T11")

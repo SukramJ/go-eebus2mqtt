@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+# Copyright (C) 2026 The go-eebus2mqtt Authors.
 # Multi-stage build for go-eebus2mqtt.
 #
 # CGO is disabled so the resulting binary is statically linked against
@@ -34,6 +35,8 @@ FROM gcr.io/distroless/static-debian12:nonroot
 WORKDIR /app
 
 COPY --from=builder /out/eebus2mqtt /app/
+COPY LICENSE THIRD-PARTY-NOTICES.md /app/
+COPY licenses/ /app/licenses/
 
 # /config is the canonical mount point for the operator's configuration
 # (/config/eebus2mqtt/config.yaml). /data holds the certificate, the key and

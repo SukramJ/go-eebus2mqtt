@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package identity
 
@@ -17,7 +17,7 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
 )
 
-// ExportOptions describe an evcc export (plan D7).
+// ExportOptions describe an evcc export.
 type ExportOptions struct {
 	Port   int    // SHIP_PORT
 	BoxSKI string // the trusted box's SKI, for hems: type: eebus; may be empty
@@ -62,7 +62,7 @@ func ExportEVCC(id *Identity, o ExportOptions) ([]byte, error) {
 	return append([]byte(head), b...), nil
 }
 
-// ImportOptions describe a certificate import (owner decision D5).
+// ImportOptions describe a certificate import.
 type ImportOptions struct {
 	DataDir, CertPath, KeyPath string
 	CertPEM, KeyPEM            []byte
@@ -88,7 +88,7 @@ func Inspect(certPEM, keyPEM []byte) (string, error) {
 	return eebus.SKI(c)
 }
 
-// Import replaces the bridge's certificate and key (D5): validated, the new
+// Import replaces the bridge's certificate and key: validated, the new
 // SKI typed as confirmation, the old files kept as 0600 backups, the marker
 // rewritten. The trust store is kept (the box's SKI does not change; what
 // changes is the SKI the box must trust). The running service still uses

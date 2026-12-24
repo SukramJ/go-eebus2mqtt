@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* Copyright (C) 2026 SukramJ */
+/* Copyright (C) 2026 The go-eebus2mqtt Authors. */
 /* Pairing page; the base styles are go-bridgeui's app.css. */
 .pairing-main { max-width: 860px; margin: 0 auto; padding: 16px; }
 .pairing-main .card { margin-bottom: 16px; }

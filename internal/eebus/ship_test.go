@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package eebus_test
 
@@ -16,10 +16,10 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/failsafe"
 )
 
-// The one smoke test over real SHIP with mDNS: the box connects, discovers
-// the bridge, its heartbeat reaches the machine and it sees the bridge's
-// heartbeat. Skipped unless EEBUS_TEST_MDNS=1 (owner, 2026-12-21; evcc
-// skips its mDNS-racy test in CI, server/eebus/test/pairing_test.go:113).
+// The one smoke test over real SHIP with mDNS: the box connects, discovers the
+// bridge, its heartbeat reaches the machine and it sees the bridge's
+// heartbeat. Skipped unless EEBUS_TEST_MDNS=1 (evcc skips its mDNS-racy test
+// in CI, server/eebus/test/pairing_test.go:113).
 func TestSHIP_ConnectHeartbeat(t *testing.T) {
 	if os.Getenv("EEBUS_TEST_MDNS") != "1" {
 		t.Skip("needs multicast; set EEBUS_TEST_MDNS=1")

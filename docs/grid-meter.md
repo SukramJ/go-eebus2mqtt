@@ -26,7 +26,8 @@ GRID_ENERGY_UNIT: kWh                         # or Wh
   keeps publishing is enough. A source that publishes only on change needs a
   longer timeout.
 - A retained message sets a value but does not count as a sign of life.
-- The box gets at most one update per `GRID_UPDATE_INTERVAL` (10 s).
+- The box gets at most one update per `GRID_UPDATE_INTERVAL` (10 s). Only the
+  change to invalid after `GRID_TIMEOUT` and the change back go out at once.
 - The topics must not lie below the bridge's own `MQTT_TOPIC`: the `evcc/grid`
   topics come from the box and would hand it back its own values.
 

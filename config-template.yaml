@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 The go-eebus2mqtt Authors.
+#
 # go-eebus2mqtt configuration
 # Every key can be overridden by an environment variable EEBUS_<KEY>,
 # e.g. EEBUS_MQTT_PASSWORD. Durations are Go duration strings with a
@@ -79,10 +82,10 @@ PRODUCTION_NOMINAL_MAX: 0 # Installed generator power; 0 (default) = active LPP 
 
 # Failsafe / timing
 FAILSAFE_DURATION_MINIMUM: 2h # Failsafe duration minimum, 2h..24h
-FAILSAFE_EXIT_AFTER_DURATION: false # Plan decision D4
+FAILSAFE_EXIT_AFTER_DURATION: false # true: leave failsafe after the minimum without a heartbeat
 HEARTBEAT_TIMEOUT: 4s # Local heartbeat timeout, > 2s and <= 60s
 STATE_INTERVAL: 10s # State-machine tick, > 0
-TEST_LIMIT_TTL: 15m # Plan decision D8, > 0
+TEST_LIMIT_TTL: 15m # A test limit ends by itself after this time, > 0
 LIMIT_LOG_RETENTION: 26280h # Limitation log retention (3 years), >= 17520h (2 years)
 
 # Grid meter for the control box (optional). The control box may ask the home
@@ -101,7 +104,7 @@ GRID_VOLTAGE_L3_TOPIC: ""
 GRID_ENERGY_UNIT: kWh # Unit of the two energy topics: kWh or Wh
 GRID_POWER_INVERT: false # true if the source publishes export as positive
 GRID_TIMEOUT: 90s # Without any new value for this long the box sees the values as invalid
-GRID_UPDATE_INTERVAL: 10s # At most one update to the box per interval, < GRID_TIMEOUT
+GRID_UPDATE_INTERVAL: 10s # At most one update to the box per interval, except when the values become invalid or valid again; < GRID_TIMEOUT
 
 # SHIP/SPINE trace
 TRACE_ENABLE: false # Write the trace file from start

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package failsafe keeps the failsafe values the control box writes, so they
 // survive a restart. The configured values are presets: once the box has
-// written a value, the written value wins (plan C3; facts §9 C3 — the LPC
+// written a value, the written value wins (notes/lpc-lpp-facts.md §9 — the LPC
 // specification recommends that a CS keeps them across a restart, evcc does
 // not).
 package failsafe
@@ -22,7 +22,7 @@ import (
 // File is the store's file name inside the data directory.
 const File = "failsafe.json"
 
-// Bounds of the failsafe duration minimum (plan §7, FAILSAFE_DURATION_MINIMUM).
+// Bounds of the failsafe duration minimum (FAILSAFE_DURATION_MINIMUM).
 const (
 	MinDuration = 2 * time.Hour
 	MaxDuration = 24 * time.Hour

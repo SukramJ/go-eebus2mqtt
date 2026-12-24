@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package web
 
@@ -248,13 +248,13 @@ func postRoutes(t *testing.T) []string {
 	}
 	slices.Sort(out)
 	if len(out) != 6 {
-		t.Fatalf("mutating routes = %v, want the six of notes/s7-s8-guard-spec.md §3", out)
+		t.Fatalf("mutating routes = %v, want the six of the pairing page", out)
 	}
 	return append(out, "/api/commissioning/trace")
 }
 
-// D7: the private key and the secret leave only when asked; the export
-// with the key is a pair evcc can load (evcc f8b532c8a: server/eebus/eebus.go:198
+// The private key and the secret leave only when asked; the export with the key
+// is a pair evcc can load (evcc f8b532c8a: server/eebus/eebus.go:198
 // tls.X509KeyPair) with our SKI.
 func TestExportHasNoKeyUnlessAsked(t *testing.T) {
 	r := newRig(t, rigOpts{})
@@ -308,10 +308,10 @@ func TestMutatingRoutesAreSameOrigin(t *testing.T) {
 	}
 }
 
-// D4: without WEB_USER the QR code, the QR text, every mutating route and
+// Without WEB_USER the QR code, the QR text, every mutating route and
 // the export answer 403 unless the request comes from loopback or the
 // Ingress proxy; the page itself stays readable. With WEB_USER
-// go-bridgeui's Basic auth covers the whole mux (server.go:95, :194-212).
+// go-bridgeui's Basic auth covers the whole mux (server.go:95, :194-212 at v0.7.0).
 func TestCredentialRoutesNeedAuth(t *testing.T) {
 	r := newRig(t, rigOpts{})
 	credential := append(postRoutes(t), "GET /api/pairing/qr.svg")
@@ -369,7 +369,7 @@ func TestCredentialRoutesNeedAuth(t *testing.T) {
 }
 
 // The secret is shown in the QR code of the pairing page only: never on
-// the dashboard's API (notes/s7-s8-guard-spec.md §2; facts §6 SRIP-310/16).
+// the dashboard's API (notes/lpc-lpp-facts.md §6 SRIP-310/16).
 func TestSecretStaysOnThePairingPage(t *testing.T) {
 	r := newRig(t, rigOpts{})
 	r.src.box = eebus.BoxState{Connected: true, SKI: strings.Repeat("ab", 20)}
@@ -434,7 +434,7 @@ func unzip(t *testing.T, b []byte) map[string]string {
 	return out
 }
 
-// D5: the import writes only with the new SKI typed; it keeps backups and
+// The import writes only with the new SKI typed; it keeps backups and
 // the trust store and asks for a restart.
 func TestImportNeedsTheTypedSKI(t *testing.T) {
 	r := newRig(t, rigOpts{})
@@ -525,7 +525,7 @@ func TestImportNeedsTheTypedSKI(t *testing.T) {
 	}
 }
 
-// D6: REMOTE_SKI is configuration and cannot be removed on the page.
+// REMOTE_SKI is configuration and cannot be removed on the page.
 func TestConfiguredSKIIsNotRemovable(t *testing.T) {
 	ski := strings.Repeat("ef", 20)
 	r := newRig(t, rigOpts{remoteSKI: ski})
@@ -540,7 +540,7 @@ func TestConfiguredSKIIsNotRemovable(t *testing.T) {
 	}
 }
 
-// D8: a second trusted box is allowed and flagged.
+// A second trusted box is allowed and flagged.
 func TestMultipleBoxesWarn(t *testing.T) {
 	r := newRig(t, rigOpts{})
 	for i, ski := range []string{strings.Repeat("a1", 20), strings.Repeat("b2", 20)} {
@@ -591,7 +591,7 @@ func TestSnapshotPerUseCase(t *testing.T) {
 		}
 	}
 	if _, ok := got["lpp_failsafe_limit"]; ok {
-		t.Error("lpp_failsafe_limit shown without a failsafe value (publish.go:124-126)")
+		t.Error("lpp_failsafe_limit shown without a failsafe value (internal/coordinator/publish.go)")
 	}
 	if got["lpc_state"].Tone != "warn" || got["lpp_state"].Tone != "err" {
 		t.Errorf("state tones = %q / %q", got["lpc_state"].Tone, got["lpp_state"].Tone)

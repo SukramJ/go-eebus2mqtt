@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package cs
 
@@ -11,8 +11,7 @@ import (
 
 // The step sequences of the High-Level Test Specifications LPC and LPP
 // V1.0.2 for the Controllable System, on the state machine. Sequences,
-// values and expectations are our reading, in notes/s11-guard-spec.md §4.2,
-// §4.3 and §5.1; read the test itself in the specification
+// values and expectations are our reading; read the test itself in the specification
 // (© EEBus Initiative e.V., eebus.org). internal/conformance binds each
 // subtest to its id.
 //
@@ -22,7 +21,7 @@ import (
 // atcData are the data sets of HL-LPC and HL-LPP §6.11.2 over the declared
 // ranges 0 … 11000 W (LPC) and 0 … 10000 W (LPP): 0, 5 %, a free choice,
 // 95 %, 105 %. LPP values are magnitudes, as the adapter hands them over.
-// The failsafe limits use the range of the limit (s11-guard-spec.md, G1).
+// The failsafe limits use the range of the limit.
 type atcData struct {
 	v1, v2, v3, v4, v5 float64
 	preset             float64 // failsafe limit of cfg()

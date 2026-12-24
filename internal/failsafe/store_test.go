@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package failsafe
 
@@ -13,8 +13,8 @@ import (
 func ptr[T any](v T) *T { return &v }
 
 // A failsafe value the box wrote survives a restart and wins over the
-// configured preset (plan C3). Bite: make Store.Load return Written{}
-// before reading the file.
+// configured preset. Bite: make Store.Load return Written{} before reading the
+// file.
 func TestWrittenValuesSurviveARestartAndWin(t *testing.T) {
 	dir := t.TempDir()
 	preset := Values{ConsumptionLimit: 4200, DurationMinimum: 2 * time.Hour}

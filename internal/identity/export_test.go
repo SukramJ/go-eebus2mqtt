@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package identity
 
@@ -44,7 +44,7 @@ type evccDoc struct {
 	} `yaml:"hems"`
 }
 
-// D7: the key and the secret leave only when asked; with them evcc's
+// The key and the secret leave only when asked; with them evcc's
 // tls.X509KeyPair (server/eebus/eebus.go:198) yields our SKI.
 func TestExportHasNoKeyUnlessAsked(t *testing.T) {
 	t.Parallel()
@@ -77,7 +77,7 @@ func TestExportHasNoKeyUnlessAsked(t *testing.T) {
 	}
 }
 
-// D5: a wrong confirmation changes nothing; the right one installs the new
+// A wrong confirmation changes nothing; the right one installs the new
 // identity with backups, and the next start loads it.
 func TestImportNeedsTheTypedSKI(t *testing.T) {
 	t.Parallel()

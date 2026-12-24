@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package config
 
@@ -127,7 +127,7 @@ DEVICE_VENDOR: ""
 		t.Errorf("env zero overwritten: pairing=%v grace=%d", c.PairingService, c.HASSBirthGracetime)
 	}
 	// An explicit zero that is illegal is refused, not replaced — also
-	// under a lower-case key, which yaml.v3 binds case-insensitively.
+	// under a lower-case key, which Load turns into upper case.
 	for _, yaml := range []string{"SHIP_PORT: 0\n", "ship_port: 0\n", "TRACE_MAX_SIZE: 0\n", "STATE_INTERVAL: 0s\n", "DEVICE_BRAND: \"\"\n"} {
 		_, err := Load(strings.NewReader(minimumYAML+yaml), nil)
 		key := strings.ToUpper(strings.TrimSpace(strings.SplitN(yaml, ":", 2)[0]))

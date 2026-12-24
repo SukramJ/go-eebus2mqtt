@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package eebustest_test
 
@@ -35,11 +35,11 @@ import (
 // asynchronous handler (spine-go: spine/feature_local.go:818,
 // spine/events.go:108), and the next partial notify rewrites it in place
 // while ma/mgcp's handler still reads it (eebus-go:
-// usecases/ma/mgcp/events.go:128-166). The use cases
-// race among themselves as well, so the tests skip under -race; without it
-// they keep the order that avoids a torn value: values are set before the link, so the first read carries
-// them, and before each further notify the test waits for the MA's
-// DataUpdateFrequency event, the last read of the handler (:161-165).
+// usecases/ma/mgcp/events.go:128-166). So the tests skip under -race;
+// without it they keep the order that avoids a torn value: values are set
+// before the link, so the first read carries them, and before each further
+// notify the test waits for the MA's DataUpdateFrequency event, the last
+// read of the handler (:161-165).
 
 type ma struct {
 	t      *testing.T

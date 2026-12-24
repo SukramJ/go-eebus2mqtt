@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package eebustest
 
@@ -16,13 +16,12 @@ import (
 )
 
 // ShipPeer is a SHIP-only remote service: a ship-go hub without SPINE whose
-// mDNS is a stub (decision D3 of notes/s7-s8-guard-spec.md). It finds the
-// bridge only through Dial, which reports the bridge at 127.0.0.1 to the
-// hub as if mDNS had (ship-go v0.7.0: hub/hub_mdns.go:16). The hub dials
-// trusted services only (hub/hub_connections_retry.go:61-63), so Dial
-// trusts the bridge first; the bridge sees an incoming connection it may
-// or may not trust, which is what the pairing tests need. No multicast is
-// used by the peer.
+// mDNS is a stub. It finds the bridge only through Dial, which reports the
+// bridge at 127.0.0.1 to the hub as if mDNS had (ship-go v0.7.0:
+// hub/hub_mdns.go:16). The hub dials trusted services only
+// (hub/hub_connections_retry.go:61-63), so Dial trusts the bridge first; the
+// bridge sees an incoming connection it may or may not trust, which is what
+// the pairing tests need. No multicast is used by the peer.
 type ShipPeer struct {
 	hub   *hub.Hub
 	ski   string

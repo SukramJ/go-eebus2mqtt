@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package diag
 
@@ -22,9 +22,9 @@ const (
 	classSecret               // redacted when set
 )
 
-// classes names every key of config.Config; a test fails for a missing one,
-// so that no key reaches a report unclassified (notes/s10-guard-spec.md §7,
-// G18). Paths, topics, SKIs and addresses are identifiers the report is for.
+// classes names every key of config.Config; a test fails for a missing one, so
+// that no key reaches a report unclassified. Paths, topics, SKIs and addresses
+// are identifiers the report is for.
 var classes = map[string]class{
 	"MQTT_PASSWORD": classSecret,
 	"WEB_PASSWORD":  classSecret,

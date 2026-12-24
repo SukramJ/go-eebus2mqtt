@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package evcc
 
@@ -16,8 +16,8 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/hass"
 )
 
-// TestDocsSnippetMatchesTheProfile is the contract of plan §5 (pattern
-// go-keba2mqtt: internal/evcc/docs_test.go:25), extended to the two named
+// TestDocsSnippetMatchesTheProfile is the contract of docs/evcc.md (pattern
+// go-keba2mqtt: internal/evcc/docs_test.go), extended to the two named
 // blocks of docs/evcc.md — the `custom` HEMS with the grid meter and the
 // `relay` alternative: every topic a block names is one of this profile's
 // status topics, every getter reads `.val`, no `timeout` anywhere, and

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors. Portions derived from evcc, Copyright evcc.io (andig, naltatis, premultiply), MIT.
 
 package eebus_test
 
@@ -28,7 +28,7 @@ func wireLimit(k cs.Kind, w float64) float64 {
 
 // limitSets are the limit values of the data sets _01…_05 of HL-LPC and
 // HL-LPP V1.0.2 §6.11.2 in watts, for the declared ranges 0…11000 W (LPC)
-// and 0…10000 W (LPP); the arithmetic is ours (notes/s11-guard-spec.md §4.1).
+// and 0…10000 W (LPP); the arithmetic is ours.
 func limitSets(k cs.Kind) []float64 {
 	if k == cs.LPP {
 		return []float64{0, 500, 5000, 9500, 10500}
@@ -41,11 +41,12 @@ func shape(k cs.Kind, n int, w float64) eebustest.Write {
 	return eebustest.Shapes[n-1].Write(wireLimit(k, w), eebustest.DeleteEndTime)
 }
 
-// A limit write before any heartbeat is NACKed in init; after a heartbeat
-// the same write is ACKed and applied. Source: catalog §1
-// (ATC_LPC_COM_NT_CSConnection_001); plan §4 verdict table; error number 7
-// with the reason (eebus-go: usecases/cs/lpc/usecase.go:128-131).
-// Bite: drop the Heartbeat call in events.go.
+// A limit write before any heartbeat is NACKed in init; after a heartbeat the
+// same write is ACKed and applied. Source: notes/conformance-catalog.md §1
+// (ATC_LPC_COM_NT_CSConnection_001); docs/state-machine.md verdict table;
+// error number 7 with the reason (eebus-go:
+// usecases/cs/lpc/usecase.go:128-131). Bite: drop the Heartbeat call in
+// events.go.
 func TestBox_ATC_LPC_COM_NT_CSConnection_001(t *testing.T) {
 	r := newRig(t, rigOptions{box: eebustest.Options{NoHeartbeat: true}, noBeat: true})
 	w := limitWrite(cs.LPC, 6000, true, nil)
@@ -87,12 +88,12 @@ func TestBox_ValuelessFullListDeactivation_Releases(t *testing.T) {
 }
 
 // A negative LPC / positive LPP limit after a heartbeat is NACKed "invalid
-// limit", ends init (a write was evaluated) and leaves the stored limit;
-// then a negative failsafe limit is refused and a valid one taken and read
-// back. Source: catalog §1/§2; HL-LPC V1.0.2 §8.2.2 Table 25, §6.11.2 for the
-// values −1000 / +1000 W; evcc: hems/eebus/events.go:191-198.
-// Bite: pass the wire sign to cs unchanged for LPP; accept every
-// configuration write in events.go.
+// limit", ends init (a write was evaluated) and leaves the stored limit; then
+// a negative failsafe limit is refused and a valid one taken and read back.
+// Source: notes/conformance-catalog.md §1/§2; HL-LPC V1.0.2 §8.2.2 Table 25,
+// §6.11.2 for the values −1000 / +1000 W; evcc: hems/eebus/events.go:191-198.
+// Bite: pass the wire sign to cs unchanged for LPP; accept every configuration
+// write in events.go.
 func TestBox_ATC_LPC_COM_PT_CSConnection_003(t *testing.T) { testInvalidLimit(t, cs.LPC) }
 
 // LPP namesake of TestBox_ATC_LPC_COM_PT_CSConnection_003.
@@ -279,12 +280,12 @@ func TestATC_TC_SPINE_RTS_003_HeartbeatOnlyAtBindingEntity(t *testing.T) {
 	}
 }
 
-// A partial write that omits the scale is taken with the stored scale, by
-// the verdict and by the machine alike. Source: EEBus SPINE Test
-// Specification V1.1.0 §4.8.5 (our reading in notes/s11-transport-ids.md
-// §7.1); the library merges the number the same way (spine-go v0.8.0:
-// model/collection_operations.go:115-150).
-// Bite: drop mergeNumber in pendingOf.
+// A partial write that omits the scale is taken with the stored scale, by the
+// verdict and by the machine alike. Source: EEBus SPINE Test Specification
+// V1.1.0 §4.8.5 (our reading in notes/transport-ids.md §7.1); the library
+// merges the number the same way (spine-go v0.8.0:
+// model/collection_operations.go:115-150). Bite: drop mergeNumber in
+// pendingOf.
 func TestATC_TC_SPINE_RTS_005_PartialWriteWithoutScale(t *testing.T) {
 	r := newRig(t, rigOptions{})
 	number := func(n int64) *model.NumberType { return ptr(model.NumberType(n)) }
@@ -339,10 +340,11 @@ func (r *rig) loadControlBound(box *eebustest.Box) bool {
 }
 
 // The box reads the contractual nominal max with its value and is offered no
-// device-level nominal max. Source: catalog §1; HL-LPC V1.0.2 §8.2.5 Table
-// 38; plan C5; eebus-go: usecases/cs/lpc/public.go, characteristicType.
-// Bite: skip SetConsumptionNominalMax / SetProductionNominalMax; another
-// device type than the energy management system in service.go.
+// device-level nominal max. Source: notes/conformance-catalog.md §1; HL-LPC
+// V1.0.2 §8.2.5 Table 38; eebus-go: usecases/cs/lpc/public.go,
+// characteristicType. Bite: skip SetConsumptionNominalMax /
+// SetProductionNominalMax; another device type than the energy management
+// system in service.go.
 func TestBox_ATC_LPC_COM_PT_CSUnlCntrl_002(t *testing.T) {
 	testNominalMax(t, cs.LPC, nominalMax,
 		model.ElectricalConnectionCharacteristicTypeTypeContractualConsumptionNominalMax,
@@ -420,7 +422,7 @@ func TestBox_SecondBoxCannotBind(t *testing.T) {
 }
 
 // Failsafe values the box wrote survive a restart of the bridge. Source:
-// catalog §1 (ATC_LPC_COM_PT_CSInit_003, LPP namesake); plan C3.
+// notes/conformance-catalog.md §1 (ATC_LPC_COM_PT_CSInit_003, LPP namesake).
 // Bite: skip Store.Load.
 func TestBox_ATC_LPC_COM_PT_CSInit_003(t *testing.T) { testFailsafeSurvivesRestart(t, cs.LPC) }
 
@@ -459,7 +461,7 @@ func testFailsafeSurvivesRestart(t *testing.T, k cs.Kind) {
 }
 
 // A failsafe duration above 24 h is NACKed and the bridge's own value
-// becomes 24 h, persisted (owner, 2026-12-21). Source: catalog §1
+// becomes 24 h, persisted. Source: notes/conformance-catalog.md §1
 // (ATC_LPC_COM_PT_CSConnection_005); evcc: hems/eebus/events.go:301-309.
 // Bite: drop the clamp.
 func TestBox_ATC_LPC_COM_PT_CSConnection_005(t *testing.T) {
@@ -482,11 +484,11 @@ func TestBox_ATC_LPC_COM_PT_CSConnection_005(t *testing.T) {
 	})
 }
 
-// A missing heartbeat for 120 s puts a limited use case into failsafe with
-// the failsafe limit in force, and the box reads the limit deactivated
-// without a duration. Source: catalog §1 (ATC_LPC_COM_PT_CSTransition5_001);
-// plan T4.
-// Bite: skip the flush in Step.
+// A missing heartbeat for 120 s puts a limited use case into failsafe with the
+// failsafe limit in force, and the box reads the limit deactivated without a
+// duration. Source: notes/conformance-catalog.md §1
+// (ATC_LPC_COM_PT_CSTransition5_001); row T4 of docs/state-machine.md. Bite:
+// skip the flush in Step.
 func TestBox_ATC_LPC_COM_PT_CSTransition5_001(t *testing.T) {
 	skipLibraryRace(t)
 	r := newRig(t, rigOptions{})
@@ -514,7 +516,7 @@ func TestBox_ATC_LPC_COM_PT_CSTransition5_001(t *testing.T) {
 // spine-go notifies a partial update without selector with the partial
 // filter only and drops the delete filter (spine-go:
 // spine/feature_local.go:372-378, spine/function_data_cmd.go:46-53), so the
-// subscriber keeps the old time period. A reported finding, bound to no id.
+// subscriber keeps the old time period. Known behaviour of the library, bound to no id.
 func TestBox_Finding_StatedDeactivationKeepsDuration(t *testing.T) {
 	skipLibraryRace(t)
 	r := newRig(t, rigOptions{})
@@ -571,13 +573,12 @@ func TestBox_ApprovalWithinDeadline(t *testing.T) {
 	}
 }
 
-// Run ticks at the machine's next deadline, not only every StateInterval:
-// a test limit with a 50 ms TTL is gone, and OnChange signalled, within 1 s
-// although StateInterval is 1 h. Source: cs.NextDeadline
-// (internal/cs/cs.go:383). The 120 s rules through Run are not performable
-// in a unit test — missing: an injectable cs.HeartbeatTimeout (covered in
-// internal/cs).
-// Bite: ignore NextDeadline in Run.
+// Run ticks at the machine's next deadline, not only every StateInterval: a
+// test limit with a 50 ms TTL is gone, and OnChange signalled, within 1 s
+// although StateInterval is 1 h. Source: cs.Machine.NextDeadline. The 120 s
+// rules through Run are not performable in a unit test — missing: an
+// injectable cs.HeartbeatTimeout (covered in internal/cs). Bite: ignore
+// NextDeadline in Run.
 func TestRun_FiresAtDeadline(t *testing.T) {
 	svc := newBridgeService(t)
 	ctl, err := eebus.NewController(eebus.ControllerOptions{

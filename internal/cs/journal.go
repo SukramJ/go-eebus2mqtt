@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package cs
 
@@ -8,7 +8,7 @@ import "time"
 // Cause says why the pair (state, limit in force) of a use case changed.
 type Cause string
 
-// Causes of a [Change] (notes/s10-guard-spec.md §3).
+// Causes of a [Change].
 const (
 	CauseInit     Cause = "init"     // the machine started
 	CauseFailsafe Cause = "failsafe" // failsafe entered, or its value changed in init/failsafe
@@ -18,7 +18,7 @@ const (
 	CauseTest     Cause = "test"     // only the test limit changed the limit in force
 )
 
-// Rules a [Change] can name besides the rows of plan §4.
+// Rules a [Change] can name besides the rows of docs/state-machine.md.
 const (
 	RuleValue         = "value"          // the value changed while limited
 	RuleFailsafeValue = "failsafe-value" // the failsafe value changed in init/failsafe
@@ -34,7 +34,7 @@ type Change struct {
 	Stored        Limit     // the box's limit as stored after the change
 	StoredAt      time.Time // zero before any limit
 	Cause         Cause
-	Rule          string // a row of plan §4, or one of the Rule constants
+	Rule          string // a row of docs/state-machine.md, or one of the Rule constants
 }
 
 // journalSize bounds the journal of a machine nobody drains.

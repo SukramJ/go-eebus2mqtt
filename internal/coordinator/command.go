@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package coordinator
 
@@ -16,8 +16,8 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/trace"
 )
 
-// The three commands of plan §6. No command changes a limit, a failsafe
-// value or trust: the test limit is cs's simulated limit (D8), which only
+// The three commands of the bridge. No command changes a limit, a failsafe
+// value or trust: the test limit is cs's simulated limit, which only
 // ever tightens and expires after TEST_LIMIT_TTL.
 var (
 	errUnknownCommand  = errors.New("unknown command")
@@ -27,7 +27,7 @@ var (
 )
 
 // onSet handles `<name>/set/<own>/cs/<key>` (pattern go-keba2mqtt:
-// internal/coordinator/write.go:214-250).
+// internal/coordinator/write.go).
 func (c *Coordinator) onSet(_ context.Context, cmd publisher.Command, v publisher.SetValue) {
 	if len(cmd.Wildcards) != 3 || cmd.Wildcards[0] != c.own {
 		return

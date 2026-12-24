@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package coordinator
 
@@ -28,7 +28,7 @@ type GuardConfig struct {
 	ClientIDPrefix string
 	// OnConnect runs after every (re)connect of any guard: the broker
 	// published that guard's Will when its previous connection dropped, so
-	// the current values must be published again (plan §5). Optional.
+	// the current values must be published again. Optional.
 	OnConnect func(ctx context.Context)
 	// Clock stamps the Will's status object; nil → time.Now.
 	Clock func() time.Time
@@ -39,9 +39,10 @@ type GuardConfig struct {
 
 // Guards is the go-mqtt [GuardSet]: per evcc topic one connection that
 // publishes nothing and holds a retained Last Will carrying the failsafe
-// value (plan §5, D2a). A changed value is a new Will, and a Will is part
-// of CONNECT (go-mqtt: options.go:261, TCPConfig.Will), so the guard
-// disconnects cleanly — no Will fires — and connects again with the new one.
+// value, one connection per evcc topic. A changed value is a new Will, and a
+// Will is part of CONNECT (go-mqtt: options.go:261, TCPConfig.Will), so the
+// guard disconnects cleanly — no Will fires — and connects again with the new
+// one.
 //
 // The Will is a full status object, {"val","ts","lc"} rendered by
 // publisher.StatusObject, so a reader of the family's status objects sees
@@ -196,9 +197,9 @@ func (g *Guards) run(ctx context.Context, s *guardSlot) {
 	}
 }
 
-// connect builds one guard client with its Will and starts its reconnect
-// loop (go-keba2mqtt: cmd/keba2mqtt/main.go:213-229 for the client,
-// :298-317 for OnConnect and the lifecycle).
+// connect builds one guard client with its Will and starts its reconnect loop
+// (go-keba2mqtt: cmd/keba2mqtt/main.go for the client, OnConnect
+// and the lifecycle).
 func (g *Guards) connect(ctx context.Context, topic string, val []byte) (*mqtt.Lifecycle, error) {
 	now := g.cfg.Clock().UnixMilli()
 	payload, err := publisher.StatusObject{Val: json.RawMessage(val), TS: now, LC: now}.JSON()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package coordinator
 
@@ -23,14 +23,13 @@ type gridState struct {
 	evcc map[string]bool // evcc/grid keys published at least once
 }
 
-// publishGrid publishes the box's grid connection point (plan §6,
-// notes/s9-guard-spec.md §6):
+// publishGrid publishes the box's grid connection point:
 //
 //   - a valid value: `<box>/grid/<key>` as sent and the derived
 //     `<own>/evcc/grid/<key>`;
 //   - a value that turns invalid, or goes away with its box: the raw topic
-//     is cleared (D1), and an evcc key that was published carries
-//     evcc.NotAvailable (D2);
+//     is cleared, and an evcc key that was published carries
+//     evcc.NotAvailable;
 //   - a key never received has no topic.
 //
 // Another box, or the removal of the trust (knownBox), evicts what was

@@ -1,4 +1,4 @@
-# evcc's eeBUS forks against upstream — fact note and verdict
+# evcc's eeBUS forks against upstream, and ours
 
 > **Specification notice.** The EEBus specifications cited in this note are
 > © EEBus Initiative e.V. (Cologne). They are not included in this repository
@@ -8,8 +8,7 @@
 > Document short names and versions are those of `lpc-lpp-facts.md`.
 
 Read on 2026-12-21; §3 and §4 were checked against the specifications in the
-owner's `spec/` directory on the same day. Question (owner's decision "Upstream + Fork-Diff"): the
-bridge builds on upstream `enbility/eebus-go v0.8.0`, `ship-go v0.7.0`,
+untracked `spec/` directory. The question: the bridge builds on upstream `enbility/eebus-go v0.8.0`, `ship-go v0.7.0`,
 `spine-go v0.8.0`; evcc replaces two of them with forks. What do the forks
 carry that upstream lacks, and does our scope (CS LPC/LPP, MA MGCP/MPC,
 pairing) need it?
@@ -29,10 +28,8 @@ evcc HEAD `f8b532c8a`, `go.mod`:
 ship-go is not replaced. evcc's `main` on GitHub carried the same three lines
 on 2026-12-21 (`gh api repos/evcc-io/evcc/contents/go.mod`).
 
-The pinned commits were fetched into the planning session's clones
-(`…/scratchpad/src/andig_eebus-go`, `andig_spine-go`; branches
-`origin/rollup/dev-inactive-limit` and `origin/rollup/evcc`) together with
-the upstream tags, and compared with `git diff --stat <tag> <pin>` (the tree
+The pinned commits (andig/eebus-go, branch `rollup/dev-inactive-limit`;
+andig/spine-go, branch `rollup/evcc`) and the upstream tags were compared with `git diff --stat <tag> <pin>` (the tree
 difference, so merge commits cannot hide anything) and
 `git log --no-merges <tag>..<pin>`.
 
@@ -218,47 +215,50 @@ limits live in our **local** server features, so LPC/LPP do not depend on
 it. Effect if hit: grid values "not available" until reconnect. Useful, not
 critical.
 
-## 6. Verdict
+## 6. What the bridge builds on
 
-| Module | Verdict |
-| --- | --- |
-| ship-go | upstream `v0.7.0`. evcc does not fork it. |
-| eebus-go | upstream `v0.8.0`. The one fork-only change is replaced by our own tolerant limit reader (§3) and a test that proves it. |
-| spine-go | upstream `v0.8.0` **plus the deferral fix (§4)**; `cf9c890` (§5) comes along at no cost. This is a robustness fix against peer behaviour we cannot observe before commissioning day; with one on-site attempt and an unknown box it should be taken. |
+Each library is a fork of the upstream tag plus fixes, pinned with a `replace`
+in `go.mod`. `replace` works because this repository is the main module of a
+binary. The forks keep upstream's licence.
 
-How to pin spine-go — a decision for the owner (D3 in the plan):
+| Module | Pin | Beyond the upstream tag |
+| --- | --- | --- |
+| spine-go | `SukramJ/spine-go` `v0.8.0-sukramj.1` | the deferral of early requests (§4) and the kept features (§5): `668005b f9663e2 e23ab85 3757d61 cf9c890` |
+| ship-go | `SukramJ/ship-go` `v0.7.0-sukramj.1` | a copy-on-write fix of an mDNS entry (§7) |
+| eebus-go | `SukramJ/eebus-go` `v0.8.0-sukramj.2` | four fixes (§8); not the change of evcc's fork, which the bridge's own limit reader replaces (§3) |
 
-1. **Own fork (recommended).** `github.com/SukramJ/spine-go`, branch from tag
-   `v0.8.0`, the five commits `668005b f9663e2 e23ab85 3757d61 cf9c890`
-   cherry-picked, tagged (e.g. `v0.8.0-eebus2mqtt.1`), and one line
-   `replace github.com/enbility/spine-go => github.com/SukramJ/spine-go <tag>`.
-   We own the ref; the delta is 159 non-test lines and reviewable; MIT like
-   upstream.
-2. **evcc's pin.** `replace github.com/enbility/spine-go =>
-   github.com/andig/spine-go v0.7.1-0.20261130230853-fbddb744aaa2` — the
-   exact tree evcc builds with. Risk: it is a commit on a branch of a
-   personal fork; an earlier upstream PR was closed "when its head fork was
-   deleted" (enbility/eebus-go#271, description), and evcc is moving its
-   fixes to `evcc-io/spine-go` (`rollup` branch, which by 2026-12-16 also
-   carries refactorings and other fixes — a moving target, not a pin for
-   us). The Go module proxy would keep serving the version once fetched;
-   `GOPROXY=direct` builds would not survive a deleted branch.
-3. **Upstream only**, accept §4, and rely on the box retrying. Not
-   recommended.
+`internal/eebus/spinefix_test.go` feeds early requests through a local device
+and fails with `invalid addresses` without the spine-go fork;
+`internal/eebus/service_test.go` holds the three versions. When upstream
+releases an equivalent of a fix, its `replace` can go and the test stays.
 
-`replace` works because this repository is the main module of a binary; it
-would not for a library. `make licenses` sees the fork under the upstream
-import path — both are MIT (`LICENSE` of the forks; GitHub reports MIT for
-`evcc-io/spine-go` and `evcc-io/eebus-go`).
+## 7. ship-go: race on an mDNS entry
 
-Guards the pin needs (slice 2 of the plan): a behaviour test that feeds the
-fork's own early-request fixtures through a local device and fails with
-`invalid addresses` on upstream (bite proof: drop the `replace`), and a
-`go.mod` test that the three eeBUS modules resolve to the versions named
-here, so a `go get -u` cannot move them unnoticed.
+`processShipMdnsEntry` changes the `*api.MdnsEntry` held in `m.entries` without
+`m.mux` (`mdns/mdns.go:1220-1232` at v0.7.0) while `copyMdnsEntries` copies it
+under the lock (`:867-879`), reached from `Hub.RegisterRemoteService`
+(`hub/hub_pairing.go:184`). It hits the bridge when a box is trusted while mDNS
+updates a known entry. The fork has a fix (`82e4727`) with a `-race` test.
 
-To revisit: when upstream merges an equivalent of #107 (issue #98 is open),
-drop the `replace` and keep the behaviour test.
+## 8. eebus-go: the four fixes
+
+Upstream lines at v0.8.0:
+
+| Defect | Effect on the bridge | Upstream |
+| --- | --- | --- |
+| Two concurrent removals of one remote device use stale indices (`usecases/usecase/usecase.go:229-258`): `slice bounds out of range` | the process ends; reproduced on v0.8.0 with the upstream report's test, not seen in the bridge | enbility/eebus-go#274 (fix by its author) |
+| `RemoteEntitiesScenarios()` returns the internal slice (`:127-132`) | data race; the bridge no longer calls it | #401, PR #402 |
+| `useCaseDataUpdate` sorts the use case's own `ServerFeatures` slice (`usecases/usecase/events.go:109`, `:118`) | data race whenever a box connects | #403, PR #404 |
+| With several DeviceDiagnosis servers at the box, CS LPC/LPP never subscribe the heartbeat if the binding event is handled before the device connected event (`usecases/cs/lpc/events.go:40-49`, `:119-141`; same in `cs/lpp`) | no heartbeat, so failsafe although the box is alive; `TestBox_TwoGuardEntities_HeartbeatAfterBinding` failed 109 of 2160 times under load, 0 of 2160 with the fix | #405, PR #406 |
+
+## 9. Known behaviour, and what was reported upstream
+
+| Behaviour | Bridge | Upstream |
+| --- | --- | --- |
+| ship-go mDNS entry race (§7) | fork | enbility/ship-go#250, fix PR #251 |
+| spine-go: unfiltered notify data is shared with asynchronous handlers (`spine/function_data.go:59-63`, `spine/feature_local.go:839-856`) | the tests that hit it skip under `-race`; whether the bridge's side can hit it is **unverified** | enbility/spine-go#190 |
+| eebus-go: no `DataUpdateLimit` for a write without a value | the bridge re-reads the limit after such a write (`limitWatcher`) | not reported; the write itself was discussed in enbility/eebus-go#255 |
+| spine-go: the notify after a partial write drops the delete filter (`spine/feature_local.go:372-378`, `spine/function_data_cmd.go:46-53`) | the box reads a stated deactivation with its old duration, as with evcc | not reported |
 
 ## Unverified
 
@@ -273,53 +273,3 @@ drop the `replace` and keep the behaviour test.
 - The OHPCF commit `5215bb9e3` was located by exclusion only (§2).
 - The tree of `evcc-io/spine-go` / `evcc-io/eebus-go` was not diffed; only
   their pull-request lists and branch names were read.
-
-## Upstream findings from S5 (2026-12-21)
-
-Candidates to report upstream; details and test names in
-`notes/s5-s6-guard-spec.md` §7. eebus-go: value-less LoadControl writes raise
-no `DataUpdateLimit` (worked around in the adapter). spine-go: notify after a
-partial write drops the delete filter; unfiltered notify data shared with
-async handlers (data race). None of them changes the fork verdict above;
-the race is a candidate for a fork patch if the bridge side proves affected. eebus-go: `RemoteEntitiesScenarios()` returns its internal slice, which
-the other use case's handler rewrites on a disconnect (data race, caught in
-CI on PR #8); the adapter reads the box from spine-go's locked
-`RemoteDevices()` instead (race 1 in 30 `-race` runs before, 0 in 60 after).
-
-## ship-go fork (owner, 2026-12-21)
-
-The S8 SHIP pairing tests caught a data race in ship-go v0.7.0 (also on
-upstream `dev` at 5440c6a): `processShipMdnsEntry` mutates the
-`*api.MdnsEntry` held in `m.entries` without `m.mux` (`mdns/mdns.go:1220-1232`)
-while `copyMdnsEntries` deep-copies it under the lock (`:867-879`), reached
-from `Hub.RegisterRemoteService` (`hub/hub_pairing.go:184`). It hits the
-bridge whenever a box is trusted while mDNS updates a known entry.
-SukramJ/ship-go branch `eebus2mqtt` = v0.7.0 + a copy-on-write fix
-(`82e4727`) with a `-race` regression test; tag `v0.7.0-sukramj.1`; the
-upstream suite passes under `-race`. ship-go is now forked like spine-go;
-the verdict "ship-go unforked" above is superseded.
-
-## Reported upstream (owner, 2026-12-21)
-
-| Finding | Report |
-| --- | --- |
-| ship-go mDNS entry race | enbility/ship-go#250, fix PR #251 (same patch as the fork) |
-| spine-go notify data shared with async handlers | enbility/spine-go#190 (reproduced against unpatched v0.8.0, 4 of 4 `-race` runs) |
-| eebus-go `RemoteEntitiesScenarios()` returns its internal slice | enbility/eebus-go#401, fix PR #402 (`slices.Clone`, reduced test) |
-| eebus-go: no `DataUpdateLimit` for a value-less write | not reported: the value-less write itself was discussed and declined in enbility/eebus-go#255; the bridge keeps `limitWatcher` |
-| spine-go: delete filter dropped in the notify after a partial write | not reported (owner: accept, as evcc) |
-
-When #251 is released, the ship-go `replace` can go.
-
-## eebus-go fork (owner, 2026-12-21)
-
-SukramJ/eebus-go branch `eebus2mqtt` = v0.8.0 plus four fixes, tag
-`v0.8.0-sukramj.2`; the verdict "eebus-go unforked" above is superseded.
-Upstream lines at v0.8.0:
-
-| Defect | Effect on the bridge | Upstream |
-| --- | --- | --- |
-| Two concurrent removals of one remote device use stale indices (`usecases/usecase/usecase.go:229-258`): `slice bounds out of range` | the process ends; reproduced on v0.8.0 with the upstream report's test, not seen in the bridge | enbility/eebus-go#274 (fix by its author) |
-| `RemoteEntitiesScenarios()` returns the internal slice (`:127-132`) | data race; the bridge no longer calls it | #401, PR #402 |
-| `useCaseDataUpdate` sorts the use case's own `ServerFeatures` slice (`usecases/usecase/events.go:109`, `:118`) | data race whenever a box connects | #403, PR #404 |
-| With several DeviceDiagnosis servers at the box, CS LPC/LPP never subscribe the heartbeat if the binding event is handled before the device connected event (`usecases/cs/lpc/events.go:40-49`, `:119-141`; same in `cs/lpp`) | no heartbeat, so failsafe although the box is alive; `TestBox_TwoGuardEntities_HeartbeatAfterBinding` failed 109 of 2160 times under load, 0 of 2160 with the fix | #405, PR #406 |

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package hass
 
@@ -15,15 +15,13 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
 )
 
-// The Home Assistant discovery documents of plan §6 and
-// notes/s7-s8-guard-spec.md §1: one retained device document for the
+// The Home Assistant discovery documents: one retained device document for the
 // bridge and, once a box SKI is known, one for the box, `via_device` the
 // bridge. The constructs are go-keba2mqtt's internal/hass/hass.go; the
 // citations name that file.
 
 // Identity constants. Home Assistant has no migration path for any of
-// these strings, so they are compile-time constants (go-keba2mqtt:
-// hass.go:30-55).
+// these strings, so they are compile-time constants.
 const (
 	// OriginName and OriginURL identify this bridge in the `origin` block.
 	OriginName = "go-eebus2mqtt"
@@ -31,21 +29,21 @@ const (
 
 	// IdentifierNamespace is the go-hamqtt context namespace. The device
 	// identifiers carry none: the UID is the bare SKI, which is also the
-	// address level of the device's topics (go-keba2mqtt: hass.go:38-43).
+	// address level of the device's topics.
 	IdentifierNamespace = "eebus"
 	// uniqueIDPrefix starts every unique_id: "eebus_<ski>_<key>".
 	uniqueIDPrefix = "eebus_"
 	// bridgeSlug and boxSlug seed the entity ids ("sensor.eebus_lpc_state",
-	// "binary_sensor.eebus_box_device_connected"), spec §1.
+	// "binary_sensor.eebus_box_device_connected").
 	bridgeSlug = "eebus"
 	boxSlug    = "eebus_box"
 
 	// DefaultBoxName names the box device while it announced no brand or
-	// model (spec §1).
+	// model.
 	DefaultBoxName = "EEBus control box"
 )
 
-// Units of spec §1.
+// Units of the entities.
 const (
 	unitW       = "W"
 	unitSeconds = "s"
@@ -56,8 +54,7 @@ const (
 	unitWh      = "Wh"
 )
 
-// Device classes of spec §1, per platform (go-ha-catalog v0.6.1:
-// gen_vocab.go).
+// Device classes, per platform (go-ha-catalog v0.6.1: gen_vocab.go).
 var (
 	classEnum         = hamodel.DeviceClass(hacatalog.SensorDeviceClassEnum)
 	classPower        = hamodel.DeviceClass(hacatalog.SensorDeviceClassPower)
@@ -86,7 +83,7 @@ const (
 
 // TimestampValueTemplate reads a timestamp status object and renders the
 // literal None — Home Assistant's clean "unknown" — for the empty string
-// the coordinator publishes for "none" (spec §1: core
+// the coordinator publishes for "none" (core
 // homeassistant/components/mqtt/sensor.py:320-322 for None, :346-352 for
 // the "Invalid state message" an empty string causes).
 const TimestampValueTemplate = `{% if value_json is defined and value_json.val %}{{ value_json.val }}{% else %}None{% endif %}`
@@ -97,7 +94,7 @@ type BridgeInfo struct {
 	Vendor string // DEVICE_VENDOR
 	Brand  string // DEVICE_BRAND
 	Model  string // DEVICE_MODEL
-	Serial string // the SHIP id (spec §1)
+	Serial string // the SHIP id
 	SW     string // build version
 	// ConsumptionNominalMax / ProductionNominalMax are the bounds of the
 	// two test-limit numbers; ProductionNominalMax > 0 also declares
@@ -120,7 +117,7 @@ type BoxInfo struct {
 }
 
 // Entity is a go-hamqtt entity plus the platform-specific keys that have
-// no typed home on discovery.Component (go-keba2mqtt: hass.go:157-169).
+// no typed home on discovery.Component.
 type Entity struct {
 	hamodel.Basic
 	// PlatformFields carries payload_on/off and mode.
@@ -135,8 +132,7 @@ func (e *Entity) BuildDiscovery(_ discovery.Context, comp *discovery.Component) 
 	return nil
 }
 
-// RenderContext pins this bridge's identity strings (go-keba2mqtt:
-// hass.go:172-209) and its availability threshold.
+// RenderContext pins this bridge's identity strings and its availability threshold.
 type RenderContext struct {
 	discovery.StdContext
 	SKI  string
@@ -155,20 +151,18 @@ func (c RenderContext) ObjectID(_ *hamodel.Device, e hamodel.Entity) string {
 	return c.Slug + "_" + e.Key()
 }
 
-// Availability implements discovery.Context. StdContext renders the
-// bridge level as `<name>/connected` available at 2
-// (go-hamqtt v0.45.0: discovery/context.go:213-215, :284, :290-291); here 1 is
-// enough, because `connected` is 1 whenever no box is linked — exactly
-// when the failsafe state must be readable (owner decision D1;
-// ConnectedBroker, context.go:392-415). Every other level is left as the
-// library renders it, so an entity that names one is caught by
-// CheckBundleAvailability instead of being dropped here (override
-// pattern: go-unifi2mqtt internal/hass/hamqtt.go:327-345).
+// Availability implements discovery.Context. StdContext renders the bridge
+// level as `<name>/connected` available at 2 (go-hamqtt v0.45.0:
+// discovery/context.go:213-215, :284, :290-291); here 1 is enough, because
+// `connected` is 1 whenever no box is linked — exactly when the failsafe state
+// must be readable (ConnectedBroker, discovery/context.go:392-415). Every
+// other level is left as the library renders it, so an entity that names one
+// is caught by CheckBundleAvailability instead of being dropped here (override
+// pattern: go-unifi2mqtt internal/hass/hamqtt.go).
 func (c RenderContext) Availability(dev *hamodel.Device, e hamodel.Entity) []discovery.AvailabilityEntry {
 	out := c.StdContext.Availability(dev, e)
 	bridge := c.Layout.Bridge()
-	// The grid values follow the box: they keep the library's level 2
-	// (notes/s9-guard-spec.md §1; S7 D1, "box entities follow the box").
+	// The grid values follow the box: they keep the library's level 2.
 	if strings.HasPrefix(e.Key(), EntityKey(GroupGrid, "")) {
 		return out
 	}
@@ -194,8 +188,7 @@ func newRenderContext(root, lang, ski, slug string) RenderContext {
 }
 
 // PublishesAvailabilityTopic is the one availability topic this daemon
-// writes, `<name>/connected`, for discovery.CheckBundleAvailability
-// (go-keba2mqtt: hass.go:109-118; spec §1).
+// writes, `<name>/connected`, for discovery.CheckBundleAvailability.
 func PublishesAvailabilityTopic(root string) func(string) bool {
 	connected := ConnectedTopic(root)
 	return func(t string) bool { return t == connected }
@@ -237,7 +230,7 @@ func BoxDevice(bridge *hamodel.Device, box BoxInfo) *hamodel.Device {
 }
 
 // BundleConfigTopic is where a device's document is retained:
-// "<prefix>/device/<node id>/config" (go-keba2mqtt: hass.go:265-267).
+// "<prefix>/device/<node id>/config".
 func BundleConfigTopic(prefix string, dev *hamodel.Device) string {
 	return publisher.BundleConfigTopic(prefix, discovery.NodeID(dev))
 }
@@ -256,8 +249,7 @@ func RenderBox(root, lang string, bridge BridgeInfo, box BoxInfo, origin discove
 	return render(root, newRenderContext(root, lang, box.SKI, boxSlug), BoxDevice(BridgeDevice(bridge), box), BoxEntities(box.SKI, offered), origin)
 }
 
-// render is discovery.Render then discovery.CheckBundleAvailability
-// (go-keba2mqtt: hass.go:251-261).
+// render is discovery.Render then discovery.CheckBundleAvailability.
 func render(root string, ctx RenderContext, dev *hamodel.Device, entities []hamodel.Entity, origin discovery.Origin) (*discovery.Bundle, error) {
 	b, err := discovery.Render(ctx, dev, entities, origin)
 	if err != nil {
@@ -279,7 +271,7 @@ var (
 )
 
 // States are the options of the two `state` enum sensors: the five states
-// of plan §4, in the order internal/cs/cs.go:63-67 declares them.
+// of docs/state-machine.md, in the order internal/cs declares them.
 func States() []string {
 	return []string{
 		string(cs.Init), string(cs.Limited), string(cs.UnlimitedControlled),
@@ -292,8 +284,7 @@ func States() []string {
 func gridServeStates() []string { return []string{"waiting", "live", "stale"} }
 
 // EnumValueTemplate maps the wire token to the option Home Assistant
-// lists and renders None (unknown) for anything else (go-keba2mqtt:
-// hass.go:310-322).
+// lists and renders None (unknown) for anything else.
 func EnumValueTemplate(e *hamodel.Enum, lang string) string {
 	var b strings.Builder
 	b.WriteString(`{% set m = {`)
@@ -308,12 +299,12 @@ func EnumValueTemplate(e *hamodel.Enum, lang string) string {
 	return b.String()
 }
 
-// EntityKey is the per-device entity key: "<group>_<key>" (spec §1).
+// EntityKey is the per-device entity key: "<group>_<key>".
 func EntityKey(group []string, key string) string {
 	return strings.Join(group, "_") + "_" + key
 }
 
-// spec is one row of spec §1's entity table.
+// spec is one row of the entity table.
 type spec struct {
 	group    []string
 	key      string
@@ -364,7 +355,7 @@ func entityFor(ski string, s *spec) *Entity {
 	case platformSwitch:
 		e.PlatformFields = boolSwitchFields
 	case platformNumber:
-		// go-keba2mqtt: hass.go:353-357 — bounds, box mode, no state class.
+		// go-keba2mqtt: internal/hass/hass.go — bounds, box mode, no state class.
 		desc.StateClass = ""
 		desc.Min, desc.Max, desc.Step = new(0.0), new(s.max), new(1.0)
 		e.PlatformFields = discovery.NumberFields{Mode: "box"}
@@ -375,7 +366,7 @@ func entityFor(ski string, s *spec) *Entity {
 	return e
 }
 
-// BridgeEntities are the bridge's entities of spec §1.
+// BridgeEntities are the bridge's entities.
 func BridgeEntities(info BridgeInfo) []hamodel.Entity {
 	rows := []spec{
 		{group: GroupCS, key: KeyPaired, platform: platformBinarySensor, category: categoryDiagnostic, en: "Paired", de: "Gekoppelt"},
@@ -420,8 +411,8 @@ func BridgeEntities(info BridgeInfo) []hamodel.Entity {
 	return out
 }
 
-// BoxEntities are the box's entities: `connected` (S7 spec §1) and one
-// sensor per offered grid key (plan §6; notes/s9-guard-spec.md §6).
+// BoxEntities are the box's entities: `connected` and one sensor per offered
+// grid key.
 func BoxEntities(ski string, offered []string) []hamodel.Entity {
 	out := []hamodel.Entity{
 		entityFor(ski, &spec{group: GroupDevice, key: KeyConnected, platform: platformBinarySensor, class: classConnectivity, en: "Connected", de: "Verbunden"}),
@@ -457,7 +448,7 @@ func gridSpec(key string) (spec, bool) {
 	case key == "power":
 		s.class, s.unit, s.en, s.de = classPower, unitW, "Grid power", "Netzleistung"
 	case key == "power_limitation_factor":
-		// pct on the wire, 0…100 (MGCP TS V1.0.0 Table 14, our reading; D9)
+		// pct on the wire, 0…100 (MGCP TS V1.0.0 Table 14, our reading)
 		s.unit, s.en, s.de = unitPercent, "PV feed-in limitation factor", "PV-Einspeisebegrenzungsfaktor"
 	case key == "frequency":
 		s.class, s.unit, s.en, s.de = classFrequency, unitHz, "Grid frequency", "Netzfrequenz"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package coordinator
 
@@ -401,7 +401,7 @@ func TestReplay_DeadlineBetweenRecords(t *testing.T) {
 }
 
 // Every trace with a golden in EEBUS_REPLAY_DIR; a real box's trace stays
-// there and is never committed (notes/s11-guard-spec.md §11, G6).
+// there and is never committed.
 func TestReplay_LocalTraces(t *testing.T) {
 	t.Parallel()
 	dir := os.Getenv("EEBUS_REPLAY_DIR")

@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors. Portions derived from evcc, Copyright evcc.io (andig, naltatis, premultiply), MIT. Portions derived from eebus-go, Copyright 2022 Andreas Linde & Timo Vogel, Copyright 2023-2024 Andreas Linde, MIT.
 
 // Package eebustest is a fake Energy Guard (control box) for tests: an
 // eebus-go service with the EG use cases LPC and LPP, modelled on evcc
-// f8b532c8a: server/eebus/test/controlbox.go:49-93, and a SHIP-less pipe
-// link to the bridge (notes/s5-s6-guard-spec.md §2). As options it adds a
-// grid connection point (gcp/mgcp) and a monitored unit (mu/mpc), see
-// grid.go (notes/s9-guard-spec.md §4).
+// f8b532c8a: server/eebus/test/controlbox.go:49-93, and a SHIP-less pipe link
+// to the bridge. As options it adds a grid connection point (gcp/mgcp) and a
+// monitored unit (mu/mpc), see grid.go.
 package eebustest
 
 import (
@@ -42,7 +41,7 @@ const ResultTimeout = 15 * time.Second
 // Options shape the box.
 type Options struct {
 	// EntityType of the box's entities; the zero value is GridGuard
-	// (evcc: server/eebus/test/controlbox.go:70).
+	// (evcc: server/eebus/test/controlbox.go:71).
 	EntityType model.EntityTypeType
 	// Entities is the number of such entities, default 1. The use cases
 	// live on the first; each further one carries only a DeviceDiagnosis
@@ -355,7 +354,7 @@ func (b *Box) wait(device spineapi.DeviceRemoteInterface, counter *model.MsgCoun
 // DeleteForm is how a write deletes the limit's duration.
 type DeleteForm int
 
-// Delete forms (notes/s5-s6-guard-spec.md §2).
+// Delete forms.
 const (
 	NoDelete DeleteForm = iota
 	// DeleteEndTime: elements timePeriod{endTime}, the form of the
@@ -685,7 +684,7 @@ var (
 	off = false
 )
 
-// Shapes are the 17 message shapes (notes/s5-s6-guard-spec.md §3).
+// Shapes are the 17 message shapes.
 var Shapes = [17]Shape{
 	{Name: "MSG_01", Value: true},
 	{Name: "MSG_02", Active: &on},

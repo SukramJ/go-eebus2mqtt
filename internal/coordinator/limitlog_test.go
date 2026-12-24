@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package coordinator
 
@@ -269,7 +269,7 @@ func show(r limitlog.Record) string {
 	}, ",")
 }
 
-// The rows of notes/s10-guard-spec.md §3, column by column.
+// The rows of the limitation log, column by column.
 func TestRecords(t *testing.T) {
 	t.Parallel()
 	const at = "2026-12-21T10:00:00Z"

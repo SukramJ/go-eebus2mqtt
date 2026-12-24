@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package config
 
@@ -49,7 +49,7 @@ var allowedMDNSProviders = map[string]bool{
 	MDNSProviderZeroconf: true,
 }
 
-// Range limits of the eeBUS keys (notes/2026-12-21-plan.md §7).
+// Range limits of the eeBUS keys.
 const (
 	minFailsafeDurationMinimum = 2 * time.Hour
 	maxFailsafeDurationMinimum = 24 * time.Hour
@@ -145,7 +145,7 @@ func Validate(c *Config) error {
 		add("DEVICE_MODEL must not be empty")
 	}
 	// The announced TXT record: byte limits of the SHIP test specification
-	// V1.0.0 §4.1.1, TC_SHIP_MDNS_001 (notes/s11-transport-ids.md §7.2).
+	// V1.0.0 §4.1.1, TC_SHIP_MDNS_001 (notes/transport-ids.md §7.2).
 	for _, f := range []struct {
 		key, value string
 		limit      int

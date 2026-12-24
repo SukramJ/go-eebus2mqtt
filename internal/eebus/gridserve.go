@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors. Portions derived from evcc, Copyright evcc.io (andig, naltatis, premultiply), MIT.
 
 package eebus
 
@@ -19,10 +19,10 @@ import (
 	"github.com/enbility/spine-go/model"
 )
 
-// Keys of the grid meter values the bridge serves to the box as the MGCP
-// grid connection point (notes/s9b-guard-spec.md §3). Units and signs are
-// the wire's: W and A positive for consumption, Wh, the feed-in energy
-// negative ([MGCP-001], MGCP TS V1.0.0 §2.6.1, our reading).
+// Keys of the grid meter values the bridge serves to the box as the MGCP grid
+// connection point. Units and signs are the wire's: W and A positive for
+// consumption, Wh, the feed-in energy negative ([MGCP-001], MGCP TS V1.0.0
+// §2.6.1, our reading).
 const (
 	MeterPower          = "power"
 	MeterEnergyConsumed = "energy_consumed"
@@ -35,7 +35,7 @@ const (
 	MeterVoltageL3      = "voltage_l3"
 )
 
-// GridServeState is the state of the grid meter input (E10).
+// GridServeState is the state of the grid meter input.
 type GridServeState string
 
 // States of the grid meter input.
@@ -52,16 +52,17 @@ func GridServeStates() []GridServeState {
 }
 
 // GridServeOptions turn serving on. Power and both energies are always
-// served (E3; eebus-go v0.8.0: usecases/gcp/mgcp/usecase.go:78-84).
+// served (eebus-go v0.8.0: usecases/gcp/mgcp/usecase.go:78-84).
 type GridServeOptions struct {
 	// Currents and Voltages select the phases L1..L3 that are announced:
 	// only connected phases are delivered (MGCP TS V1.0.0 §2.4.6.1 *1, our
 	// reading).
 	Currents, Voltages [3]bool
 	// Timeout without live input after which every value is restated with
-	// valueState error (E6, E7).
+	// valueState error.
 	Timeout time.Duration
-	// UpdateInterval bounds the updates to the box (E11).
+	// UpdateInterval bounds the updates to the box; the change to error after
+	// Timeout, and back, goes out at once.
 	UpdateInterval time.Duration
 }
 
@@ -81,8 +82,7 @@ type meterSample struct {
 type meterSetter func(v float64, at *time.Time, st *model.MeasurementValueStateType) ucapi.UpdateData
 
 // gridServer feeds the grid connection point use case. It has its own loop
-// and touches neither the state machine nor flush (notes/s9b-guard-spec.md
-// §6).
+// and touches neither the state machine nor flush.
 type gridServer struct {
 	uc      *gcpmgcp.MGCP
 	setters map[string]meterSetter // configured keys only
@@ -176,7 +176,7 @@ func newGridServer(entity spineapi.EntityLocalInterface, opts GridServeOptions, 
 }
 
 // feed takes one meter value. live is false for a retained message: it
-// sets the value and does not renew the input's liveness (E8).
+// sets the value and does not renew the input's liveness.
 func (g *gridServer) feed(key string, v float64, live bool, now time.Time) {
 	if g.setters[key] == nil {
 		return
@@ -195,7 +195,7 @@ func (g *gridServer) feed(key string, v float64, live bool, now time.Time) {
 }
 
 // expiry is the instant the input counts as stale: one liveness for the
-// whole input (E6), counted from the start until the first live value.
+// whole input, counted from the start until the first live value.
 func (g *gridServer) expiry() time.Time {
 	ref := g.lastLive
 	if ref.IsZero() {

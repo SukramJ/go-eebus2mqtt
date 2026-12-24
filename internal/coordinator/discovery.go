@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package coordinator
 
@@ -19,15 +19,14 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/version"
 )
 
-// Home Assistant discovery (notes/s7-s8-guard-spec.md §1, "When
-// published"), as go-keba2mqtt's internal/coordinator/coordinator.go: the
-// birth subscription, the grace wait, the documents built and published
-// through Runtime.PublishBundle, and a republisher that sends them again
-// whenever discoverySent was cleared. All of it runs on one goroutine
-// (discoveryLoop), so the document state below needs no lock.
+// Home Assistant discovery is published as in go-keba2mqtt's
+// internal/coordinator/coordinator.go: the birth subscription, the grace wait,
+// the documents built and published through Runtime.PublishBundle, and a
+// republisher that sends them again whenever discoverySent was cleared. All of
+// it runs on one goroutine (discoveryLoop), so the document state below needs
+// no lock.
 
-// discoveryTick is the republisher's period (go-keba2mqtt:
-// coordinator.go:661-674). A var so tests can shorten it.
+// discoveryTick is the republisher's period. A var so tests can shorten it.
 var discoveryTick = 5 * time.Second
 
 // boxDocument is the box's retained document as last built.
@@ -58,10 +57,10 @@ func (c *Coordinator) bridgeInfo() hass.BridgeInfo {
 	}
 }
 
-// wantBox is the box the document should describe: the linked box, else
-// the first trusted SKI (owner, 2026-12-21: "Box HA device appears once a
-// box SKI is trusted (configured or paired)"). Brand, model and serial
-// are only the linked box's.
+// wantBox is the box the document should describe: the linked box, else the
+// first trusted SKI. The box's Home Assistant device appears once a box SKI is
+// trusted, configured or paired. Brand, model and serial are only the linked
+// box's.
 func (c *Coordinator) wantBox() hass.BoxInfo {
 	box := c.knownBox()
 	if box.SKI != "" {
@@ -91,10 +90,9 @@ func (c *Coordinator) wantBox() hass.BoxInfo {
 }
 
 // discoveryLoop waits HASS_BIRTH_GRACETIME so a Home Assistant starting
-// alongside sees the documents (go-keba2mqtt: coordinator.go:433-439),
-// builds the bridge document, and then keeps both documents current: on
-// every change signal and every tick it follows the box, and it
-// republishes whenever discoverySent was cleared.
+// alongside sees the documents, builds the bridge document, and then keeps
+// both documents current: on every change signal and every tick it follows the
+// box, and it republishes whenever discoverySent was cleared.
 func (c *Coordinator) discoveryLoop(ctx context.Context) error {
 	grace := c.deps.Cfg.HASSBirthGracetimeDuration()
 	c.log.Info("coordinator.hass_birth_wait", slog.Duration("for", grace))
@@ -136,8 +134,7 @@ func (c *Coordinator) wakeDiscovery() {
 }
 
 // buildBridge renders the bridge document. A document that does not
-// render is withheld and logged; the failure is deterministic
-// (go-keba2mqtt: coordinator.go:528-551).
+// render is withheld and logged; the failure is deterministic.
 func (c *Coordinator) buildBridge() {
 	cfg := c.deps.Cfg
 	b, err := hass.RenderBridge(c.root, cfg.Language, c.bridgeInfo(), hass.Origin(version.Version))
@@ -171,7 +168,7 @@ func (c *Coordinator) contained(b *discovery.Bundle) bool {
 
 // syncBox follows the box: a new or changed box gets its document, a box
 // that went away or was replaced has its document retracted and its
-// status items evicted (spec §1: Runtime.Retract, go-hamqtt v0.45.0
+// status items evicted (Runtime.Retract, go-hamqtt v0.45.0
 // publisher/publisher.go:1682; StatePublisher.EvictPrefix,
 // publisher/state.go:799). A disconnect retracts nothing: `connected`
 // goes false.
@@ -216,7 +213,7 @@ func (c *Coordinator) retractBox(ctx context.Context) {
 
 // publishDiscovery writes the retained documents. A birth or reconnect
 // that arrives mid-publish leaves discoverySent false, so the next round
-// sends them again (go-keba2mqtt: coordinator.go:553-572).
+// sends them again.
 func (c *Coordinator) publishDiscovery(ctx context.Context) {
 	gen := c.discoveryGen.Load()
 	ok := true
@@ -244,7 +241,7 @@ func (c *Coordinator) boxBundle() *discovery.Bundle {
 }
 
 // onBirth handles Home Assistant's birth message: send the documents
-// again (go-keba2mqtt: coordinator.go:650-657).
+// again.
 func (c *Coordinator) onBirth(msg *mqtt.Message) {
 	if msg.Topic != c.hassStatus || string(msg.Payload) != publisher.BirthPayload {
 		return

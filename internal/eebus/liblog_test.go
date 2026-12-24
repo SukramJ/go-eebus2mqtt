@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package eebus_test
 
@@ -126,7 +126,7 @@ func eebusJSON(r trace.Record) []byte {
 }
 
 // spinePayloads are the datagrams of the records of one direction and SKI,
-// recovered by the steps of notes/s10-guard-spec.md §5.
+// recovered from the text of the record.
 func spinePayloads(recs []trace.Record, kind, ski string) [][]byte {
 	var out [][]byte
 	for i := range recs {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package coordinator
 
@@ -13,10 +13,10 @@ import (
 
 var errTransportNotWired = errors.New("coordinator: transport used before the client was wired")
 
-// DeferredTransport is a [publisher.Transport] whose client is supplied
-// after construction: the Will has to be read from the Home Assistant
-// runtime before the MQTT client that carries it exists
-// (go-keba2mqtt: cmd/keba2mqtt/main.go:450-500).
+// DeferredTransport is a [publisher.Transport] whose client is supplied after
+// construction: the Will has to be read from the Home Assistant runtime before
+// the MQTT client that carries it exists (go-keba2mqtt:
+// cmd/keba2mqtt/main.go).
 type DeferredTransport struct {
 	mu sync.RWMutex
 	tr publisher.Transport

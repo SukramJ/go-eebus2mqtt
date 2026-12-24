@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package eebus_test
 
@@ -18,9 +18,9 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/failsafe"
 )
 
-// Common set-up S of notes/s5-s6-guard-spec.md §3. The numbers are our
-// test data, not values of the specification: the specification's APCL_01…05
-// depend on a maker-declared range.
+// The common set-up. The numbers are our test data, not values of the
+// specification: the specification's APCL_01…05 depend on a maker-declared
+// range.
 const (
 	nominalMax           = 11000.0 // CONTRACTUAL_CONSUMPTION_NOMINAL_MAX
 	productionNominalMax = 10000.0 // PRODUCTION_NOMINAL_MAX
@@ -36,7 +36,7 @@ type rigOptions struct {
 	noLink  bool
 	noReady bool                    // do not wait for the box's discovery and bindings
 	noBeat  bool                    // do not switch the heartbeat on
-	serve   *eebus.GridServeOptions // serve a grid meter to the box (S9b); nil: off
+	serve   *eebus.GridServeOptions // serve a grid meter to the box; nil: off
 	log     *slog.Logger
 	produce *float64            // preset of the failsafe production limit; nil: none
 	store   eebus.FailsafeStore // nil: failsafe.NewStore of dir
@@ -191,9 +191,9 @@ func limitWrite(k cs.Kind, watts float64, active bool, d *time.Duration) eebuste
 	return eebustest.Write{Value: &v, Active: &active, Duration: d}
 }
 
-// finding marks a red result against a sourced expectation that is
-// reported, not fixed (see the report of slice S5). It fails the test with
-// EEBUS_TEST_FINDINGS=1, and skips it otherwise so the gate stays usable.
+// finding marks a red result against a sourced expectation that is reported,
+// not fixed. It fails the test with EEBUS_TEST_FINDINGS=1, and skips it
+// otherwise so the gate stays usable.
 func finding(t *testing.T, format string, args ...any) {
 	t.Helper()
 	if os.Getenv("EEBUS_TEST_FINDINGS") == "1" {

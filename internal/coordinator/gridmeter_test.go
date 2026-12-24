@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package coordinator
 
@@ -30,9 +30,8 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/failsafe"
 )
 
-// The grid meter input of notes/s9b-guard-spec.md §4 on a fake Source: the
-// topics that are subscribed, what a payload becomes and which messages
-// count as live. The values are ours.
+// The grid meter input on a fake Source: the topics that are subscribed, what
+// a payload becomes and which messages count as live. The values are ours.
 
 // gridYAML configures every grid meter topic; the sources publish below
 // "meter/", outside the bridge's own topic root.

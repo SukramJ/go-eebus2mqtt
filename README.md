@@ -16,6 +16,7 @@ of the grid operator's control box and hands them to evcc and Home Assistant.
 - [Grid meter values for the control box](docs/grid-meter.md)
 - [Commissioning and the limitation log](docs/commissioning.md)
 - [Rehearsal with a simulated control box](docs/rehearsal.md)
+- [The state machine: states, transitions and answers](docs/state-machine.md)
 
 ## Build
 
@@ -62,4 +63,6 @@ and [AGENTS.md](AGENTS.md).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). Files with portions of other projects name them;
+see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and
+[docs/provenance.md](docs/provenance.md).

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package coordinator
 
@@ -40,7 +40,7 @@ func (c *Coordinator) onLimitChange(ch eebus.LimitChange) {
 	}
 }
 
-// changeRecord is the change row of notes/s10-guard-spec.md §3.
+// changeRecord is the row of one change.
 func changeRecord(ch eebus.LimitChange) limitlog.Record {
 	r := limitlog.Record{
 		Time: ch.At, UseCase: ch.Kind.String(), Kind: changeKinds[ch.Cause],
@@ -54,8 +54,8 @@ func changeRecord(ch eebus.LimitChange) limitlog.Record {
 	return r
 }
 
-// verdictRecord is the verdict row of notes/s10-guard-spec.md §3. An ACK
-// rests on the limit being published to MQTT, and says so (plan §14, R2).
+// verdictRecord is the row of one verdict. An ACK rests on the limit being
+// published to MQTT, and says so.
 func verdictRecord(v eebus.VerdictRecord) limitlog.Record {
 	r := limitlog.Record{
 		Time: v.At, UseCase: v.Kind.String(),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package eebus
 
@@ -9,8 +9,7 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
 )
 
-// BoxState is what the coordinator learns about the connected control box
-// (notes/s5-s6-guard-spec.md §4).
+// BoxState is what the coordinator learns about the connected control box.
 type BoxState struct {
 	Connected bool
 	SKI       string   // 40 hex, lower case; empty until a box is paired

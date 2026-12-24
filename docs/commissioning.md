@@ -27,7 +27,7 @@ least 2).
 | `state_before`, `state_after` | the state of the use case |
 | `effective_w` | the limit in force afterwards, empty for none |
 | `box_ski` | the control box |
-| `reason` | why a write was refused, or the rule that made the change |
+| `reason` | why a write was refused, or the rule that made the change ([state-machine.md](state-machine.md)) |
 | `basis` | `mqtt`: the limit was accepted because it is published on MQTT. The log does not show that a device obeyed it |
 
 If the log cannot be written, limiting goes on. The dashboard and the page

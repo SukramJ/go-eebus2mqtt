@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package coordinator
 
@@ -91,9 +91,9 @@ func checkGolden(t *testing.T, part goldenPart, got string) {
 	}
 }
 
-// TestTopicGolden steps a fake Source through the five states of plan §5
+// TestTopicGolden steps a fake Source through the five states of the machine
 // and compares every publish — topic, QoS, retain, payload — with
-// testdata/topics.golden (guard spec §4, "Topic golden").
+// testdata/topics.golden.
 func TestTopicGolden(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, "")
@@ -154,8 +154,8 @@ func TestTopicGolden(t *testing.T) {
 }
 
 // TestEvccTopicsExistBeforePairing: with no box linked, the three
-// evcc/hems topics are retained with the init row of plan §5 — evcc's
-// custom HEMS fails its construction on a missing value (facts §7).
+// evcc/hems topics are retained with the init row of docs/evcc.md — evcc's
+// custom HEMS fails its construction on a missing value (notes/lpc-lpp-facts.md §7).
 func TestEvccTopicsExistBeforePairing(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, "")
@@ -177,7 +177,7 @@ func TestEvccTopicsExistBeforePairing(t *testing.T) {
 	}
 }
 
-// The graceful stop writes the failsafe row before `connected` 0 (plan §5).
+// The graceful stop writes the failsafe row before `connected` 0.
 func TestPublishOfflineWritesTheFailsafeRow(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, "")

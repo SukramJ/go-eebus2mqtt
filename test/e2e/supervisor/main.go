@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Command supervisor stands in for the Home Assistant Supervisor in the
 // add-on check (test/e2e/addon.yaml). It answers the two requests

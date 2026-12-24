@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: MIT
+# Copyright (C) 2026 The go-eebus2mqtt Authors.
 # Home Assistant add-on Dockerfile (local-build FALLBACK path).
 #
 # PREFERRED PATH: do not build this file at all. Instead let the Supervisor
 # pull the pre-built multi-arch image referenced by `image:` in
 # addon/config.yaml (ghcr.io/sukramj/go-eebus2mqtt-addon-{arch}). Those images
-# are produced by .github/workflows/addon-image.yml. See addon/README.md for
-# the full rationale.
+# are produced by .github/workflows/addon-image.yml. addon/README.md
+# has the command for a build from a clone.
 #
 # FALLBACK PATH (this file): a self-contained multi-stage build that compiles
 # the Go binary itself and lands it on a Home Assistant base image so bashio is
@@ -63,6 +64,8 @@ RUN go build -trimpath \
 FROM base-${BUILD_ARCH}
 
 COPY --from=builder /out/eebus2mqtt /usr/bin/eebus2mqtt
+COPY LICENSE THIRD-PARTY-NOTICES.md /usr/share/licenses/go-eebus2mqtt/
+COPY licenses/ /usr/share/licenses/go-eebus2mqtt/licenses/
 WORKDIR /app
 
 # Add-on entrypoint: reads /data/options.json and exec's the daemon.

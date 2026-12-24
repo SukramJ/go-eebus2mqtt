@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package web
 
@@ -19,7 +19,7 @@ var reportRoutes = []string{
 }
 
 // registerReports puts the stored reports behind the credential guard, as
-// the ZIP report (S10 F1): they hold the log and the identifiers of the home.
+// the ZIP report: they hold the log and the identifiers of the home.
 // Options.Reports would register the routes without it, so a server of
 // their own answers them. A refused list leaves the section hidden.
 func registerReports(mux *http.ServeMux, d *Deps, guard access, tr map[string]map[string]string, b bridgeui.Backend) {

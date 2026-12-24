@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package eebus_test
 
@@ -22,14 +22,13 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/eebus/eebustest"
 )
 
-// The grid meter the bridge serves to the box (notes/s9b-guard-spec.md §8):
-// the bridge's real Controller with serving on, the fake box as Monitoring
-// Appliance on the pipe link. The input is Controller.FeedGridMeter in wire
-// unit and sign (the coordinator's conversions are tested in package
-// coordinator), the clock is the rig's, and Controller.StepGrid is called by
-// the test, so no timer is involved. "Arrives" is the MA getter of the box
-// returning the value, "invalid" is it returning ErrDataInvalid. Every
-// number is test data we chose.
+// The grid meter the bridge serves to the box: the bridge's real Controller
+// with serving on, the fake box as Monitoring Appliance on the pipe link. The
+// input is Controller.FeedGridMeter in wire unit and sign (the coordinator's
+// conversions are tested in package coordinator), the clock is the rig's, and
+// Controller.StepGrid is called by the test, so no timer is involved.
+// "Arrives" is the MA getter of the box returning the value, "invalid" is it
+// returning ErrDataInvalid. Every number is test data we chose.
 
 // totalPhases is the phase the library states for the total power
 // (measured: the box's view of the served description).
@@ -300,8 +299,8 @@ func featureList(e spineapi.EntityLocalInterface) []string {
 	return out
 }
 
-// TestServeGrid_EntityLayout: measured first, then asserted per E1 (an own
-// entity, the CEM as S5 proved it).
+// TestServeGrid_EntityLayout: measured first, then asserted: an own
+// entity, the CEM as without it.
 func TestServeGrid_EntityLayout(t *testing.T) {
 	t.Parallel()
 	skipLibraryRace(t)
@@ -327,7 +326,6 @@ func TestServeGrid_EntityLayout(t *testing.T) {
 	}
 	// the measurement server is the GCP's alone: the limit descriptions
 	// of LPC and LPP look at the entity's one acPowerTotal description
-	// (notes/s9b-guard-spec.md §2 rule 7)
 	for _, f := range []string{"Measurement/server", "ElectricalConnection/server", "DeviceConfiguration/server"} {
 		if !slices.Contains(featureList(gcp), f) {
 			t.Errorf("GCP entity lacks %s: %v", f, featureList(gcp))
@@ -415,10 +413,10 @@ func (r *rig) waitEvents(ev eebusapi.EventType, n int) {
 	eventually(r.t, 5*time.Second, string(ev), func() bool { return r.events(ev) >= n })
 }
 
-// TestServeGrid_RecoversWithNormal: the library's merge keeps a stored
-// error state when the next update carries none (measured on the box's
-// own server, the S9 direction), so the bridge sends "normal" explicitly:
-// after a sample the value arrives again.
+// TestServeGrid_RecoversWithNormal: the library's merge keeps a stored error
+// state when the next update carries none (measured on the box's own server),
+// so the bridge sends "normal" explicitly: after a sample the value arrives
+// again.
 func TestServeGrid_RecoversWithNormal(t *testing.T) {
 	t.Parallel()
 	t.Run("measure", func(t *testing.T) {
@@ -706,7 +704,7 @@ func TestServeGrid_Concurrent(t *testing.T) {
 
 // TestServeGrid_States: the state follows the input without a box: waiting
 // until a live value, live, stale after the timeout and live again; a
-// retained value sets the value and does not make the input live (E8), and
+// retained value sets the value and does not make the input live, and
 // every transition is signalled at once, not at the update interval. No
 // link, so it runs under the race detector.
 func TestServeGrid_States(t *testing.T) {

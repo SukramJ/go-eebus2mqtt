@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors. Portions derived from evcc, Copyright evcc.io (andig, naltatis, premultiply), MIT.
 
 package eebus
 
@@ -199,7 +199,7 @@ func (c *Controller) approveConfigs(
 		if v.ClampDuration {
 			// above the maximum the maximum becomes the failsafe duration
 			// minimum (evcc: hems/eebus/events.go:304-309); persisted like
-			// a value the box wrote (owner, 2026-12-21)
+			// a value the box wrote
 			c.clampDuration()
 		}
 		answer(counter, v.Accept, v.Reason)
@@ -420,7 +420,7 @@ func (c *Controller) onGridEvent(_ string, _ spineapi.DeviceRemoteInterface, _ s
 }
 
 // updateGrid reads the grid connection point and the monitored unit of the
-// box's device only (D8); another trusted device's is logged, not read.
+// box's device only; another trusted device's is logged, not read.
 func (c *Controller) updateGrid() {
 	c.gridMu.Lock()
 	defer c.gridMu.Unlock()
@@ -453,7 +453,7 @@ func (c *Controller) updateGrid() {
 
 // firstOffered is the snapshot of the first compatible entity that offers
 // a value; a CEM without measurements is compatible with MGCP but offers
-// nothing (notes/s9-guard-spec.md §1).
+// nothing.
 func (c *Controller) firstOffered(dev spineapi.DeviceRemoteInterface, compatible func(spineapi.EntityRemoteInterface) bool, specs []measurementSpec, factor bool) Grid {
 	for _, e := range dev.Entities() {
 		if !compatible(e) {

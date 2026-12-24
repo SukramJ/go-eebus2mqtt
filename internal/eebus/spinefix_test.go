@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors. Portions derived from spine-go, Copyright 2022 Andreas Linde & Timo Vogel, Copyright 2022-2025 Andreas Linde, MIT.
 
 package eebus
 

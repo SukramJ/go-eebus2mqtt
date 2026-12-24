@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Command eebus2mqtt bridges an eeBUS control box (§14a EnWG) to an MQTT
 // broker.
@@ -57,7 +57,7 @@ func main() {
 }
 
 // fatalErr reports whether err is a genuine failure rather than the
-// outcome of a cancelled run context (go-keba2mqtt: main.go:93-98).
+// outcome of a cancelled run context.
 func fatalErr(err error) bool {
 	return err != nil && !errors.Is(err, context.Canceled)
 }
@@ -160,8 +160,7 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 	// --- Home Assistant plane ---
 	//
 	// Built BEFORE the MQTT client, because the Last Will is part of
-	// CONNECT and the will is this runtime's statement (go-keba2mqtt:
-	// main.go:194-210).
+	// CONNECT and the will is this runtime's statement.
 	haLink := &coordinator.DeferredTransport{}
 	haConfig := coordinator.HARuntimeConfig(cfg, logger)
 	newHARuntime := func() *publisher.Runtime { return publisher.New(haLink, haConfig) }
@@ -172,7 +171,7 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 		return fmt.Errorf("eebus2mqtt: mqtt will: %w", err)
 	}
 
-	// --- mqtt (go-keba2mqtt: main.go:212-239) ---
+	// --- mqtt ---
 	base := mqtt.TCPConfig{
 		BrokerURL: cfg.MQTTBrokerURL(),
 		Username:  cfg.MQTTLogin,
@@ -200,14 +199,14 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 		},
 	})
 	// Close the breaker on every reconnect, registered before every other
-	// OnConnect callback (go-keba2mqtt: main.go:524-536).
+	// OnConnect callback.
 	mqttLifecycle.OnConnect(func(context.Context) { breaker.Reset() })
 	haLink.Wire(hagomqtt.Split(breaker, mqttClient))
 
 	// --- state plane: {"val","ts","lc"} status objects, retained, QoS 0 ---
 	statePlane := publisher.StateFor(bootRuntime, coordinator.StateConfig(cfg, logger))
 
-	// --- `<name>/info` and the maintenance topics (go-keba2mqtt: main.go:250-266) ---
+	// --- `<name>/info` and the maintenance topics ---
 	instance := publisher.NewInstance(haLink, publisher.InstanceConfig{
 		Layout:              hass.NewLayout(cfg.MQTTTopic),
 		Name:                "go-eebus2mqtt",
@@ -220,7 +219,7 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 		Logger:              logger,
 	})
 
-	// --- evcc guard connections (plan §5, D2a) ---
+	// --- evcc guard connections: one per topic evcc reads ---
 	var c *coordinator.Coordinator
 	deps := coordinator.Deps{
 		Cfg:          cfg,
@@ -230,7 +229,7 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 		NewHARuntime: newHARuntime,
 		StatePlane:   statePlane,
 		Instance:     instance,
-		// Read-only views of the trust store (D9: no trust over MQTT).
+		// Read-only views of the trust store: trust never changes over MQTT.
 		TrustedBoxes: side.trust.TrustedSKIs,
 		Paired:       side.trust.Paired,
 		ShipID:       side.shipID,
@@ -267,7 +266,7 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 	defer func() {
 		// Bounded, so a hung broker cannot block shutdown. The failsafe row
 		// and `connected` 0 first; then the guards and the main connection
-		// disconnect cleanly, which suppresses their Wills (plan §5).
+		// disconnect cleanly, which suppresses their Wills.
 		stopCtx, stopCancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer stopCancel()
 		c.PublishOffline(stopCtx)
@@ -279,7 +278,7 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 	if !cfg.WebEnable {
 		return c.Run(ctx)
 	}
-	// --- web: dashboard and pairing page (go-keba2mqtt: main.go:328-343) ---
+	// --- web: dashboard and pairing page ---
 	webSrv := web.New(web.Deps{
 		Cfg:      cfg,
 		Source:   src,
@@ -323,8 +322,8 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 	return g.Wait()
 }
 
-// startMQTT retries the first broker connect with bounded backoff
-// (go-keba2mqtt: main.go:355-389). firstFailure sees the first failed attempt.
+// startMQTT retries the first broker connect with bounded backoff.
+// firstFailure sees the first failed attempt.
 func startMQTT(ctx context.Context, lc interface{ Start(context.Context) error }, backoff, maxBackoff time.Duration, logger *slog.Logger, firstFailure func(error)) error {
 	for {
 		err := lc.Start(ctx)
@@ -351,8 +350,7 @@ func startMQTT(ctx context.Context, lc interface{ Start(context.Context) error }
 }
 
 // loadConfig finds and parses the config. Without a file the config is
-// built from EEBUS_* variables and defaults alone (go-keba2mqtt:
-// main.go:427-448).
+// built from EEBUS_* variables and defaults alone.
 func loadConfig(explicit string, logger *slog.Logger) (*config.Config, error) {
 	env := config.OSEnv{}
 	path := explicit

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 // Package diag states the bridge's condition for the commissioning page and
-// builds the diagnostic report (notes/s10-guard-spec.md §7, §8).
+// builds the diagnostic report.
 package diag
 
 import (
@@ -17,7 +17,7 @@ import (
 	"github.com/SukramJ/go-eebus2mqtt/internal/trace"
 )
 
-// verdictsShown is how many answers to the box a view lists (G8).
+// verdictsShown is how many answers to the box a view lists.
 const verdictsShown = 10
 
 // Source is the controller's read side; *eebus.Controller satisfies it.

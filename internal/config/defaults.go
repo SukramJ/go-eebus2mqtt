@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package config
 
@@ -10,7 +10,7 @@ import (
 
 // Default values applied when the YAML omits a field. Changing one changes
 // the behaviour of every configuration that omits it. The eeBUS values are
-// the defaults of notes/2026-12-21-plan.md §7.
+// explained at the fields of [Config].
 const (
 	// DefaultMQTTTopic is the instance name when MQTT_TOPIC is unset.
 	DefaultMQTTTopic = "eebus"

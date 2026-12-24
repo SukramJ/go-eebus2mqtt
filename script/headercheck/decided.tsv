@@ -1,0 +1,26 @@
+# path	work	what was read
+internal/coordinator/coordinator_test.go	evcc	evcc is the reader of the topics these tests check; no case or value of its own
+internal/coordinator/fakebox_test.go	evcc	evcc is the reader of the topics these tests check; no case or value of its own
+internal/coordinator/fuzz_test.go	spine-go	states what the library this module runs on does, with its line; no code of it
+internal/coordinator/grid_test.go	evcc	evcc is the reader of the topics these tests check; no case or value of its own
+internal/coordinator/gridmeter_test.go	spine-go	states what the library this module runs on does, with its line; no code of it
+internal/coordinator/guard_e2e_test.go	evcc	evcc is the reader of the topics these tests check; no case or value of its own
+internal/eebus/box_test.go	eebus-go	states what the library this module runs on does, with its line; no code of it
+internal/eebus/box_test.go	spine-go	states what the library this module runs on does, with its line; no code of it
+internal/eebus/eebustest/grid_test.go	eebus-go	states what the library this module runs on does, with its line; no code of it
+internal/eebus/eebustest/grid_test.go	spine-go	states what the library this module runs on does, with its line; no code of it
+internal/eebus/grid_test.go	evcc	evcc is the reader of the topics these tests check; no case or value of its own
+internal/eebus/grid_test.go	spine-go	states what the library this module runs on does, with its line; no code of it
+internal/eebus/pairing_test.go	eebus-go	states what the library this module runs on does, with its line; no code of it
+internal/eebus/pending_test.go	spine-go	states what the library this module runs on does, with its line; no code of it
+internal/eebus/rig_test.go	spine-go	states what the library this module runs on does, with its line; no code of it
+internal/eebus/service_test.go	spine-go	holds the version go.mod pins
+internal/eebus/ship_test.go	evcc	says which test of evcc is skipped for the same reason; the test is written here
+internal/evcc/docs_test.go	evcc	evcc is the reader of the topics these tests check; no case or value of its own
+internal/evcc/evcc_test.go	evcc	evcc is the reader of the topics these tests check; no case or value of its own
+internal/hass/discovery_test.go	evcc	names the package internal/evcc of this module
+internal/hass/topics_test.go	evcc	evcc is the reader of the topics these tests check; no case or value of its own
+internal/identity/export_test.go	evcc	names the call with which evcc loads the exported pair; no code of it
+internal/web/web_test.go	evcc	names the call with which evcc loads the exported pair; no code of it
+test/e2e/e2e_test.go	evcc	evcc runs in a container of its own and reads the topics; no code of it
+test/e2e/stack_test.go	evcc	evcc runs in a container of its own and reads the topics; no code of it

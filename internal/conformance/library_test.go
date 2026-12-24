@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package conformance
 
@@ -147,7 +147,7 @@ func runsSuite(fn *ast.FuncDecl, suite string) bool {
 }
 
 // checkLibrary runs the upstream tests the rows name and reports what does
-// not hold (notes/s11-transport-ids.md §8.3). Only the cited tests run: some
+// not hold (notes/transport-ids.md §8.3). Only the cited tests run: some
 // upstream packages fail as a whole on a host (§8.2 there).
 func checkLibrary(root string, coverage []cov) ([]string, error) {
 	var problems []string
@@ -249,10 +249,9 @@ func TestCoverage_LibraryRows(t *testing.T) {
 	}
 }
 
-// A declared upstream test is no evidence by itself: it may skip, and a
-// wrong name selects nothing without an error (notes/s11-transport-ids.md
-// §8.1).
-// Bite: drop the event check of checkLibrary → the skipping row turns green.
+// A declared upstream test is no evidence by itself: it may skip, and a wrong
+// name selects nothing without an error (notes/transport-ids.md §8.1). Bite:
+// drop the event check of checkLibrary → the skipping row turns green.
 func TestCoverage_LibraryRowsRunTheEvidence(t *testing.T) {
 	t.Parallel()
 	if testing.Short() {

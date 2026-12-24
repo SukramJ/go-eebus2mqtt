@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 The go-eebus2mqtt Authors.
+#
 # GitHub Actions CI for go-eebus2mqtt.
 #
 # Five jobs: lint (gofumpt + go vet), test (matrix across the OS
@@ -88,9 +91,8 @@ jobs:
         # without the conformance gate, which has its own step below
         run: go test -race -count=1 -timeout=300s $(go list ./... | grep -v /internal/conformance)
       - name: go test (skipped under -race)
-        # The eeBUS libraries race in their own notify and link paths; the
-        # tests that hit it skip under -race (eebustest.SkipLibraryRace)
-        # and run here.
+        # spine-go races in its own notify path; the tests that can hit it
+        # skip under -race (eebustest.SkipLibraryRace) and run here.
         run: go test -count=1 -timeout=300s ./internal/eebus/... ./internal/coordinator/...
       - name: conformance gate
         # Runs the tests its coverage table names, this module's and the

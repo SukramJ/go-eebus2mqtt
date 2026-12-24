@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package hass
 
@@ -38,9 +38,8 @@ var testBridge = BridgeInfo{
 
 var testBoxInfo = BoxInfo{SKI: testBox, Brand: "Brand", Model: "Box", Serial: "S1"}
 
-// gridKeys are the raw grid keys of plan §6 with the phase-to-phase
-// voltages of notes/s9-guard-spec.md D6, sorted as the coordinator joins
-// them into BoxInfo.Grid.
+// gridKeys are the raw grid keys with the phase-to-phase voltages, sorted as
+// the coordinator joins them into BoxInfo.Grid.
 var gridKeys = []string{
 	"current_l1", "current_l2", "current_l3",
 	"energy_consumed", "energy_feed_in", "frequency",
@@ -91,7 +90,7 @@ func decode(t *testing.T, b *discovery.Bundle) doc {
 }
 
 // TestDiscoveryGolden: both documents, fixed SKIs, `en`, against
-// testdata/discovery.golden (plan §6; spec §1).
+// testdata/discovery.golden.
 func TestDiscoveryGolden(t *testing.T) {
 	t.Parallel()
 	bridge, box := bundles(t, "en")
@@ -139,8 +138,8 @@ func TestDiscoveryGolden(t *testing.T) {
 	if got := out.String(); got != string(want) {
 		t.Errorf("documents differ from %s (run with -update to inspect):\n--- got\n%s", path, got)
 	}
-	// The one property the golden carries that the bite of spec §4 names:
-	// the box sits behind the bridge.
+	// The one property the golden carries that no other test names: the box
+	// sits behind the bridge.
 	if v := decode(t, box).Device["via_device"]; v != testOwn {
 		t.Errorf("box via_device = %v, want %s", v, testOwn)
 	}
@@ -159,7 +158,7 @@ var commands = map[string]string{
 
 // TestIdentityStrings: every component's unique_id, default_entity_id
 // and state/command topic equal what the topic functions render
-// (go-keba2mqtt: internal/hass/hass_test.go:59-92).
+// (go-keba2mqtt: internal/hass/hass_test.go).
 func TestIdentityStrings(t *testing.T) {
 	t.Parallel()
 	bridge, box := bundles(t, "en")
@@ -224,9 +223,9 @@ func TestBundleAvailabilityIsPublished(t *testing.T) {
 	}
 }
 
-// TestAvailableWithoutBox: every component of both documents has exactly
-// one availability entry, `<name>/connected` from 1 (owner decision D1;
-// go-hamqtt v0.45.0: discovery/context.go:392-415).
+// TestAvailableWithoutBox: every component of both documents has exactly one
+// availability entry, `<name>/connected` from 1 (go-hamqtt v0.45.0:
+// discovery/context.go:392-415).
 func TestAvailableWithoutBox(t *testing.T) {
 	t.Parallel()
 	bridge, box := bundles(t, "en")
@@ -246,12 +245,12 @@ func TestAvailableWithoutBox(t *testing.T) {
 	}
 }
 
-// TestEnumOptionsAreTheStates: the options of both `state` sensors are
-// the five states of plan §4 (internal/cs/cs.go:63-67), and the value
-// template maps each of them.
+// TestEnumOptionsAreTheStates: the options of both `state` sensors are the
+// five states of docs/state-machine.md, and the value template maps each of
+// them.
 func TestEnumOptionsAreTheStates(t *testing.T) {
 	t.Parallel()
-	// Written out from cs.go:63-67: cs exports no list of its states.
+	// Written out: cs exports no list of its states.
 	want := []string{
 		string(cs.Init), string(cs.Limited), string(cs.UnlimitedControlled),
 		string(cs.Failsafe), string(cs.UnlimitedAutonomous),
@@ -279,7 +278,7 @@ func TestEnumOptionsAreTheStates(t *testing.T) {
 // TestTimestampTemplate: the three timestamp sensors render the empty
 // string as None (core homeassistant/components/mqtt/sensor.py:320-352).
 // What Jinja makes of it is not performable in Go — missing: a Jinja
-// engine; the template is asserted textually (spec §4).
+// engine; the template is asserted textually.
 func TestTimestampTemplate(t *testing.T) {
 	t.Parallel()
 	bridge, _ := bundles(t, "en")
@@ -322,7 +321,7 @@ func TestCurtailedPercentNeedsNominalMax(t *testing.T) {
 }
 
 // The box device is named "EEBus control box" until it announces brand
-// or model (spec §1).
+// or model.
 func TestBoxNameFallback(t *testing.T) {
 	t.Parallel()
 	dev := BoxDevice(BridgeDevice(testBridge), BoxInfo{SKI: testBox})
@@ -331,10 +330,10 @@ func TestBoxNameFallback(t *testing.T) {
 	}
 }
 
-// TestBoxGridEntities: every offered grid key is a sensor with the class,
-// unit and state class of plan §6; the grid entities keep availability
-// threshold 2 (the box is connected) while `connected` stays at 1 (S7 D1,
-// notes/s9-guard-spec.md §1); a box with no offer has `connected` only.
+// TestBoxGridEntities: every offered grid key is a sensor with the class, unit
+// and state class; the grid entities keep availability threshold 2 (the box is
+// connected) while `connected` stays at 1; a box with no offer has
+// `connected` only.
 func TestBoxGridEntities(t *testing.T) {
 	t.Parallel()
 	type want struct{ class, unit, state string }
@@ -422,7 +421,7 @@ func availability(t *testing.T, c map[string]any) string {
 // TestBridgeGCPEntities: serving the grid meter adds the state sensor (enum,
 // diagnostic, options the states the controller reports) and the reader
 // binary sensor (diagnostic) to the bridge's own device and nothing else;
-// off adds none (notes/s9b-guard-spec.md §7, E10).
+// off adds none.
 func TestBridgeGCPEntities(t *testing.T) {
 	t.Parallel()
 	render := func(serving bool) map[string]map[string]any {

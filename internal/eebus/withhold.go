@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Copyright (C) 2026 SukramJ
+// Copyright (C) 2026 The go-eebus2mqtt Authors.
 
 package eebus
 
@@ -24,10 +24,9 @@ const (
 // before it is handled (ws/websocket.go:227-230).
 const pinInput = "connectionPinInput"
 
-// Withhold returns the check the trace asks before it keeps the text of a
-// SHIP message: "" to keep it, else the reason to withhold the content
-// (notes/s10-guard-spec.md §6, G14). secret is the Pairing Service secret;
-// empty means none.
+// Withhold returns the check the trace asks before it keeps the text of a SHIP
+// message: "" to keep it, else the reason to withhold the content. secret is
+// the Pairing Service secret; empty means none.
 func Withhold(secret []byte) func(text string) string {
 	secretHex := hex.EncodeToString(secret)
 	raw := string(secret)
