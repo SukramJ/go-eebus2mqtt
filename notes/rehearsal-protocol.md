@@ -31,9 +31,9 @@ means not run. No addresses, SKIs or host names of the home in this file.
 | 6 | Production limit -4000 W, active, then release | accepted, then no limit | second attempt: -4000 W active and the release accepted and read back by the simulator; values shown (owner) | 4000 W accepted, released; with evcc 4940 W: `curtailed` 50 %, then 100 % again |
 | 7 | Stop the simulator | `failsafe` 120 s after the last heartbeat | `failsafe` with 6000 W. Second outage: simulator stopped 10:36:37, `failsafe` logged 10:38:36.8 for both use cases | simulator stopped 12:24:40, `failsafe` logged 12:26:32 for both use cases, with the configured limits; second outage with evcc: `dimmed`, 4200 W, feed-in 100 % |
 | 8 | Start it again, set a limit | connects without pairing, `limited` | connected 3 s after the start without pairing; 3000 W accepted; values shown (owner) | connected 3 s after the start without pairing; 3500 W accepted, then released |
-| 9 | Restart the add-on, set the limit again | failsafe limit, then `limited` | connected again 5 s after the restart began, `init` with 6000 W; 36 s later 3500 W, `limited` | |
+| 9 | Restart the add-on, set the limit again | failsafe limit, then `limited` | connected again 5 s after the restart began, `init` with 6000 W; 36 s later 3500 W, `limited` | connected again 5 s after the disconnect; evcc 4200 W, then 3500 W on the limit, then released |
 | 10 | Download the report, the limitation log and the trace | the log holds every step above | log complete, every step above in it; report served (ZIP); trace switched on for a reconnect and two limits: 175 lines, all valid JSON | the limitation log holds steps 4 to 8; report served (ZIP); trace not run |
-| 11 | Remove the simulator on the pairing page, stop it, reset failsafe values it wrote | no trusted box left | removed: disconnected at once, its next attempt appeared as a pairing request only; it had written no failsafe values | |
+| 11 | Remove the simulator on the pairing page, stop it, reset failsafe values it wrote | no trusted box left | removed: disconnected at once, its next attempt appeared as a pairing request only; it had written no failsafe values | removed: disconnected at once, next attempt only a pairing request; simulator stopped, bridge restarted: evcc released within 130 s without a box |
 
 ## More cases of round 1
 
@@ -82,3 +82,8 @@ means not run. No addresses, SKIs or host names of the home in this file.
   reconnect. Only the small dot turned grey. Fixed in go-bridgeui v0.7.2.
 - The state `unlimited_autonomous` is wider than its tile on the dashboard and
   runs over the edge. Open, cosmetic.
+- After the simulator is removed the bridge would go to `failsafe` and stay
+  there (T4, T6 in `docs/state-machine.md`), and evcc with it. The guide now
+  says to restart the bridge.
+- Not tested: a charging car and a curtailed inverter. No car was connected,
+  and the PV power was far below the limit.
