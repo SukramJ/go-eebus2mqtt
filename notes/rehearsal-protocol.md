@@ -33,7 +33,7 @@ means not run. No addresses, SKIs or host names of the home in this file.
 | 8 | Start it again, set a limit | connects without pairing, `limited` | connected 3 s after the start without pairing; 3000 W accepted; values shown (owner) | |
 | 9 | Restart the add-on, set the limit again | failsafe limit, then `limited` | connected again 5 s after the restart began, `init` with 6000 W; 36 s later 3500 W, `limited` | |
 | 10 | Download the report, the limitation log and the trace | the log holds every step above | log complete, every step above in it; report served (ZIP); trace switched on for a reconnect and two limits: 175 lines, all valid JSON | |
-| 11 | Remove the simulator on the pairing page, stop it, reset failsafe values it wrote | no trusted box left | open | |
+| 11 | Remove the simulator on the pairing page, stop it, reset failsafe values it wrote | no trusted box left | removed: disconnected at once, its next attempt appeared as a pairing request only; it had written no failsafe values | |
 
 ## More cases of round 1
 
@@ -44,13 +44,22 @@ means not run. No addresses, SKIs or host names of the home in this file.
 | No limit for 120 s after a restart, and after the heartbeat came back | `unlimited_autonomous` after 120 s |
 | MQTT integration of Home Assistant switched on later | both devices and all entities appear; the values equal those of the bridge and the simulator |
 
+## Round 1 again with 0.1.2
+
+| Check | Result |
+| --- | --- |
+| Connection after the update | the simulator connects without pairing |
+| Failsafe feed-in limit, option left empty | the simulator and the dashboard read 10000 W, the configured `production_nominal_max` |
+| Configuration page | German names with units and descriptions |
+| Logo on the add-on's page | shown |
+| Dashboard left open during a restart of the add-on | "Keine Verbindung" while it is away, connected again within 15 s with the new state `init` |
+
 ## Findings
 
 - Round 1, first start: the add-on ended at once, because the two required
   limits were missing (log). The configuration page showed raw option keys and
   no unit, so it was unclear what to enter. `addon/translations/{en,de}.yaml`
-  now label every option, with the unit in the name; not yet seen in Home
-  Assistant.
+  now label every option, with the unit in the name.
 - Round 1, step 6: the first attempt left no production limit in the simulator's
   log, so nothing was sent; the second one passed.
 - Without `failsafe_production_active_power_limit` the box reads 0 W, although
@@ -62,3 +71,5 @@ means not run. No addresses, SKIs or host names of the home in this file.
   `EventSource` that gets an HTTP error closes for good (`readyState` 2, tried
   in Chrome). go-bridgeui v0.7.1 `static/app.js:161-171` relies on it to
   reconnect. Only the small dot turned grey. Fixed in go-bridgeui v0.7.2.
+- The state `unlimited_autonomous` is wider than its tile on the dashboard and
+  runs over the edge. Open, cosmetic.
