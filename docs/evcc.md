@@ -38,6 +38,10 @@ Replace `0123456789abcdef0123456789abcdef01234567` with your bridge's SKI
 (in the log at start-up, `eebus2mqtt.identity ski=…`) and `eebus` with your
 `MQTT_TOPIC` if you changed it.
 
+If you configure evcc in its web page, enter what stands below `hems:` there:
+**Configuration → External limit** ("Externe Begrenzung"), custom integration,
+then restart evcc. Seen with evcc 0.321.1.
+
 ```yaml
 mqtt:
   broker: localhost:1883
