@@ -25,6 +25,7 @@ import (
 type ShipPeer struct {
 	hub   *hub.Hub
 	ski   string
+	port  int
 	mdns  *stubMdns
 	setup setupFunc // nil: the peer speaks no SPINE
 
@@ -65,9 +66,10 @@ func newShipPeer(tb testing.TB, setup setupFunc) *ShipPeer {
 	if err != nil {
 		tb.Fatal(err)
 	}
-	p := &ShipPeer{ski: ski, setup: setup, mdns: newStubMdns(), connected: map[string]bool{}, states: map[string][]shipapi.ConnectionState{}}
+	port := FreePort(tb)
+	p := &ShipPeer{ski: ski, port: port, setup: setup, mdns: newStubMdns(), connected: map[string]bool{}, states: map[string][]shipapi.ConnectionState{}}
 	// No pairing config: the peer is a plain SHIP client (hub/hub.go:120-127).
-	h, err := hub.NewHub(p, p.mdns, FreePort(tb), c, local, nil, nil)
+	h, err := hub.NewHub(p, p.mdns, port, c, local, nil, nil)
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -84,6 +86,14 @@ func newShipPeer(tb testing.TB, setup setupFunc) *ShipPeer {
 
 // SKI is the peer's SKI.
 func (p *ShipPeer) SKI() string { return p.ski }
+
+// Port is the port the peer's hub listens on.
+func (p *ShipPeer) Port() int { return p.port }
+
+// Trust trusts ski without dialing it.
+func (p *ShipPeer) Trust(ski string) {
+	p.hub.RegisterRemoteService(shipapi.NewServiceIdentity(ski, "", ""))
+}
 
 // Dial trusts the bridge's SKI and reports it at 127.0.0.1:port until the
 // peer is shut down; the hub dials it after its connection delay

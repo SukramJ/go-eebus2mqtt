@@ -6,6 +6,7 @@ package eebus
 import (
 	"time"
 
+	eebusapi "github.com/enbility/eebus-go/api"
 	"github.com/enbility/ship-go/logging"
 
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
@@ -29,3 +30,6 @@ func (c *Controller) SetSaveRetry(d time.Duration) {
 	defer c.fsMu.Unlock()
 	c.saveRetry = d
 }
+
+// Configuration is the running service's configuration.
+func (s *Service) Configuration() *eebusapi.Configuration { return s.svc.Configuration() }
