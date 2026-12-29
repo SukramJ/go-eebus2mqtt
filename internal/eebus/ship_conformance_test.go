@@ -538,8 +538,8 @@ func TestATC_TC_SHIP_TERM_001_TrustRemoved(t *testing.T) {
 	t.Logf("%v, closed after %s", f, at.Sub(f.At).Round(time.Millisecond))
 }
 
-// datagram is the SPINE message of a data frame.
-func datagram(t *testing.T, f eebustest.RawFrame) (raw []byte, header model.HeaderType, cmd []model.CmdType) {
+// spineMessage is the SPINE message of a data frame.
+func spineMessage(t *testing.T, f eebustest.RawFrame) (raw []byte, header model.HeaderType, cmd []model.CmdType) {
 	t.Helper()
 	raw = decode[shipmodel.ShipData](t, f).Data.Payload
 	var d model.Datagram
@@ -596,7 +596,7 @@ func TestATC_TC_SHIP_AMDATA_003_DelayedDiscoveryReply(t *testing.T) {
 		if f.Type() != shipmodel.MsgTypeData {
 			return false
 		}
-		_, h, cmd := datagram(t, f)
+		_, h, cmd := spineMessage(t, f)
 		return h.CmdClassifier != nil && *h.CmdClassifier == model.CmdClassifierTypeRead &&
 			len(cmd) == 1 && cmd[0].NodeManagementDetailedDiscoveryData != nil
 	}
@@ -610,7 +610,7 @@ func TestATC_TC_SHIP_AMDATA_003_DelayedDiscoveryReply(t *testing.T) {
 			t.Fatal("no detailed discovery read within 10 s")
 		}
 	}
-	raw, h, _ := datagram(t, read)
+	raw, h, _ := spineMessage(t, read)
 	if to := h.AddressDestination; to == nil || !slices.Equal(to.Entity, []model.AddressEntityType{0}) || to.Feature == nil || *to.Feature != 0 {
 		t.Errorf("the read goes to %v, want entity 0, feature 0", to)
 	}
