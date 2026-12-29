@@ -69,6 +69,10 @@ leads to `init`.
 
 A refused write never changes the stored limit.
 
+Before it refuses a write for a missing heartbeat or a missing limit, the bridge
+waits up to 200 ms for one: the library reports every message on a goroutine of
+its own, so a write can overtake the heartbeat the box sent before it.
+
 ## Where the bridge differs
 
 - **65 s instead of 60 s.** The specification evaluates a limit up to 60 s

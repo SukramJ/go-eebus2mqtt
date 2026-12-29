@@ -197,6 +197,24 @@ func (m *Machine) Tick(now time.Time) {
 	m.evaluate(now)
 }
 
+// AcceptsLimit reports whether a limit write of k would be evaluated now, that
+// is, not refused with ReasonNoPrecedingHeartbeat.
+func (m *Machine) AcceptsLimit(k Kind, now time.Time) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.evaluate(now)
+	return m.acceptsLimitWrite(m.uc[k], now)
+}
+
+// AcceptsConfig reports whether w would be evaluated now, that is, not refused
+// with ReasonNotControlled.
+func (m *Machine) AcceptsConfig(w ConfigWrite, now time.Time) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.evaluate(now)
+	return m.acceptsConfigWrite(w, now)
+}
+
 // ApproveLimit decides on a pending limit write (verdict table). A NACK
 // never changes the stored limit; a NACKed write that would have been
 // evaluated still counts as written for T2/T7.
@@ -270,11 +288,7 @@ func (m *Machine) ApproveConfig(w ConfigWrite, now time.Time) ConfigVerdict {
 	defer m.mu.Unlock()
 	m.evaluate(now)
 
-	hb := m.heartbeatOK(now)
-	lpc := hb && m.controlled(m.uc[LPC])
-	lpp := hb && m.controlled(m.uc[LPP])
-	switch {
-	case !lpc && !lpp, w.Consumption != nil && !lpc, w.Production != nil && !lpp:
+	if !m.acceptsConfigWrite(w, now) {
 		return ConfigVerdict{Verdict: Verdict{Reason: ReasonNotControlled}}
 	}
 
@@ -449,6 +463,13 @@ func (m *Machine) controlled(uc *useCase) bool {
 
 func (m *Machine) acceptsLimitWrite(uc *useCase, now time.Time) bool {
 	return m.controlled(uc) || !m.heartbeatFrom.IsZero() && now.Sub(m.lastHeartbeat) <= LimitWriteWindow
+}
+
+func (m *Machine) acceptsConfigWrite(w ConfigWrite, now time.Time) bool {
+	hb := m.heartbeatOK(now)
+	lpc := hb && m.controlled(m.uc[LPC])
+	lpp := hb && m.controlled(m.uc[LPP])
+	return (lpc || lpp) && (w.Consumption == nil || lpc) && (w.Production == nil || lpp)
 }
 
 func (m *Machine) evaluate(now time.Time) {

@@ -105,3 +105,34 @@ func TestConfigVerdict_Recorded(t *testing.T) {
 		t.Errorf("duration records per use case %v, want one each", seen)
 	}
 }
+
+// A write the library delivers before the heartbeat, or the limit, it follows is
+// not refused. The order is forced here: the box sends the write first. Bite:
+// drop settle in approveLimits or approveConfigs.
+func TestRawPeer_WriteOvertakesItsCondition(t *testing.T) {
+	t.Parallel()
+	// inside the 200 ms the bridge waits
+	const late = 20 * time.Millisecond
+	t.Run("limit before the heartbeat", func(t *testing.T) {
+		t.Parallel()
+		r, p := rawRig(t, rawOptions{})
+		p.connect(r)
+		id := p.consumptionLimit(r)
+		write := p.writeLimit(r, nil, obj{"limitId": id, "isLimitActive": true, "value": obj{"number": 5000, "scale": 0}}, nil)
+		time.Sleep(late)
+		p.result("heartbeat", p.heartbeat(nil), 0)
+		p.result("limit write", write, 0)
+		r.waitState(cs.LPC, cs.Limited)
+	})
+	t.Run("failsafe duration before the limit", func(t *testing.T) {
+		t.Parallel()
+		r, p := rawRig(t, rawOptions{})
+		p.connect(r)
+		p.result("heartbeat", p.heartbeat(nil), 0)
+		id := p.consumptionLimit(r)
+		write := p.writeDuration(r, "PT3H")
+		time.Sleep(late)
+		p.result("limit write", p.writeLimit(r, nil, obj{"limitId": id, "isLimitActive": false}, nil), 0)
+		p.result("failsafe duration", write, 0)
+	})
+}
