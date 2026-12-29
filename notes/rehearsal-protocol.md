@@ -81,7 +81,8 @@ means not run. No addresses, SKIs or host names of the home in this file.
   in Chrome). go-bridgeui v0.7.1 `static/app.js:161-171` relies on it to
   reconnect. Only the small dot turned grey. Fixed in go-bridgeui v0.7.2.
 - The state `unlimited_autonomous` is wider than its tile on the dashboard and
-  runs over the edge. Open, cosmetic.
+  runs over the edge. Fixed: the dashboard shows the translated state and
+  go-bridgeui v0.8.0 wraps long values.
 - After the simulator is removed the bridge would go to `failsafe` and stay
   there (T4, T6 in `docs/state-machine.md`), and evcc with it. The guide now
   says to restart the bridge.

@@ -596,6 +596,16 @@ func TestSnapshotPerUseCase(t *testing.T) {
 	if got["lpc_state"].Tone != "warn" || got["lpp_state"].Tone != "err" {
 		t.Errorf("state tones = %q / %q", got["lpc_state"].Tone, got["lpp_state"].Tone)
 	}
+	if e := got["lpp_state"]; e.Text != "com.state_failsafe" {
+		t.Errorf("state text = %q, want the i18n key of the state", e.Text)
+	}
+	tiles := map[string]string{}
+	for _, tile := range a.Health().Tiles {
+		tiles[tile.Label] = tile.Text
+	}
+	if tiles["health.lpc"] != "com.state_limited" || tiles["health.lpp"] != "com.state_failsafe" {
+		t.Errorf("state tiles = %q / %q, want the i18n keys of the states", tiles["health.lpc"], tiles["health.lpp"])
+	}
 	if h := a.Health(); h.Status != "ok" {
 		t.Errorf("health with box and heartbeat = %q, want ok", h.Status)
 	}
