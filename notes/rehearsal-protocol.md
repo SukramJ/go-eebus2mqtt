@@ -26,13 +26,13 @@ means not run. No addresses, SKIs or host names of the home in this file.
 | 1 | Start the add-on | runs; the pairing page shows the SKI | ok after the required limits were set, see findings | runs on 4713 next to evcc on 4712 (log) |
 | 2 | Restart it | the same SKI | ok (owner) | the same SKI (add-on log) |
 | 3 | Choose the bridge on the simulator's page, accept on the pairing page | connected, heartbeat, both use cases | ok (owner); heartbeats of both use cases every 2 s in the simulator log | ok; the simulator sees the evcc and both bridges, only this bridge was chosen; failsafe limits read as configured |
-| 4 | Consumption limit 3000 W, active | `limited`, 3000 W; round 2: evcc follows | accepted, 3000 W active read back by the simulator; values shown (owner) | accepted, `limited`, 3000 W; evcc without HEMS yet, so nothing followed |
-| 5 | Release it | no limit | accepted, 0 W inactive read back by the simulator | released, no limit |
-| 6 | Production limit -4000 W, active, then release | accepted, then no limit | second attempt: -4000 W active and the release accepted and read back by the simulator; values shown (owner) | accepted, `limited`, 4000 W; released |
-| 7 | Stop the simulator | `failsafe` 120 s after the last heartbeat | `failsafe` with 6000 W. Second outage: simulator stopped 10:36:37, `failsafe` logged 10:38:36.8 for both use cases | simulator stopped 12:24:40, `failsafe` logged 12:26:32 for both use cases, with the configured limits |
+| 4 | Consumption limit 3000 W, active | `limited`, 3000 W; round 2: evcc follows | accepted, 3000 W active read back by the simulator; values shown (owner) | accepted, `limited`, 3000 W; with `hems: type: custom` evcc shows `dimmed`, 3000 W within its interval |
+| 5 | Release it | no limit | accepted, 0 W inactive read back by the simulator | released; evcc unlimited again |
+| 6 | Production limit -4000 W, active, then release | accepted, then no limit | second attempt: -4000 W active and the release accepted and read back by the simulator; values shown (owner) | 4000 W accepted, released; with evcc 4940 W: `curtailed` 50 %, then 100 % again |
+| 7 | Stop the simulator | `failsafe` 120 s after the last heartbeat | `failsafe` with 6000 W. Second outage: simulator stopped 10:36:37, `failsafe` logged 10:38:36.8 for both use cases | simulator stopped 12:24:40, `failsafe` logged 12:26:32 for both use cases, with the configured limits; second outage with evcc: `dimmed`, 4200 W, feed-in 100 % |
 | 8 | Start it again, set a limit | connects without pairing, `limited` | connected 3 s after the start without pairing; 3000 W accepted; values shown (owner) | connected 3 s after the start without pairing; 3500 W accepted, then released |
 | 9 | Restart the add-on, set the limit again | failsafe limit, then `limited` | connected again 5 s after the restart began, `init` with 6000 W; 36 s later 3500 W, `limited` | |
-| 10 | Download the report, the limitation log and the trace | the log holds every step above | log complete, every step above in it; report served (ZIP); trace switched on for a reconnect and two limits: 175 lines, all valid JSON | the limitation log holds steps 4 to 7; report and trace not run |
+| 10 | Download the report, the limitation log and the trace | the log holds every step above | log complete, every step above in it; report served (ZIP); trace switched on for a reconnect and two limits: 175 lines, all valid JSON | the limitation log holds steps 4 to 8; report served (ZIP); trace not run |
 | 11 | Remove the simulator on the pairing page, stop it, reset failsafe values it wrote | no trusted box left | removed: disconnected at once, its next attempt appeared as a pairing request only; it had written no failsafe values | |
 
 ## More cases of round 1
@@ -59,6 +59,8 @@ means not run. No addresses, SKIs or host names of the home in this file.
 | Do | Result |
 | --- | --- |
 | Feed-in limit of 3000 W for 15 s | `limited`, ended by itself after 15.0 s (`expired`) |
+| Release sent 6 s after the reconnect | refused, "no preceding heartbeat"; accepted when repeated, evcc unlimited again |
+| HEMS section of `docs/evcc.md` entered in evcc's web page ("Externe Begrenzung", custom integration) | evcc's check passes; it needs a restart |
 | Grid meter served to the box | both energy counters at the simulator equal those of evcc |
 
 ## Findings
