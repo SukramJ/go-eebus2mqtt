@@ -117,7 +117,7 @@ cmd/eebus2mqtt/        daemon entry point (main.go)
 notes/                 fact notes: specifications, forks, test ids; rehearsal protocol
 spec/                  EEBus specifications — local only, git-ignored, never published
 .claude/agents/        impl, guard, sweep, hunt (adapted from go-mtec2mqtt)
-docs/                  evcc.md, grid-meter.md, commissioning.md, rehearsal.md, state-machine.md, provenance.md
+docs/                  evcc.md, evcc-control.md, grid-meter.md, commissioning.md, rehearsal.md, state-machine.md, provenance.md
 internal/cs/           §14a state machine (LPC, LPP) with its journal of changes
 internal/eebus/        eeBUS service, controller, library logger; eebustest/ holds the fake control box and the replayer
 internal/coordinator/  MQTT: status topics, commands, evcc guards, grid meter input
