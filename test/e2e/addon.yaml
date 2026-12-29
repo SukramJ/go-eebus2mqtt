@@ -53,7 +53,7 @@ services:
     environment: [ADDON_URL, ADDON_OPTIONS]
 
   addon:
-    build: { context: ../.., dockerfile: addon/Dockerfile }
+    build: { context: ../.., dockerfile: addon/Dockerfile, args: { BUILD_ARCH: "${ADDON_ARCH:-amd64}" } }
     network_mode: service:host
     stop_grace_period: ${ADDON_TIMEOUT:-10}s
     volumes: ["data:/data"]
