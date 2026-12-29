@@ -85,12 +85,16 @@ means not run. No addresses, SKIs or host names of the home in this file.
 - After the simulator is removed the bridge would go to `failsafe` and stay
   there (T4, T6 in `docs/state-machine.md`), and evcc with it. The guide now
   says to restart the bridge.
-- Not tested: a charging car and a curtailed inverter. No car was connected,
-  and the PV power was far below the limit.
+- Not tested: a charging car, and feed-in above the limit. No car was
+  connected, and the PV power was far below the limit.
 - A limit reached evcc but controlled nothing: the charge point had no circuit
   and no PV meter had `curtail`. Repeated with evcc 0.321.1 and simulated
   devices at 4200 W: without a circuit charging went on at 11 kW, with one it
   stopped. With `curtail` 50 % reached the simulated inverter as 49.4 %
   (9880 W converted to 10 kW), and 100 % after the release. Both are now in
-  `docs/evcc-control.md`. On the test installation evcc accepts both after a restart;
-  no limit has been sent there since.
+  `docs/evcc-control.md`. On the test installation evcc accepts both after a restart.
+- `curtail` with a real inverter (through go-mtec2mqtt, feed-in limit of 4940 W
+  from the simulator): written after 10 s, the inverter's register read back
+  49.4 %. evcc wrote 100 % 26 s after the release, and the register read back
+  100 %. The PV power was about 300 W, so the effect on the feed-in is not
+  shown.

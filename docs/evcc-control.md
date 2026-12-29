@@ -70,4 +70,6 @@ meters:
 
 After a restart evcc's configuration page shows the charge point in its
 circuit and the PV meter as curtailable. Both blocks were tried with evcc
-0.321.1 and simulated devices, not yet with a charging car or a real inverter.
+0.321.1 and simulated devices. `curtail` also set and released the limit of a
+real inverter; whether its feed-in then stays below the limit is not measured
+yet, and neither is a charging car.
