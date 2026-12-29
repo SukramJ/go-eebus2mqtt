@@ -58,7 +58,9 @@ docker run -d --name controlbox --network host controlbox
 docker run -d --name controlbox-ui --network host controlbox-ui
 ```
 
-It needs the ports 4712, 7080 and 7081. This variant has not been tried yet.
+It needs the ports 4712, 7080 and 7081. Tried on 2026-12-29 with the add-on on
+Home Assistant OS, not yet with an evcc in the same network. If Docker is
+installed as a snap, clone into your home directory: it cannot read `/tmp`.
 
 - The simulator accepts every eeBUS device, and its page has no password.
   Run it only while you rehearse.

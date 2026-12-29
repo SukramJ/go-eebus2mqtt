@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: MIT
+# Copyright (C) 2026 The go-eebus2mqtt Authors.
+#
+# Deutsche Beschriftungen der Add-on-Optionen.
+# Die Schlüssel entsprechen dem Schema in config.yaml; DOCS.md erklärt sie.
+configuration:
+  mqtt_server:
+    name: "MQTT-Broker"
+    description: "Leer: der Broker von Home Assistant."
+  mqtt_port:
+    name: "MQTT-Port"
+    description: "Port des oben eingetragenen MQTT-Brokers."
+  mqtt_login:
+    name: "MQTT-Benutzer"
+    description: "Benutzer für den oben eingetragenen MQTT-Broker."
+  mqtt_password:
+    name: "MQTT-Passwort"
+    description: "Passwort für den oben eingetragenen MQTT-Broker."
+  mqtt_tls:
+    name: "MQTT mit TLS"
+    description: "Den oben eingetragenen MQTT-Broker über TLS verbinden. Auch den Port anpassen, meist 8883. Beim Broker von Home Assistant wird es erkannt."
+  mqtt_tls_insecure:
+    name: "Zertifikat des Brokers nicht prüfen"
+    description: "Besser ist eine eigene CA-Datei; beides zusammen geht nicht."
+  mqtt_tls_ca:
+    name: "CA-Datei für MQTT"
+    description: "Zertifikatsdatei der eigenen CA, zum Beispiel /ssl/ca.crt. Lesbar sind /ssl und /share."
+  mqtt_topic:
+    name: "MQTT-Topic"
+    description: "Erste Ebene aller MQTT-Topics."
+  mqtt_maintenance:
+    name: "MQTT-Wartung"
+    description: "Log-Stufe über MQTT ändern lassen und Statistik veröffentlichen."
+  mqtt_stats_interval:
+    name: "Statistik-Intervall (Sekunden)"
+    description: "Sekunden zwischen zwei Statistiken, 0 für keine."
+  hass_enable:
+    name: "Entitäten in Home Assistant"
+    description: "Die Entitäten in Home Assistant anlegen."
+  hass_birth_topic:
+    name: "Birth-Topic"
+    description: "Nur nötig, wenn das Topic der Birth-Nachricht in der MQTT-Integration geändert wurde."
+  ship_port:
+    name: "eeBUS-Port"
+    description: "TCP-Port, mit dem sich die Steuerbox verbindet. Ändern, wenn ein anderes Programm 4712 belegt, etwa das eeBUS von evcc."
+  ship_interfaces:
+    name: "Netzwerkschnittstellen"
+    description: "Schnittstellen, auf denen das Add-on die Box sucht und sich ankündigt, zum Beispiel end0. Leer für alle."
+  remote_ski:
+    name: "SKI der Steuerbox"
+    description: "SKI der Box, der vertraut wird, 40 Zeichen. Kann leer bleiben; koppeln geht auch auf der Weboberfläche."
+  remote_ip:
+    name: "IP-Adresse der Steuerbox"
+    description: "Nur nötig, wenn die Box nicht von selbst gefunden wird."
+  pairing_service:
+    name: "Kopplung per QR-Code"
+    description: "Für Boxen, die das unterstützen."
+  contractual_consumption_nominal_max:
+    name: "Maximale Leistung des Netzanschlusses (W)"
+    description: "Pflichtfeld. In Watt, laut Schreiben des Netzbetreibers. 11 kW sind 11000."
+  failsafe_consumption_active_power_limit:
+    name: "Failsafe-Limit für den Bezug (W)"
+    description: "Pflichtfeld. In Watt: das Bezugslimit ohne Verbindung zur Box. 4,2 kW sind 4200. Die Box kann es überschreiben."
+  production_nominal_max:
+    name: "Installierte Leistung der PV-Anlage (W)"
+    description: "In Watt, derselbe Wert wie in evcc. 10 kW sind 10000. Ohne ihn werden Einspeiselimits abgelehnt."
+  failsafe_production_active_power_limit:
+    name: "Failsafe-Limit für die Einspeisung (W)"
+    description: "In Watt, als positive Zahl: das Einspeiselimit ohne Verbindung zur Box. Leer: die installierte Leistung, es wird also nicht abgeregelt. Die Box kann es überschreiben."
+  failsafe_duration_minimum_hours:
+    name: "Mindestdauer des Failsafe (Stunden)"
+    description: "So lange gilt das Failsafe-Limit mindestens, 2 bis 24 Stunden. Die Box kann es überschreiben."
+  failsafe_exit_after_duration:
+    name: "Failsafe nach der Mindestdauer beenden"
+    description: "Aus: Das Failsafe-Limit gilt, bis die Box zurück ist. Ein: Es endet nach der oben genannten Zeit."
+  heartbeat_timeout_seconds:
+    name: "Heartbeat-Timeout (Sekunden)"
+    description: "Innerhalb wie vieler Sekunden das Add-on der Box das nächste Lebenszeichen zusagt. Beim Standardwert belassen."
+  grid_power_topic:
+    name: "Netzzähler: Topic der Leistung (W)"
+    description: "MQTT-Topic mit der Leistung des Netzzählers in Watt. Nur setzen, wenn die Box die Werte des Zählers haben will."
+  grid_energy_topic:
+    name: "Netzzähler: Topic der bezogenen Energie"
+    description: "Einheit wie unter der Energieeinheit gewählt. Pflicht, wenn das Topic der Leistung gesetzt ist."
+  grid_return_energy_topic:
+    name: "Netzzähler: Topic der eingespeisten Energie"
+    description: "Einheit wie unter der Energieeinheit gewählt. Pflicht, wenn das Topic der Leistung gesetzt ist."
+  grid_current_l1_topic:
+    name: "Netzzähler: Topic Strom Phase 1 (A)"
+    description: "MQTT-Topic mit dem Strom der Phase 1 in A."
+  grid_current_l2_topic:
+    name: "Netzzähler: Topic Strom Phase 2 (A)"
+    description: "MQTT-Topic mit dem Strom der Phase 2 in A."
+  grid_current_l3_topic:
+    name: "Netzzähler: Topic Strom Phase 3 (A)"
+    description: "MQTT-Topic mit dem Strom der Phase 3 in A."
+  grid_voltage_l1_topic:
+    name: "Netzzähler: Topic Spannung Phase 1 (V)"
+    description: "MQTT-Topic mit der Spannung der Phase 1 in V."
+  grid_voltage_l2_topic:
+    name: "Netzzähler: Topic Spannung Phase 2 (V)"
+    description: "MQTT-Topic mit der Spannung der Phase 2 in V."
+  grid_voltage_l3_topic:
+    name: "Netzzähler: Topic Spannung Phase 3 (V)"
+    description: "MQTT-Topic mit der Spannung der Phase 3 in V."
+  grid_energy_unit:
+    name: "Netzzähler: Energieeinheit"
+    description: "Einheit der beiden Energie-Topics, kWh oder Wh."
+  grid_power_invert:
+    name: "Netzzähler: Vorzeichen der Leistung umkehren"
+    description: "Einschalten, wenn der Zähler die Einspeisung positiv meldet."
+  grid_timeout_seconds:
+    name: "Netzzähler: Timeout (Sekunden)"
+    description: "Nach dieser Zeit ohne neuen Wert erfährt die Box, dass die Werte ungültig sind."
+  trace_enable:
+    name: "eeBUS-Verkehr aufzeichnen"
+    description: "Ab dem Start aufzeichnen. Auf der Seite zur Inbetriebnahme lässt es sich auch für 24 Stunden einschalten."
+  language:
+    name: "Sprache"
+    description: "Sprache der Weboberfläche und der Entitäten, en oder de."
+  debug:
+    name: "Ausführliches Log"
+    description: "Ein ausführliches Log schreiben."

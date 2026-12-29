@@ -162,7 +162,8 @@ type Config struct {
 	// active LPP limits are declined (evcc: `productionnominalmax`).
 	ProductionNominalMax float64 `yaml:"PRODUCTION_NOMINAL_MAX"`
 	// FailsafeProductionActivePowerLimit is the failsafe production limit
-	// in W; nil when unset (evcc: `failsafeproductionactivepowerlimit`).
+	// in W; nil when unset, which presets ProductionNominalMax
+	// (evcc: `failsafeproductionactivepowerlimit`).
 	FailsafeProductionActivePowerLimit *float64 `yaml:"FAILSAFE_PRODUCTION_ACTIVE_POWER_LIMIT"`
 
 	// --- Failsafe / timing ---

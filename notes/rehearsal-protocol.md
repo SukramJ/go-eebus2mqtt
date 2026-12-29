@@ -1,0 +1,64 @@
+# Rehearsal protocol (S14)
+
+A dry run on Home Assistant OS with the simulated control box
+([docs/rehearsal.md](../docs/rehearsal.md)) on a second machine in the same
+network segment. A row is filled only from what was seen; an empty result
+means not run. No addresses, SKIs or host names of the home in this file.
+
+- Round 1: a test Home Assistant without evcc, `ship_port` 4712.
+- Round 2: the owner's Home Assistant with evcc 0.321.1, `ship_port` 4713.
+  Port 4712 is taken there, and evcc announces an eeBUS device of its own.
+
+## Preparation (2026-12-29)
+
+| Check | Result |
+| --- | --- |
+| Both simulator images build on the second machine | yes; Docker as a snap cannot read a build context in `/tmp`, one in the home directory works |
+| The simulator listens on 4712, 7080 and 7081 with `--network host` | yes |
+| Its mDNS announcement is answered on its own host | yes |
+| It is reachable from another subnet | yes, TCP 4712 and 7080, and its page |
+| It sees an eeBUS device on another machine by mDNS | yes, the evcc of round 2 |
+
+## Runs
+
+| # | Do | Expect | Round 1 | Round 2 |
+| --- | --- | --- | --- | --- |
+| 1 | Start the add-on | runs; the pairing page shows the SKI | ok after the required limits were set, see findings | |
+| 2 | Restart it | the same SKI | ok (owner) | |
+| 3 | Choose the bridge on the simulator's page, accept on the pairing page | connected, heartbeat, both use cases | ok (owner); heartbeats of both use cases every 2 s in the simulator log | |
+| 4 | Consumption limit 3000 W, active | `limited`, 3000 W; round 2: evcc follows | accepted, 3000 W active read back by the simulator; values shown (owner) | |
+| 5 | Release it | no limit | accepted, 0 W inactive read back by the simulator | |
+| 6 | Production limit -4000 W, active, then release | accepted, then no limit | second attempt: -4000 W active and the release accepted and read back by the simulator; values shown (owner) | |
+| 7 | Stop the simulator | `failsafe` 120 s after the last heartbeat | `failsafe` with 6000 W. Second outage: simulator stopped 10:36:37, `failsafe` logged 10:38:36.8 for both use cases | |
+| 8 | Start it again, set a limit | connects without pairing, `limited` | connected 3 s after the start without pairing; 3000 W accepted; values shown (owner) | |
+| 9 | Restart the add-on, set the limit again | failsafe limit, then `limited` | connected again 5 s after the restart began, `init` with 6000 W; 36 s later 3500 W, `limited` | |
+| 10 | Download the report, the limitation log and the trace | the log holds every step above | log complete, every step above in it; report served (ZIP); trace switched on for a reconnect and two limits: 175 lines, all valid JSON | |
+| 11 | Remove the simulator on the pairing page, stop it, reset failsafe values it wrote | no trusted box left | open | |
+
+## More cases of round 1
+
+| Do | Result |
+| --- | --- |
+| Feed-in limit of 3000 W for 20 s | `limited`, ended by itself after 20.0 s (`expired`) |
+| Consumption limit -100 W; feed-in limit +500 W on the wire | both refused, "invalid limit"; the limit in force stayed |
+| No limit for 120 s after a restart, and after the heartbeat came back | `unlimited_autonomous` after 120 s |
+| MQTT integration of Home Assistant switched on later | both devices and all entities appear; the values equal those of the bridge and the simulator |
+
+## Findings
+
+- Round 1, first start: the add-on ended at once, because the two required
+  limits were missing (log). The configuration page showed raw option keys and
+  no unit, so it was unclear what to enter. `addon/translations/{en,de}.yaml`
+  now label every option, with the unit in the name; not yet seen in Home
+  Assistant.
+- Round 1, step 6: the first attempt left no production limit in the simulator's
+  log, so nothing was sent; the second one passed.
+- Without `failsafe_production_active_power_limit` the box reads 0 W, although
+  the bridge applied no feed-in limit in failsafe. Since 0.1.2 both are
+  `PRODUCTION_NOMINAL_MAX` (`lpc-lpp-facts.md` §3).
+- The dashboard stays on old values after a restart of the add-on: it showed
+  `limited`, 2500 W and "updated 0 s ago" 13 minutes later, while the API
+  reported other states. While the add-on restarts, Ingress answers 502, and an
+  `EventSource` that gets an HTTP error closes for good (`readyState` 2, tried
+  in Chrome). go-bridgeui v0.7.1 `static/app.js:161-171` relies on it to
+  reconnect. Only the small dot turned grey. Fixed in go-bridgeui v0.7.2.

@@ -39,7 +39,8 @@ type ControllerOptions struct {
 	Service *Service
 	Store   FailsafeStore
 	// Preset are the configured failsafe values; a value the box wrote
-	// earlier (Store) wins.
+	// earlier (Store) wins. Without a production limit the nominal maximum
+	// production is preset: the library would state 0 W to the box.
 	Preset failsafe.Values
 	// ConsumptionNominalMax is CONTRACTUAL_CONSUMPTION_NOMINAL_MAX,
 	// ProductionNominalMax PRODUCTION_NOMINAL_MAX, both W.
@@ -154,7 +155,14 @@ func NewController(opts ControllerOptions) (*Controller, error) {
 		return nil, err
 	}
 	c.written = w
-	c.values = failsafe.Resolve(opts.Preset, w)
+	preset := opts.Preset
+	if preset.ProductionLimit == nil && opts.ProductionNominalMax > 0 {
+		// A value has to be preconfigured, and the nominal maximum is one of
+		// the specification's examples (LPP TS V1.0.0 §2.6.2.1 [LPP-021/1],
+		// our reading; notes/lpc-lpp-facts.md §3).
+		preset.ProductionLimit = &opts.ProductionNominalMax
+	}
+	c.values = failsafe.Resolve(preset, w)
 	c.m = cs.New(cs.Config{
 		FailsafeConsumption:  c.values.ConsumptionLimit,
 		FailsafeProduction:   c.values.ProductionLimit,
