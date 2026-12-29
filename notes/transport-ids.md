@@ -27,7 +27,7 @@ lines of `go.mod`. Short names used in the evidence columns:
 
 | Short | Module in the catalog's evidence form |
 | --- | --- |
-| `ship` | `github.com/SukramJ/ship-go@v0.7.0-sukramj.1` (import path `github.com/enbility/ship-go`) |
+| `ship` | `github.com/SukramJ/ship-go@v0.7.0-sukramj.2` (import path `github.com/enbility/ship-go`) |
 | `spine` | `github.com/SukramJ/spine-go@v0.8.0-sukramj.2` (import path `github.com/enbility/spine-go`) |
 | `eebus` | `github.com/SukramJ/eebus-go@v0.8.0-sukramj.2` |
 
@@ -39,10 +39,10 @@ table is our reading of the test case in our own words, never its text.
 
 | Document | ids | `test` | `library` | `not-applicable` | `open` |
 | --- | --- | --- | --- | --- | --- |
-| TS-SHIP | 33 | 0 | 15 | 1 | 17 |
-| TS-SPINE | 31 | 2 | 3 | 5 | 21 |
-| TS-SPS | 40 | 2 | 9 | 18 | 11 |
-| Sum | 104 | 4 | 27 | 24 | 49 |
+| TS-SHIP | 33 | 14 | 15 | 1 | 3 |
+| TS-SPINE | 31 | 22 | 3 | 5 | 1 |
+| TS-SPS | 40 | 10 | 9 | 18 | 3 |
+| Sum | 104 | 46 | 27 | 24 | 7 |
 
 The ids of roles the bridge does not take stay out of the catalog (§9.3):
 33 + 27 + 22 transport ids join the 167 of the use-case documents, 249 in all.
@@ -174,7 +174,7 @@ paths are relative to `spine`, package directory `spine/`.
 | TC_SPINE_RTC_003 | EG | — | not-applicable | — | DUT actor Energy Guard (§3); `eebus: usecases/usecase/events_test.go:69` is the EG side |
 | TC_SPINE_RTS_001 | CS | a known but unexpected client feature type at the guard does not stop commissioning | test | `internal/eebus`: `TestATC_TC_SPINE_RTS_001_KnownClientType` | §7.4 |
 | TC_SPINE_RTS_002 | CS | an unknown future feature type likewise | test | `internal/eebus`: `TestATC_TC_SPINE_RTS_002_UnknownClientType` | §7.4 |
-| TC_SPINE_RTS_003 | CS | with two guard entities the CS subscribes to the heartbeat of the one that bound only | test | `internal/eebus`: `TestATC_TC_SPINE_RTS_003_HeartbeatOnlyAtBindingEntity` | covers the subscription at the binding entity and none at the other, checked once instead of over the window; the name lacks the id (§7.4) |
+| TC_SPINE_RTS_003 | CS | with two guard entities the CS subscribes to the heartbeat of the one that bound only | test | `internal/eebus`: `TestATC_TC_SPINE_RTS_003_HeartbeatOnlyAtBindingEntity` | covers the subscription at the binding entity and none at the other, checked once instead of over the window |
 | TC_SPINE_RTS_004 | CS | an unknown element in a limit write is ignored and the write acknowledged | test | `internal/eebus`: `TestATC_TC_SPINE_RTS_004_UnknownElementInWrite` | inside the entry and beside it, as the test case does not say where |
 | TC_SPINE_RTS_005 | CS | a partial limit write without a scale is taken with the stored scale | test | `internal/eebus`: `TestATC_TC_SPINE_RTS_005_PartialWriteWithoutScale` | §7.1 |
 
@@ -187,27 +187,27 @@ The document has no M/O column. Evidence paths are relative to `ship`.
 | id | Summary (ours) | Class | Evidence | Note |
 | --- | --- | --- | --- | --- |
 | TC_SPS_TXT_002 | a request with the keys in another order is accepted | open | partial: `mdns/mdns_pairing_processor_test.go:38` `PairingProcessorSuite.Test_processPairingEntry_ValidEntry` (a map, so no order) | missing: a test from a reordered TXT array. Side fact: the leading-key check is switched off and its test skips (`mdns/helper.go:7-12`, `mdns/helper_test.go:10`) |
-| TC_SPS_TXT_003 | a request that lacks one mandatory key is rejected, for each key | open | partial: `api/shippairing_txt_test.go:69` `ShipPairingTXTTestSuite.TestTXTRecordValidation_MissingMandatoryFields` (all 11 keys, at `FromMap`); `PairingProcessorSuite.Test_processPairingEntry_MissingMandatoryField` (`:77`, one key) | missing: all keys at the receiving path, which has its own list (`mdns/mdns.go:992-998`) |
-| TC_SPS_TXT_004 | malformed keys or values, digest over the correct input: rejected | open | partial: `api/shippairing_format_test.go:38` (value formats) | missing: the malformed-key rows and the rejection by digest with the real calculator |
-| TC_SPS_TXT_005 | unknown extra keys are ignored | open | — | missing: any test with an extra key; none found |
+| TC_SPS_TXT_003 | a request that lacks one mandatory key is rejected, for each key | test | `internal/eebus`: `TestATC_TC_SPS_TXT_003_MissingKey` | DUT is the pinned ship-go hub, not the bridge service; the eleven requests share one quiet window of 5 s instead of 5 min each |
+| TC_SPS_TXT_004 | malformed keys or values, digest over the correct input: rejected | test | `internal/eebus`: `TestATC_TC_SPS_TXT_004_MalformedKeyOrValue` | DUT is the pinned ship-go hub, not the bridge service; all requests of Table 4 share one quiet window of 5 s instead of 5 min each; subtest beyond_TS (digest over the malformed record) is ours |
+| TC_SPS_TXT_005 | unknown extra keys are ignored | test | `internal/eebus`: `TestATC_TC_SPS_TXT_005_UnknownKeys` | DUT is the pinned ship-go hub, not the bridge service; the positions of the unknown keys cannot be presented, the provider hands over a map (ship-go: api/mdns.go:184) |
 | TC_SPS_TXT_006 (if devA lacks a curve) | a request with an unsupported curve leads to no connection | library | `pairing/listener_test.go:357` `ListenerTestSuite.TestValidatePairingRequest_UnsupportedTrustCurve` | applies: only secp256r1 is supported (`pairing/listener.go:219`). Rejected before the digest is checked, failure reported, no trust; "no connection" follows from no trust (*inferred*) |
 | TC_SPS_TXT_007 | a duplicated key must not get an attacker's fingerprint trusted | library | `mdns/helper_test.go:42` `TestParseTXT` | duplicates, also in other case, make the record invalid; both providers drop it (`mdns/zeroconf.go:310-315`, `mdns/avahi.go:480`) |
 | TC_SPS_TXT_009 | malformed values with a digest that matches them: rejected by format | library | `api/shippairing_format_test.go:38` `TestShipPairingTXTValidate_MalformedValues` | id-tagged, 74 cases; samples the shortened lengths instead of all. The listener validates first (`pairing/listener.go:197-201`) |
-| TC_SPS_DIGEST_001 | valid digests accepted, invalid ones rejected | open | partial: `pairing/hmac_test.go:25` `HMACTestSuite.TestHMACCalculation_SpecificationTestVectors` (one valid vector); `ListenerTestSuite.TestValidatePairingRequest_InvalidHMAC` (`:210`, mocked calculator) | missing: a rejection with the real calculator. Not opened: `pairing/integration_spec_test.go:449`, `:495` |
+| TC_SPS_DIGEST_001 | valid digests accepted, invalid ones rejected | test | `internal/eebus`: `TestATC_TC_SPS_DIGEST_001_ValidAndInvalidDigest` | DUT is the pinned ship-go hub, not the bridge service; a rejected box is watched for 5 s instead of 5 min; trust removed between the boxes instead of waiting 18 min |
 | TC_SPS_DIGEST_002 | the digest history holds at least the required number, blocks a replay and overwrites the oldest | library | `pairing/ring_buffer_security_test.go:417` `RingBufferSecurityTestSuite.TestRingBufferMinimumSize`, `:26` `TestRingBufferReplayAttackProtection`; `pairing/ring_buffer_persistence_test.go:257` `TestRingBufferHistoryProviderPersistenceIntegration` (subtest `RingBufferWrapAround`); `ListenerTestSuite.TestValidatePairingRequest_ReplayAttack` (`:251`) | minimum of 10 enforced, seen digest reported, the eleventh entry overwrites the first, the listener rejects a seen digest |
-| TC_SPS_DIGEST_003 | the history survives a power cycle | test | `internal/trust`: `TestATC_TC_SPS_DIGEST_003_RingBufferSurvivesRestart`; also `pairing/ring_buffer_persistence_test.go:257` (subtest `RoundTripPersistence`) | the persistence is ours (the trust store); upstream shows the provider reloads from a persistence. The name lacks the id (§7.4) |
+| TC_SPS_DIGEST_003 | the history survives a power cycle | test | `internal/trust`: `TestATC_TC_SPS_DIGEST_003_RingBufferSurvivesRestart`; also `pairing/ring_buffer_persistence_test.go:257` (subtest `RoundTripPersistence`) | the persistence is ours (the trust store); upstream shows the provider reloads from a persistence |
 | TC_SPS_PROC_001 | no second request is accepted while a control unit is paired | library | `hub/hub_pairing_test.go:3021` `EnablePairingListenerTestSuite.TestRegisterRemoteService_AfterStart_TrustedAddCu_StopsListener`, `:2971` `TestStartPairingService_TrustedAddCuPresent_ListenerNotStarted`; `pairing/listener_test.go:136` `ListenerTestSuite.TestValidatePairingRequest_ValidHMAC` | listener stopped on acceptance and on registration, not started at boot with a trusted unit. Our share — the stored entry keeps its pairing type over a restart — is the `also` test of §7.3 |
 | TC_SPS_PROC_002 | not within the waiting time after the connection is lost | open | partial: `hub/addcu_replacement_tracker_test.go:43` (15 min default); `hub/hub_connections_registry_test.go:355` asserts nothing, by its own comment | missing: an assertion that the listener stays off during the window after a loss |
 | TC_SPS_PROC_003 | accepted after the waiting time without a connection | library | `hub/hub_pairing_test.go:2914` `EnablePairingListenerTestSuite.TestOnPairingSuccess_NoConnection_TimerFiresAndReactivatesListener`; `hub/addcu_replacement_tracker_test.go:43` `AddCuReplacementTrackerSuite.TestAddCuReplacementTracker_NewTracker` | the timer's expiry restarts the listener (with a 30 ms timer); the default is 15 min; acceptance is then the normal path |
 | TC_SPS_PROC_004 | a corrected request after an invalid one is accepted | library | `mdns/mdns_pairing_processor_test.go:291` `PairingProcessorSuite.Test_processPairingEntry_SameNameChangedContent_ReDelivers`; `ListenerTestSuite.TestValidatePairingRequest_InvalidHMAC` (`:210`) | changed content under the same name is delivered again (the test case uses another name); the listener keeps listening after a failure |
-| TC_SPS_PROC_006 | of two requests at the same time exactly one is accepted | open | partial: `ListenerTestSuite.TestValidatePairingRequest_ValidHMAC` (the listener stops after the first) | missing: a test with two concurrent valid requests. Not opened: `pairing/hub_integration_test.go:232` |
+| TC_SPS_PROC_006 | of two requests at the same time exactly one is accepted | test | `internal/eebus`: `TestATC_TC_SPS_PROC_006_TwoRequestsInARow` | DUT is the pinned ship-go hub, not the bridge service; one request after the other, watched for 20 s instead of 5 min; the loser stays in the hello phase and does not dial again every 5 s |
 | TC_SPS_PROC_009 | the re-opened listening ends when the first control unit reconnects | open | partial: `hub/hub_test.go:1269` (the timer is stopped on a completed handshake) | missing: an assertion that the listener is stopped (`hub/hub_pairing.go:377-388`) |
-| TC_SPS_TRUST_001 | a connection is made in time after an accepted request | open | partial: `hub/hub_pairing_test.go:1412` `OnPairingSuccessTestSuite.TestOnPairingSuccess_MdnsRequestTriggered` | missing: the connection itself; the test asserts the mDNS lookup is requested |
+| TC_SPS_TRUST_001 | a connection is made in time after an accepted request | test | `internal/eebus`: `TestATC_TC_SPS_TRUST_001_ConnectionAfterRequest` | DUT is the pinned ship-go hub, not the bridge service; both runs; the box dials only after its request was accepted - one that dialled before is a subtest of ours, beyond the test case |
 | TC_SPS_TRUST_002 | trust in the previous control unit is removed | library | `hub/hub_pairing_test.go:931` `OnPairingSuccessTestSuite.TestOnPairingSuccess_AddCuReplacementScenario`; also ours `internal/trust`: `trust_test.go:211` `TestAutoTrustedIsPersisted` | the old service is gone, the new one trusted; ours removes the stored entry on the library's removal callback |
-| TC_SPS_QR_001 | the QR text has the id, the certificate fingerprint and the secret in their formats | test | `internal/eebus`: `TestATC_TC_SPS_QR_001_QRText`; also `hub/hub_pairing_test.go:1587` `HubPairingQRTestSuite.TestGeneratePairingQR_ValidSecret` | ours: the secret of our store, a fingerprint and our SHIP id are in the text, and absent with the service off; upstream: the formats. The optional fingerprints of further certificates do not apply. The name lacks the id (§7.4) |
+| TC_SPS_QR_001 | the QR text has the id, the certificate fingerprint and the secret in their formats | test | `internal/eebus`: `TestATC_TC_SPS_QR_001_QRText`; also `hub/hub_pairing_test.go:1587` `HubPairingQRTestSuite.TestGeneratePairingQR_ValidSecret` | ours: the secret of our store, a fingerprint and our SHIP id are in the text, and absent with the service off; upstream: the formats. The optional fingerprints of further certificates do not apply |
 | TC_SPS_FP_002 | a wrong fingerprint in a request with a consistent digest leads to no connection | library | `hub/hub_connections_sec_test.go:237` `TestSpoofedServerCertificateAbortsTlsHandshake` (subtest `ship_pairing_impostor_announcing_trusted_ship_id`) | the client connection fails on the fingerprint; the accepting direction was not looked for |
-| TC_SPS_PARA_001 (if devA does not announce pairing) | devA announces no pairing service | open | — | missing: an explicit assertion. The condition holds (listener mode); the strict mDNS mocks of `pairing/listener_test.go` would fail on an announcement (*inferred*) |
-| TC_SPS_PARA_004 | devA never connects to the port of a pairing announcement | open | — | missing: any test; none found |
+| TC_SPS_PARA_001 (if devA does not announce pairing) | devA announces no pairing service | test | `internal/eebus`: `TestATC_TC_SPS_PARA_001_AnnouncesNoPairingService` | DUT is the pinned ship-go hub, not the bridge service; monitored over one whole pairing, not in parallel to every test |
+| TC_SPS_PARA_004 | devA never connects to the port of a pairing announcement | test | `internal/eebus`: `TestATC_TC_SPS_PARA_004_PairingPortUntouched` | DUT is the pinned ship-go hub, not the bridge service; monitored over one pairing and 5 s after, TCP connections only |
 
 ### 6.2 devZ — 18 ids, not the bridge's role
 
@@ -233,9 +233,8 @@ limit and the box's read-back are 3000 W.
 
 `TestATC_TC_SHIP_MDNS_001_IdentityLengths` (`internal/config`): brand and model
 of more than 32 bytes and a SHIP id of more than 63 are refused, the limits
-themselves are taken; bytes count, not characters. The id stays `open`: the
-keys the library fills in (version, path, SKI, register) have no asserting
-test.
+themselves are taken; bytes count, not characters. The record itself is
+`TestATC_TC_SHIP_MDNS_001_TXTRecord` (`internal/eebus`).
 
 ### 7.3 `TC_SPS_PROC_001`, as `also`
 
@@ -243,6 +242,22 @@ test.
 identity the Pairing Service trusted is registered again after a restart with
 its pairing type, so ship-go keeps the listener off at start
 (`hub/hub_pairing_test.go:2971`).
+
+### 7.4 The tests of 2026-12-29
+
+| File (`internal/eebus`) | ids | The tool | The device under test |
+| --- | --- | --- | --- |
+| `spine_conformance_test.go` | 20 of TS-SPINE, and TC_SPINE_SUBS_002 in part | `rawpeer_test.go`: a peer at datagram level, below SHIP | the bridge's service |
+| `ship_conformance_test.go` | 14 of TS-SHIP | `eebustest/rawship.go`: TLS and websocket without SHIP logic | the bridge's service as server; the pinned ship-go hub as client (ROLE_002, ROLE_003, CMI_004, PROT_002) and its mDNS manager (MDNS_001) |
+| `pairing_conformance_test.go` | 8 of TS-SPS | `eebustest/sps.go`: an mDNS provider without a network and boxes on ship-go | the pinned ship-go hub, not the bridge |
+
+Where the hub or the manager is under test, the test finds what a library
+update breaks, not a fault in our code; the coverage note says so per id
+(the owner's decision). Silence is watched for the 10 s of TS-SPINE, and for
+5 s or 20 s instead of the 5 minutes of TS-SPS.
+
+They found four faults, fixed in the forks (`fork-diff-facts.md` §10, §11) and
+collected in [`upstream-findings.md`](upstream-findings.md).
 
 ## 8. The gate and a `library` row
 
@@ -348,7 +363,7 @@ of TS-SPS. Ids that are ours by role but excluded by a condition stay in, as
 | --- | --- | --- | --- | --- | --- |
 | Rows | 33 | 27 | 22 | 82 | **249** |
 
-Classes of the 82: `test` 4, `library` 27, `not-applicable` 2, `open` 49.
+Classes of the 82: `test` 46, `library` 27, `not-applicable` 2, `open` 7.
 
 ## 10. Open readings
 
@@ -365,13 +380,13 @@ Classes of the 82: `test` 4, `library` 27, `not-applicable` 2, `open` 49.
   the fork (§3).
 - The cause of the `ship-go/cert` failure and whether the `ship-go/mdns`
   panic occurs on the CI runner (no avahi there, *inferred*).
-- Candidate upstream tests that were listed but not opened, so their ids
-  stayed `open`: `pairing/integration_spec_test.go:449` and `:495`
+- Candidate upstream tests that were listed but not opened when the ids were
+  classified; all but the last are own tests now: `pairing/integration_spec_test.go:449` and `:495`
   (TC_SPS_DIGEST_001), `pairing/hub_integration_test.go:232`
-  (TC_SPS_PROC_006), `spine/binding_manager_test.go:358`,
-  `spine/subscription_manager_test.go:240` (TC_SPINE_RTS_001),
-  `spine/nodemanagement_binding_test.go:15` (TC_SPINE_BIND_002),
-  `hub/addcu_replacement_tracker_test.go:314` (TC_SPS_PROC_002).
+  (TC_SPS_PROC_006), `hub/addcu_replacement_tracker_test.go:314` (TC_SPS_PROC_002).
+- Why TC_SPS_PROC_002 and TC_SPS_PROC_009 stay `open`: the 15-minute window of
+  the pinned hub has no seam (`hub/hub.go:164`), so a run takes 13 to 15
+  minutes; the gate has 280 s.
 - TS-SPINE's conditions rest on the manufacturer's declaration; the values
   assumed here (the bridge reads detailed discovery and subscribes; no
   initial timeout) are read from the library, not from a filled-in sheet.

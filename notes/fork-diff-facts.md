@@ -224,7 +224,7 @@ binary. The forks keep upstream's licence.
 | Module | Pin | Beyond the upstream tag |
 | --- | --- | --- |
 | spine-go | `SukramJ/spine-go` `v0.8.0-sukramj.2` | the deferral of early requests (§4) and the kept features (§5): `668005b f9663e2 e23ab85 3757d61 cf9c890`; and two fixes of our own (§10) |
-| ship-go | `SukramJ/ship-go` `v0.7.0-sukramj.1` | a copy-on-write fix of an mDNS entry (§7) |
+| ship-go | `SukramJ/ship-go` `v0.7.0-sukramj.2` | a copy-on-write fix of an mDNS entry (§7) and two fixes of the Pairing Service (§11) |
 | eebus-go | `SukramJ/eebus-go` `v0.8.0-sukramj.2` | four fixes (§8); not the change of evcc's fork, which the bridge's own limit reader replaces (§3) |
 
 `internal/eebus/spinefix_test.go` feeds early requests through a local device
@@ -279,6 +279,22 @@ upstream (the owner's decision).
 
 `TestATC_TC_SPINE_COMP_003_UnknownElementsInDiscovery` and
 `TestATC_TC_SPINE_COMP_004_InvalidReply` (its second case) fail without them.
+
+## 11. ship-go: a waiting box and simultaneous pairing requests
+
+Found on 2026-12-29 by the pairing tests at `v0.7.0-sukramj.1`, fixed in
+`v0.7.0-sukramj.2`. Both concern the Pairing Service (the QR code), not a box
+trusted by its SKI.
+
+- A box that connected before its request was accepted was trusted but never
+  connected, watched for 330 s: `OnPairingSuccess` did not approve the waiting
+  handshake. Test: `TestATC_TC_SPS_TRUST_001_ConnectionAfterRequest`, subtest
+  `ours_box_dials_first`.
+- Two requests at the same instant were both accepted in some rounds. Test:
+  `TestATC_TC_SPS_PROC_006_SameInstant`.
+
+The faults found and not reported are collected in
+[`upstream-findings.md`](upstream-findings.md).
 
 ## Unverified
 

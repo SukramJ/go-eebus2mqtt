@@ -340,7 +340,7 @@ func TestATC_TC_SPS_DIGEST_001_ValidAndInvalidDigest(t *testing.T) {
 // the other, exactly one gets a connection. DUT is the pinned ship-go hub,
 // not the bridge service. The requests are delivered one at a time, as the
 // providers' single loop does (ship-go: mdns/zeroconf.go:300-380); two at
-// the same instant are TestSPS_SimultaneousRequests. The boxes are watched
+// the same instant are the next test. The boxes are watched
 // for 20 s instead of 5 minutes, and the loser does not dial again every
 // 5 s: its attempt is held in the hello phase for the whole window.
 func TestATC_TC_SPS_PROC_006_TwoRequestsInARow(t *testing.T) {
@@ -366,17 +366,16 @@ func TestATC_TC_SPS_PROC_006_TwoRequestsInARow(t *testing.T) {
 	}
 }
 
-// Two valid requests evaluated at the same instant; at most one may be
-// accepted (TS-SPS §4.4.6). FINDING: ship-go accepts both in some rounds.
-// Nothing is locked between the digest check and the trust
-// (pairing/listener.go:191-283, hub/hub_pairing.go:547-622).
+// Two valid requests evaluated at the same instant: exactly one is accepted
+// (TS-SPS §4.4.6). ship-go v0.7.0-sukramj.1 accepted both in some rounds; the
+// fork evaluates one at a time since v0.7.0-sukramj.2 (notes/upstream-findings.md, B4).
 //
 // "two_deliveries" is a provider that delivers on two goroutines, which the
 // pinned ones do not. "reactivated" is what the hub does itself: when the
 // trusted unit is removed, StartListening evaluates the records still
-// announced on its own goroutine (pairing/listener.go:93-103) while the
+// announced on its own goroutine (pairing/listener.go:95-105) while the
 // provider delivers the next one.
-func TestSPS_SimultaneousRequests(t *testing.T) {
+func TestATC_TC_SPS_PROC_006_SameInstant(t *testing.T) {
 	t.Parallel()
 	const rounds = 50
 	for _, tc := range []struct {
@@ -432,7 +431,7 @@ func TestSPS_SimultaneousRequests(t *testing.T) {
 				z.Stop()
 			}
 			if accepted > 0 || trusted > 0 {
-				finding(t, "both requests accepted in %d of %d rounds, both units trusted afterwards in %d", accepted, rounds, trusted)
+				t.Errorf("both requests accepted in %d of %d rounds, both units trusted afterwards in %d", accepted, rounds, trusted)
 			}
 		})
 	}
@@ -447,10 +446,9 @@ func TestSPS_SimultaneousRequests(t *testing.T) {
 // of the older state may then cancel the dial (hub/hub_mdns.go:124-144),
 // seen in 1 of 300 rounds. The box is announced first here.
 //
-// Not covered either: a box that dials before its request is accepted. The hub
-// then holds that attempt as "pending" although it trusts the box, because
-// hub/hub_pairing.go:547-622 does not approve a waiting handshake as
-// RegisterRemoteService does (:166-169).
+// "ours_box_dials_first" goes beyond the test case: the box waits in the hello
+// phase when its request is accepted. ship-go v0.7.0-sukramj.1 left it there
+// (notes/upstream-findings.md, B3).
 func TestATC_TC_SPS_TRUST_001_ConnectionAfterRequest(t *testing.T) {
 	t.Parallel()
 	t.Run("run1_listener_dials", func(t *testing.T) {
@@ -467,6 +465,15 @@ func TestATC_TC_SPS_TRUST_001_ConnectionAfterRequest(t *testing.T) {
 		z := eebustest.NewSpsRequester(t, l)
 		spsAccepted(t, l, z, "devZ", spsPort, l.Request(t, z))
 		z.Connect(l)
+		spsConnected(t, l, z)
+	})
+	t.Run("ours_box_dials_first", func(t *testing.T) {
+		t.Parallel()
+		l := eebustest.NewSpsListener(t)
+		z := eebustest.NewSpsRequester(t, l)
+		z.Connect(l)
+		eventually(t, shipWithin, "the box's connection attempt", func() bool { return l.Attempted(z) })
+		spsAccepted(t, l, z, "devZ", spsPort, l.Request(t, z))
 		spsConnected(t, l, z)
 	})
 }
