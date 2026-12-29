@@ -223,7 +223,7 @@ binary. The forks keep upstream's licence.
 
 | Module | Pin | Beyond the upstream tag |
 | --- | --- | --- |
-| spine-go | `SukramJ/spine-go` `v0.8.0-sukramj.1` | the deferral of early requests (§4) and the kept features (§5): `668005b f9663e2 e23ab85 3757d61 cf9c890` |
+| spine-go | `SukramJ/spine-go` `v0.8.0-sukramj.2` | the deferral of early requests (§4) and the kept features (§5): `668005b f9663e2 e23ab85 3757d61 cf9c890`; and two fixes of our own (§10) |
 | ship-go | `SukramJ/ship-go` `v0.7.0-sukramj.1` | a copy-on-write fix of an mDNS entry (§7) |
 | eebus-go | `SukramJ/eebus-go` `v0.8.0-sukramj.2` | four fixes (§8); not the change of evcc's fork, which the bridge's own limit reader replaces (§3) |
 
@@ -259,6 +259,26 @@ Upstream lines at v0.8.0:
 | spine-go: unfiltered notify data is shared with asynchronous handlers (`spine/function_data.go:59-63`, `spine/feature_local.go:839-856`) | the tests that hit it skip under `-race`; whether the bridge's side can hit it is **unverified** | enbility/spine-go#190 |
 | eebus-go: no `DataUpdateLimit` for a write without a value | the bridge re-reads the limit after such a write (`limitWatcher`) | not reported; the write itself was discussed in enbility/eebus-go#255 |
 | spine-go: the notify after a partial write drops the delete filter (`spine/feature_local.go:372-378`, `spine/function_data_cmd.go:46-53`) | the box reads a stated deactivation with its old duration, as with evcc | not reported |
+| spine-go: the incoming `specificationVersion` is not compared (`spine/device_remote.go`, `HandleSpineMesssage`) | malformed versions are answered, `TC_SPINE_COMP_006` | not reported |
+| spine-go: a partial notify or write without `cmd.function` is refused with error 7 (`spine/device_local.go`, `ProcessCmd`) | a box that leaves it out can't write a limit; whether one does is **unverified** | not reported |
+| spine-go: a detailed-discovery read that stays unanswered is not repeated (a TODO in `SetupRemoteDevice`) | the box stays unknown until the next connection | not reported |
+
+## 10. spine-go: incomplete discovery entries, errors for replies
+
+Measured on 2026-12-29 at `v0.8.0-sukramj.1` with a peer below SHIP
+(`internal/eebus/rawpeer_test.go`); fixed in `v0.8.0-sukramj.2`, not reported
+upstream (the owner's decision).
+
+- A discovery entry of a feature without a role, a type or a number panicked
+  in `unmarshalFeature` (`spine/device_remote.go`). Over SHIP the read pump
+  recovers and closes the connection (`ship-go: ws/websocket.go:183-203`,
+  read, not measured). Such an entry is ignored now, the rest is used.
+- A `reply` whose content failed a check was answered with an error result.
+  Our reading of the SPINE Protocol Specification V1.3.0, 5.2.4: for a reply
+  only the transmission is acknowledged. No error is sent now.
+
+`TestATC_TC_SPINE_COMP_003_UnknownElementsInDiscovery` and
+`TestATC_TC_SPINE_COMP_004_InvalidReply` (its second case) fail without them.
 
 ## Unverified
 

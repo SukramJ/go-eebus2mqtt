@@ -130,7 +130,7 @@ row of its LPC namesake in §1, read with these substitutions:
 | `ATC_LPP_COM_NT_CSUnlAuto_001` | HL-LPP §8.2.7 | yes | as the LPC row | cs + box |
 | `ATC_LPP_COM_PT_CSUnlAuto_002` | HL-LPP §8.2.7 | partly | as the LPC row, for production | `open`, as LPC |
 | `ATC_LPP_COM_PT_CSTransition1_001`, `1_002`, `2_001`, `3_001`, `3_002`, `4_001`, `5_001`, `6_001`, `6_002`, `7_001`, `8_001`, `8_002`, `9_001`, `10_001`, `10_002`, `11_001`, `11_002`, `12_001` | HL-LPP §8.2.8–§8.2.19 | yes | as the LPC rows | cs + box |
-| `ATC_LPP_INS1_PT_CSTransition1_001` | HL-LPP §8.3 | yes, as "never" | as the LPC row | `open`: whether the refusal without `PRODUCTION_NOMINAL_MAX` is one the id means |
+| `ATC_LPP_INS1_PT_CSTransition1_001` | HL-LPP §8.3 | yes, as "never" | as the LPC row | `not-applicable`, as LPC. The refusal without `PRODUCTION_NOMINAL_MAX` is no permitted reason, so the id does not mean it |
 | `ATC_LPP_INS2_PT_CSTransition1_001` | HL-LPP §8.4 | no — not a CEM | — | `not-applicable` |
 
 One LPP particularity the LPC tests do not have and the catalog cannot

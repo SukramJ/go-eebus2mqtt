@@ -105,7 +105,7 @@ ATC_LPP_COM_PT_CSTransition10_002	test	internal/cs:TestATC_LPP/ATC_LPP_COM_PT_CS
 ATC_LPP_COM_PT_CSTransition11_001	test	internal/cs:TestATC_LPP/ATC_LPP_COM_PT_CSTransition11_001	
 ATC_LPP_COM_PT_CSTransition11_002	test	internal/cs:TestATC_LPP/ATC_LPP_COM_PT_CSTransition11_002	
 ATC_LPP_COM_PT_CSTransition12_001	test	internal/cs:TestATC_LPP/ATC_LPP_COM_PT_CSTransition12_001	
-ATC_LPP_INS1_PT_CSTransition1_001	open		missing: whether the id means the refusal of an active limit without PRODUCTION_NOMINAL_MAX (the default); with it set the bridge refuses no valid limit for a reason of its own
+ATC_LPP_INS1_PT_CSTransition1_001	not-applicable		as LPC: the bridge refuses no valid limit for a reason the use case permits; its refusal without PRODUCTION_NOMINAL_MAX is not such a reason
 ATC_LPP_INS2_PT_CSTransition1_001	not-applicable		the id is for a system that is not on a CEM; the bridge is one
 ATC_MGCP_COM_PT_GCPPolling_001	test	internal/coordinator:TestATC_MGCP_GCP/ATC_MGCP_COM_PT_GCPPolling_001	
 ATC_MGCP_COM_PT_GCPNotification_001	test	internal/coordinator:TestATC_MGCP_GCP/ATC_MGCP_COM_PT_GCPNotification_001	
@@ -226,33 +226,34 @@ TC_SHIP_AMDATA_001	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:ship/hs_a
 TC_SHIP_AMDATA_002	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:ship/hs_access_test.go:AccessSuite.Test_TC_SHIP_AMDATA_002_DelayedAccessMethodsResponseCompletesHandshakeOnce	applies: the library sends its own request on entering data exchange
 TC_SHIP_AMDATA_003	open		missing: an upstream or own test with a delayed SPINE reply
 TC_SHIP_AMDATA_004	not-applicable		the pinned ship-go always sends its own access methods request, so the test case's condition is false for the bridge
-TC_SPINE_COMP_001	open		missing: a test at datagram level against NodeManagement
-TC_SPINE_COMP_002	open		missing: a read with a higher version that is answered
-TC_SPINE_COMP_003	open		missing: an assertion that nothing is sent
-TC_SPINE_COMP_004	open		missing: any test
-TC_SPINE_COMP_005	open		missing: a test over the bridge's discovery and use-case data
-TC_SPINE_COMP_006	open		missing: any test
-TC_SPINE_DATA_001	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.1:spine/msgcounter_property_test.go:TestProperty_MsgCounter_AlwaysAscending	seam: the sender's counter; the first test asserts non-decreasing only, the second one that a sent reply has the next counter
-TC_SPINE_DATA_001	also	github.com/SukramJ/spine-go@v0.8.0-sukramj.1:spine/send_test.go:TestSender_Reply_MsgCounter	part of the evidence of the library row
-TC_SPINE_DATA_002	open		missing: a test with a forward gap in a sequence
-TC_SPINE_DATA_003	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.1:spine/msgcounter_integration_test.go:MsgCounterIntegrationSuite.Test_DeviceReset_Detection_Gap	100…102, then 1: processed without error; that the counters after the reset count from there is not asserted
-TC_SPINE_DATA_004	open		missing: an assertion on the reference in a reply the library sends
-TC_SPINE_DATA_005	open		missing: the heartbeat notify of the test case
-TC_SPINE_DATA_006	open		missing: an assertion that nothing is sent
-TC_SPINE_DATA_007	open		missing: the "no result" part (a comment, not an assertion)
-TC_SPINE_DATA_008	open		missing: any test
-TC_SPINE_FC_001	open		missing: the wrong-destination case
-TC_SPINE_DDISC_001	open		missing: a test with a time bound
+TC_SPINE_COMP_001	test	internal/eebus:TestATC_TC_SPINE_COMP_001_UnknownFunction	error 6, the recommended number; the test case asks for any above 0
+TC_SPINE_COMP_002	test	internal/eebus:TestATC_TC_SPINE_COMP_002_HigherVersion	
+TC_SPINE_COMP_003	test	internal/eebus:TestATC_TC_SPINE_COMP_003_UnknownElementsInDiscovery	also without a role and without deviceInformation, which the listed content lacks; both need the fork's fix (fork-diff-facts §10)
+TC_SPINE_COMP_004	test	internal/eebus:TestATC_TC_SPINE_COMP_004_InvalidReply	the second case, a readable reply that fails a check, goes beyond the test case
+TC_SPINE_COMP_005	test	internal/eebus:TestATC_TC_SPINE_COMP_005_PublishedVersions	over the use cases the service registers, with and without the grid meter
+TC_SPINE_COMP_006	test	internal/eebus:TestATC_TC_SPINE_COMP_006_MalformedVersions	pins the outcome the test case tolerates with a warning: all seven are answered, the library compares no version
+TC_SPINE_DATA_001	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.2:spine/msgcounter_property_test.go:TestProperty_MsgCounter_AlwaysAscending	seam: the sender's counter; the first test asserts non-decreasing only, the second one that a sent reply has the next counter
+TC_SPINE_DATA_001	also	github.com/SukramJ/spine-go@v0.8.0-sukramj.2:spine/send_test.go:TestSender_Reply_MsgCounter	part of the evidence of the library row
+TC_SPINE_DATA_002	test	internal/eebus:TestATC_TC_SPINE_DATA_002_CounterGap	
+TC_SPINE_DATA_003	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.2:spine/msgcounter_integration_test.go:MsgCounterIntegrationSuite.Test_DeviceReset_Detection_Gap	100…102, then 1: processed without error; that the counters after the reset count from there is not asserted
+TC_SPINE_DATA_004	test	internal/eebus:TestATC_TC_SPINE_DATA_004_ReplyReference	
+TC_SPINE_DATA_005	test	internal/eebus:TestATC_TC_SPINE_DATA_005_NotifyAcknowledged	a partial discovery notify for entity 0; without cmd.function the library refuses it with error 7
+TC_SPINE_DATA_006	test	internal/eebus:TestATC_TC_SPINE_DATA_006_ResultNotAnswered	
+TC_SPINE_DATA_007	test	internal/eebus:TestATC_TC_SPINE_DATA_007_ReadNotAcknowledged	
+TC_SPINE_DATA_008	test	internal/eebus:TestATC_TC_SPINE_DATA_008_ResultForRead	silence; the library does not repeat the read, so the peer stays unknown
+TC_SPINE_FC_001	test	internal/eebus:TestATC_TC_SPINE_FC_001_UnknownDestination	
+TC_SPINE_DDISC_001	test	internal/eebus:TestATC_TC_SPINE_DDISC_001_BridgeReadsDiscovery	counted from the set-up of the remote device, not from the SHIP handshake
 TC_SPINE_DDISC_002	not-applicable		no such timer in the pinned spine-go (grep over spine/, *inferred*; ship-go and eebus-go were not searched), so the condition is false
-TC_SPINE_BIND_001	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.1:spine/binding_manager_test.go:BindingManagerSuite.Test_Bindings_RejectNodeManagement	id-tagged; error and no binding at the manager, which the binding data is built from
-TC_SPINE_BIND_002	open		missing: a test with a binding delete followed by a write
-TC_SPINE_SUBS_001	open		missing: NodeManagement as the server feature
-TC_SPINE_SUBS_002	open		missing: the second delete
-TC_SPINE_ENTITY_002	open		missing: a reconnect test with changed entity addresses
-TC_SPINE_RTS_001	open		missing: the scenario after discovery (binding, subscription, heartbeat)
-TC_SPINE_RTS_002	open		missing: the scenario after discovery (binding, subscription, heartbeat)
+TC_SPINE_BIND_001	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.2:spine/binding_manager_test.go:BindingManagerSuite.Test_Bindings_RejectNodeManagement	id-tagged; error and no binding at the manager, which the binding data is built from
+TC_SPINE_BIND_002	test	internal/eebus:TestATC_TC_SPINE_BIND_002_WriteAfterUnbind	also that the state and the effective limit stay
+TC_SPINE_SUBS_001	test	internal/eebus:TestATC_TC_SPINE_SUBS_001_NodeManagement	compared with the device part, or the bridge's own subscription would match
+TC_SPINE_SUBS_002	open		missing: a reading of step 3. The peer's entry is gone after the deletes; the bridge's own subscription to the peer's NodeManagement stays listed and matches the pattern of the test case, which leaves the device out
+TC_SPINE_SUBS_002	also	internal/eebus:TestATC_TC_SPINE_SUBS_002_DeletedTwice	both deletes and the entry of the peer
+TC_SPINE_ENTITY_002	test	internal/eebus:TestATC_TC_SPINE_ENTITY_002_ShiftedGuard	the SPINE half: the reconnect within 300 s is not in the test
+TC_SPINE_RTS_001	test	internal/eebus:TestATC_TC_SPINE_RTS_001_KnownClientType	
+TC_SPINE_RTS_002	test	internal/eebus:TestATC_TC_SPINE_RTS_002_UnknownClientType	
 TC_SPINE_RTS_003	test	internal/eebus:TestATC_TC_SPINE_RTS_003_HeartbeatOnlyAtBindingEntity	
-TC_SPINE_RTS_004	open		missing: a raw write with an unknown element
+TC_SPINE_RTS_004	test	internal/eebus:TestATC_TC_SPINE_RTS_004_UnknownElementInWrite	inside the entry and beside it, as the test case does not say where
 TC_SPINE_RTS_005	test	internal/eebus:TestATC_TC_SPINE_RTS_005_PartialWriteWithoutScale	
 TC_SPS_TXT_002	open		missing: a test from a reordered TXT array
 TC_SPS_TXT_003	open		missing: all keys at the receiving path, which has its own list (mdns/mdns.go:992-998)

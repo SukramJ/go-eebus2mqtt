@@ -30,7 +30,7 @@ require (
 	golang.org/x/sys v0.51.0 // indirect
 )
 
-replace github.com/enbility/spine-go => github.com/SukramJ/spine-go v0.8.0-sukramj.1
+replace github.com/enbility/spine-go => github.com/SukramJ/spine-go v0.8.0-sukramj.2
 
 replace github.com/enbility/ship-go => github.com/SukramJ/ship-go v0.7.0-sukramj.1
 

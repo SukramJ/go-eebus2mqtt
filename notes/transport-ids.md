@@ -28,7 +28,7 @@ lines of `go.mod`. Short names used in the evidence columns:
 | Short | Module in the catalog's evidence form |
 | --- | --- |
 | `ship` | `github.com/SukramJ/ship-go@v0.7.0-sukramj.1` (import path `github.com/enbility/ship-go`) |
-| `spine` | `github.com/SukramJ/spine-go@v0.8.0-sukramj.1` (import path `github.com/enbility/spine-go`) |
+| `spine` | `github.com/SukramJ/spine-go@v0.8.0-sukramj.2` (import path `github.com/enbility/spine-go`) |
 | `eebus` | `github.com/SukramJ/eebus-go@v0.8.0-sukramj.2` |
 
 Go 1.27.5, host with 5 CPUs. Every statement is **measured** (read in the
@@ -146,36 +146,36 @@ paths are relative to `spine`, package directory `spine/`.
 
 | id | Actor | Summary (ours) | Class | Evidence | Note |
 | --- | --- | --- | --- | --- | --- |
-| TC_SPINE_COMP_001 | Any | a read of an unknown function is answered with an error result | open | partial: `spine/feature_local_unknown_function_test.go:15` `TestFeatureLocal_UnknownFunction_ErrorCode6`, `:68` | missing: a test at datagram level against NodeManagement; the tests assert error 6 at a feature |
-| TC_SPINE_COMP_002 | Any | a higher minor specification version in the header is accepted | open | partial: `spine/rts_forward_compat_test.go:69` (its fixture carries such a version) | missing: a read with a higher version that is answered. No version check was found in `spine/device_local.go`, `device_remote.go` (grep; *inferred* tolerant) |
-| TC_SPINE_COMP_003 | Any, if the DUT reads detailed discovery | unknown elements in a discovery reply are ignored, no result is sent | open | partial: as COMP_002 | missing: an assertion that nothing is sent. The condition holds: `spine/device_local.go:145` |
-| TC_SPINE_COMP_004 | Any, same condition | an invalid reply is not answered with an error | open | — | missing: any test; none found |
-| TC_SPINE_COMP_005 | Any | every version string the DUT publishes has the three-part form; use cases carry a sub-revision | open | — | missing: a test over the bridge's discovery and use-case data. Feasible as an observation through `TestPipe_Discovers`' harness, but no line of ours produces the strings (`spine/const.go:5`, eebus-go use cases), so it has no bite and is not proposed as `new` |
-| TC_SPINE_COMP_006 | Any | malformed version strings in the header are rejected or tolerated | open | — | missing: any test; behaviour *inferred* tolerant (as COMP_002) |
+| TC_SPINE_COMP_001 | Any | a read of an unknown function is answered with an error result | test | `internal/eebus`: `TestATC_TC_SPINE_COMP_001_UnknownFunction` | error 6, the recommended number; the test case asks for any above 0 |
+| TC_SPINE_COMP_002 | Any | a higher minor specification version in the header is accepted | test | `internal/eebus`: `TestATC_TC_SPINE_COMP_002_HigherVersion` | §7.4 |
+| TC_SPINE_COMP_003 | Any, if the DUT reads detailed discovery | unknown elements in a discovery reply are ignored, no result is sent | test | `internal/eebus`: `TestATC_TC_SPINE_COMP_003_UnknownElementsInDiscovery` | also without a role and without deviceInformation, which the listed content lacks; both need the fork's fix (fork-diff-facts §10) |
+| TC_SPINE_COMP_004 | Any, same condition | an invalid reply is not answered with an error | test | `internal/eebus`: `TestATC_TC_SPINE_COMP_004_InvalidReply` | the second case, a readable reply that fails a check, goes beyond the test case |
+| TC_SPINE_COMP_005 | Any | every version string the DUT publishes has the three-part form; use cases carry a sub-revision | test | `internal/eebus`: `TestATC_TC_SPINE_COMP_005_PublishedVersions` | over the use cases the service registers, with and without the grid meter |
+| TC_SPINE_COMP_006 | Any | malformed version strings in the header are rejected or tolerated | test | `internal/eebus`: `TestATC_TC_SPINE_COMP_006_MalformedVersions` | pins the outcome the test case tolerates with a warning: all seven are answered, the library compares no version |
 | TC_SPINE_DATA_001 | Any | message counters of consecutive messages ascend | library | `spine/msgcounter_property_test.go:16` `TestProperty_MsgCounter_AlwaysAscending`; `spine/send_test.go:72` `TestSender_Reply_MsgCounter` | seam: the sender's counter; the first test asserts non-decreasing only, the second one that a sent reply has the next counter |
-| TC_SPINE_DATA_002 | Any | skipped counters of the peer are accepted | open | partial: `spine/msgcounter_integration_test.go:70` `MsgCounterIntegrationSuite.Test_IncomingMsgCounter_Extraction` | missing: a test with a forward gap in a sequence |
+| TC_SPINE_DATA_002 | Any | skipped counters of the peer are accepted | test | `internal/eebus`: `TestATC_TC_SPINE_DATA_002_CounterGap` | §7.4 |
 | TC_SPINE_DATA_003 | Any | a counter reset of the peer is accepted | library | `spine/msgcounter_integration_test.go:132` `MsgCounterIntegrationSuite.Test_DeviceReset_Detection_Gap` | 100…102, then 1: processed without error; that the counters after the reset count from there is not asserted |
-| TC_SPINE_DATA_004 | Any | a reply references the counter of its request | open | partial: `MsgCounterIntegrationSuite.Test_MsgCounterReference_Correlation` (`:191`) — the incoming direction | missing: an assertion on the reference in a reply the library sends |
-| TC_SPINE_DATA_005 | Any, if the DUT subscribes | a notify that asks for an acknowledgement gets a positive result | open | partial: `spine/nodemanagement_detaileddiscovery_test.go:384` `NodeManagementSuite.TestDetailedDiscovery_RecvFullNotifyWithoutChange`, `:420` | missing: the heartbeat notify of the test case; the id-tagged upstream tests use a discovery notify |
-| TC_SPINE_DATA_006 | Any | a result is not answered | open | partial: `spine/feature_local_test.go:549` `LocalFeatureTestSuite.Test_Result` | missing: an assertion that nothing is sent |
-| TC_SPINE_DATA_007 | Any | a read that asks for an acknowledgement gets the reply and no extra result | open | partial: `NodeManagementSuite.TestDetailedDiscovery_SendReplyWithAcknowledge` (`:236`) | missing: the "no result" part (a comment, not an assertion) |
-| TC_SPINE_DATA_008 | Any, if the DUT reads detailed discovery | a result in answer to the DUT's read: silence or disconnect | open | — | missing: any test; none found |
-| TC_SPINE_FC_001 | Any | a NodeManagement call to a destination that is not the NodeManagement feature is refused | open | partial: `NodeManagementSuite.TestSubscriptionRequestCall_InvalidAddress` (`:357`) — a wrong client device, another case | missing: the wrong-destination case |
-| TC_SPINE_DDISC_001 | Any, if the DUT reads detailed discovery | the DUT reads the peer's detailed discovery in time | open | — | missing: a test with a time bound. `spine/device_local.go:145` sends the read when the remote device is set up |
+| TC_SPINE_DATA_004 | Any | a reply references the counter of its request | test | `internal/eebus`: `TestATC_TC_SPINE_DATA_004_ReplyReference` | §7.4 |
+| TC_SPINE_DATA_005 | Any, if the DUT subscribes | a notify that asks for an acknowledgement gets a positive result | test | `internal/eebus`: `TestATC_TC_SPINE_DATA_005_NotifyAcknowledged` | a partial discovery notify for entity 0; without cmd.function the library refuses it with error 7 |
+| TC_SPINE_DATA_006 | Any | a result is not answered | test | `internal/eebus`: `TestATC_TC_SPINE_DATA_006_ResultNotAnswered` | §7.4 |
+| TC_SPINE_DATA_007 | Any | a read that asks for an acknowledgement gets the reply and no extra result | test | `internal/eebus`: `TestATC_TC_SPINE_DATA_007_ReadNotAcknowledged` | §7.4 |
+| TC_SPINE_DATA_008 | Any, if the DUT reads detailed discovery | a result in answer to the DUT's read: silence or disconnect | test | `internal/eebus`: `TestATC_TC_SPINE_DATA_008_ResultForRead` | silence; the library does not repeat the read, so the peer stays unknown |
+| TC_SPINE_FC_001 | Any | a NodeManagement call to a destination that is not the NodeManagement feature is refused | test | `internal/eebus`: `TestATC_TC_SPINE_FC_001_UnknownDestination` | §7.4 |
+| TC_SPINE_DDISC_001 | Any, if the DUT reads detailed discovery | the DUT reads the peer's detailed discovery in time | test | `internal/eebus`: `TestATC_TC_SPINE_DDISC_001_BridgeReadsDiscovery` | counted from the set-up of the remote device, not from the SHIP handshake |
 | TC_SPINE_DDISC_002 | Any, if the DUT implements the initial timeout | disconnect or retry when the peer stays silent | not-applicable | — | no such timer in the pinned spine-go (grep over `spine/`, *inferred*; ship-go and eebus-go were not searched), so the condition is false |
 | TC_SPINE_BIND_001 | Any | a binding to NodeManagement is refused and not listed | library | `spine/binding_manager_test.go:293` `BindingManagerSuite.Test_Bindings_RejectNodeManagement` | id-tagged; error and no binding at the manager, which the binding data is built from |
-| TC_SPINE_BIND_002 | CS | after the binding is deleted a limit write is refused, no entry left | open | — | missing: a test with a binding delete followed by a write. `eebustest.Box` has no unbind; with one, this is a candidate for an own test (the refusal is the library's, the effect on the §14a state is ours) |
-| TC_SPINE_SUBS_001 | Any | a subscription to NodeManagement is accepted and listed | open | partial: `spine/nodemanagement_subscription_test.go:15` `TestNodemanagement_SubscriptionCalls` | missing: NodeManagement as the server feature; the test subscribes to another feature |
-| TC_SPINE_SUBS_002 | Any | deleting it twice leaves no entry | open | partial: as SUBS_001 (one delete, then an empty list) | missing: the second delete |
+| TC_SPINE_BIND_002 | CS | after the binding is deleted a limit write is refused, no entry left | test | `internal/eebus`: `TestATC_TC_SPINE_BIND_002_WriteAfterUnbind` | also that the state and the effective limit stay |
+| TC_SPINE_SUBS_001 | Any | a subscription to NodeManagement is accepted and listed | test | `internal/eebus`: `TestATC_TC_SPINE_SUBS_001_NodeManagement` | compared with the device part, or the bridge's own subscription would match |
+| TC_SPINE_SUBS_002 | Any | deleting it twice leaves no entry | open | partial: `internal/eebus`: `TestATC_TC_SPINE_SUBS_002_DeletedTwice` | missing: a reading of step 3. The peer's entry is gone after the deletes; the bridge's own subscription to the peer's NodeManagement stays listed and matches the pattern of the test case, which leaves the device out |
 | TC_SPINE_ENTITY_001 | EG | — | not-applicable | — | DUT actor Energy Guard; the bridge is the Controllable System (§3) |
-| TC_SPINE_ENTITY_002 | CS | after a reconnect with a shifted guard entity the CS subscribes again in time | open | — | missing: a reconnect test with changed entity addresses; not cheap with the present fake box |
+| TC_SPINE_ENTITY_002 | CS | after a reconnect with a shifted guard entity the CS subscribes again in time | test | `internal/eebus`: `TestATC_TC_SPINE_ENTITY_002_ShiftedGuard` | the SPINE half: the reconnect within 300 s is not in the test |
 | TC_SPINE_RTC_001 | EG | — | not-applicable | — | DUT actor Energy Guard (§3) |
 | TC_SPINE_RTC_002 | EG | — | not-applicable | — | DUT actor Energy Guard (§3) |
 | TC_SPINE_RTC_003 | EG | — | not-applicable | — | DUT actor Energy Guard (§3); `eebus: usecases/usecase/events_test.go:69` is the EG side |
-| TC_SPINE_RTS_001 | CS | a known but unexpected client feature type at the guard does not stop commissioning | open | partial: `spine/rts_forward_compat_test.go:49` `RTSSuite.TestRTS001_DiscoveryReply_ArbitraryKnownClientType` | missing: the scenario after discovery (binding, subscription, heartbeat); the test asserts the discovery reply is taken |
-| TC_SPINE_RTS_002 | CS | an unknown future feature type likewise | open | partial: `spine/rts_forward_compat_test.go:69` `RTSSuite.TestRTS002_DiscoveryReply_UnknownFutureClientType` | missing: as RTS_001 |
+| TC_SPINE_RTS_001 | CS | a known but unexpected client feature type at the guard does not stop commissioning | test | `internal/eebus`: `TestATC_TC_SPINE_RTS_001_KnownClientType` | §7.4 |
+| TC_SPINE_RTS_002 | CS | an unknown future feature type likewise | test | `internal/eebus`: `TestATC_TC_SPINE_RTS_002_UnknownClientType` | §7.4 |
 | TC_SPINE_RTS_003 | CS | with two guard entities the CS subscribes to the heartbeat of the one that bound only | test | `internal/eebus`: `TestATC_TC_SPINE_RTS_003_HeartbeatOnlyAtBindingEntity` | covers the subscription at the binding entity and none at the other, checked once instead of over the window; the name lacks the id (§7.4) |
-| TC_SPINE_RTS_004 | CS | an unknown element in a limit write is ignored and the write acknowledged | open | — | missing: a raw write with an unknown element; `eebustest.Box` writes typed data only |
+| TC_SPINE_RTS_004 | CS | an unknown element in a limit write is ignored and the write acknowledged | test | `internal/eebus`: `TestATC_TC_SPINE_RTS_004_UnknownElementInWrite` | inside the entry and beside it, as the test case does not say where |
 | TC_SPINE_RTS_005 | CS | a partial limit write without a scale is taken with the stored scale | test | `internal/eebus`: `TestATC_TC_SPINE_RTS_005_PartialWriteWithoutScale` | §7.1 |
 
 ## 6. TS-SPS V1.0.0 — 40 ids
