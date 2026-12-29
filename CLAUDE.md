@@ -114,7 +114,7 @@ is Fable's. CPU-bound fan-out is sized from the host and pinned
 
 ```
 cmd/eebus2mqtt/        daemon entry point (main.go)
-notes/                 fact notes: specifications, forks, test ids
+notes/                 fact notes: specifications, forks, test ids; rehearsal protocol
 spec/                  EEBus specifications — local only, git-ignored, never published
 .claude/agents/        impl, guard, sweep, hunt (adapted from go-mtec2mqtt)
 docs/                  evcc.md, grid-meter.md, commissioning.md, rehearsal.md, state-machine.md, provenance.md

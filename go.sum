@@ -1,7 +1,7 @@
 github.com/SukramJ/eebus-go v0.8.0-sukramj.2 h1:m6M71KLvujMha6a/8GnS8omwzVK066Ue7l4IyJwc5r0=
 github.com/SukramJ/eebus-go v0.8.0-sukramj.2/go.mod h1:NbQFabIQCS6ZuvssFN6IPR4nJnOeCsxbH926IHqwn8g=
-github.com/SukramJ/go-bridgeui v0.7.1 h1:V6FM8YAPQQ+Y1f+So6CB60aXspkBFdhyMYTn6rm2DGs=
-github.com/SukramJ/go-bridgeui v0.7.1/go.mod h1:bz2sZBs7mannDbTXXcvbgkQVDbn2JsVfRIGVNLP4qCE=
+github.com/SukramJ/go-bridgeui v0.7.2 h1:ZN9ENj2okxpkAu0SYQpItnMqrMltVjLv84xVWzEGFQQ=
+github.com/SukramJ/go-bridgeui v0.7.2/go.mod h1:bz2sZBs7mannDbTXXcvbgkQVDbn2JsVfRIGVNLP4qCE=
 github.com/SukramJ/ship-go v0.7.0-sukramj.1 h1:GrUyiIphrqmTwfcD0SvE/9gGiBckDVfg0mljUQkS/2A=
 github.com/SukramJ/ship-go v0.7.0-sukramj.1/go.mod h1:XEgnaOvLk9eSzP5z36ib9OLzCyUE1HPW0UiAgQ1ssMQ=
 github.com/SukramJ/spine-go v0.8.0-sukramj.1 h1:hETCWV5xrqyj49Ba7N828xKQeFGy6spH1fWq+zL4EAY=

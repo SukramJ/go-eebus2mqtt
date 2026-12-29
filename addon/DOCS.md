@@ -63,7 +63,7 @@ What to check on the day the installer comes is in [commissioning.md](https://gi
 | `contractual_consumption_nominal_max` | **required** | Maximum power of your grid connection in W. |
 | `failsafe_consumption_active_power_limit` | **required** | Consumption limit in W without a connection to the box. The box may overwrite it. |
 | `production_nominal_max` | none | Installed power of your solar panels in W. Without it feed-in limits are refused. |
-| `failsafe_production_active_power_limit` | none | Feed-in limit in W without a connection to the box. The box may overwrite it. |
+| `failsafe_production_active_power_limit` | `production_nominal_max` | Feed-in limit in W without a connection to the box. The box may overwrite it. |
 | `failsafe_duration_minimum_hours` | `2` | How long the failsafe limit holds at least, 2 to 24 hours. The box may overwrite it. |
 | `failsafe_exit_after_duration` | `false` | `false`: the failsafe limit holds until the box is back. `true`: it ends after the time above. |
 | `heartbeat_timeout_seconds` | `4` | Within how many seconds the add-on promises the box its next sign of life. Leave it at the default. |

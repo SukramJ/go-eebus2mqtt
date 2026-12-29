@@ -20,3 +20,5 @@ internal/trace/testdata/trace.golden.jsonl	-	expected lines of the trace, compar
 internal/eebus/testdata/spine/	spine-go	JSON has no comments: SPINE messages of its spine/testdata; spinefix_test.go names them
 internal/web/i18n/*.json	-	JSON has no comments: the texts of the pairing page
 test/e2e/controlbox/package-lock.json	-	written by npm
+addon/*.svg	-	a drawing of this project; its comment says who drew it and how it is rendered
+addon/*.png	-	rendered from the drawing beside it

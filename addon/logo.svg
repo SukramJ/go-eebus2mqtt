@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT
+     Copyright (C) 2026 The go-eebus2mqtt Authors.
+
+     The add-on logo: the icon and the name. The wordmark is a system
+     sans-serif at render time (Helvetica Neue on macOS).
+     Render: rsvg-convert -w 500 -h 140 addon/logo.svg -o addon/logo.png -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 140" width="500" height="140">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a72b5"/>
+      <stop offset="1" stop-color="#143f73"/>
+    </linearGradient>
+  </defs>
+  <rect width="500" height="140" rx="28" fill="url(#bg)"/>
+  <g transform="translate(10 10) scale(0.46875)">
+    <!-- the grid: a transmission tower -->
+    <g stroke="#ffffff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" fill="none">
+      <path d="M72 44 L44 212 M72 44 L100 212"/>
+      <path d="M32 84h80 M38 118h68"/>
+      <path d="M57 134 L94 176 M87 134 L50 176" stroke-width="9"/>
+    </g>
+    <!-- the line to the home -->
+    <path d="M112 84 Q142 104 172 100" stroke="#ffffff" stroke-width="8" stroke-linecap="round" fill="none"/>
+    <!-- the home -->
+    <path d="M122 148 L176 100 L230 148" stroke="#ffffff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path d="M138 146 L176 112 L214 146 V212 H138 Z" fill="#ffffff" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/>
+    <!-- its power -->
+    <path d="M182 138 L160 176 H174 L169 204 L193 164 H179 Z" fill="#f5a300"/>
+  </g>
+  <text x="140" y="78" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="46" font-weight="700" fill="#ffffff">go-eebus2mqtt</text>
+  <text x="142" y="110" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" fill="#ffffff" fill-opacity="0.85">§14a EnWG · eeBUS · MQTT · evcc</text>
+</svg>

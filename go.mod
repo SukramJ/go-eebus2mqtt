@@ -3,7 +3,7 @@ module github.com/SukramJ/go-eebus2mqtt
 go 1.27.5
 
 require (
-	github.com/SukramJ/go-bridgeui v0.7.1
+	github.com/SukramJ/go-bridgeui v0.7.2
 	github.com/enbility/eebus-go v0.8.0
 	github.com/enbility/ship-go v0.7.0
 	github.com/enbility/spine-go v0.8.0

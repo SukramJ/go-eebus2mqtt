@@ -37,7 +37,7 @@ body:
       required: true
     attributes:
       label: go-eebus2mqtt-Version
-      placeholder: 0.1.1
+      placeholder: 0.1.2
   - type: textarea
     id: raw_log
     attributes:

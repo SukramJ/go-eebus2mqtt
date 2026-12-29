@@ -1,3 +1,24 @@
+# Version 0.1.2 (2026-12-29)
+
+## Added
+
+- The add-on's configuration page names every option in English and German,
+  with its unit; the add-on has an icon and a logo.
+- `notes/rehearsal-protocol.md`: the rehearsal on Home Assistant OS with a
+  simulated control box on a second computer.
+
+## Changed
+
+- Without `FAILSAFE_PRODUCTION_ACTIVE_POWER_LIMIT` the failsafe feed-in limit is
+  `PRODUCTION_NOMINAL_MAX`. Until now the control box read 0 W, although the
+  bridge limited nothing. evcc still gets 100 %, no curtailment.
+
+## Fixed
+
+- An open dashboard stayed on its old values after a restart of the add-on and
+  still said "Connected" (go-bridgeui v0.7.2). It now connects again within
+  seconds.
+
 # Version 0.1.1 (2026-12-24)
 
 ## Changed

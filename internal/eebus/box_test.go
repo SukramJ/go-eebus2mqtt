@@ -237,6 +237,21 @@ func testPresets(t *testing.T, k cs.Kind, preset float64) {
 	}
 }
 
+// Without a configured failsafe feed-in limit the box reads the nominal maximum
+// production, the limit the bridge then applies in init and failsafe.
+// Bite: leave the preset nil in NewController; the box reads the library's 0 W.
+func TestBox_FailsafeProductionDefaultsToNominalMax(t *testing.T) {
+	r := newRig(t, rigOptions{noBeat: true})
+	eventually(t, 3*time.Second, "box reads the nominal maximum as failsafe limit", func() bool {
+		v, err := r.box.ReadFailsafeLimit(cs.LPP)
+		return err == nil && v == productionNominalMax
+	})
+	st := r.ctl.Status(cs.LPP)
+	if st.State != cs.Init || !st.Effective.Active || st.Effective.Value != productionNominalMax {
+		t.Fatalf("state %s effective %+v, want init at %v W", st.State, st.Effective, productionNominalMax)
+	}
+}
+
 // A box with one GridGuard entity gets the heartbeat subscription within
 // 10 s. Source: evcc: server/eebus/test/gridguard_test.go:14-53; GridGuard
 // and CEM are the accepted entity types (eebus-go:

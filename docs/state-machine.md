@@ -22,8 +22,9 @@ requirement or test id in a row is where to look there.
 | `unlimited_autonomous` | none |
 
 A test limit applies in every state, but only while it is stricter than what is
-in force. For LPP without a failsafe feed-in limit, `init` and `failsafe`
-limit nothing.
+in force. Without a configured failsafe feed-in limit it is
+`PRODUCTION_NOMINAL_MAX`; without that too, `init` and `failsafe` limit no
+feed-in.
 
 ## Transitions
 

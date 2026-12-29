@@ -25,7 +25,7 @@ changes. evcc reads every value with `jq: .val`.
 
 | Bridge condition | `maxconsumptionpower` | `curtailedpercent` | `limit` |
 | --- | --- | --- | --- |
-| start (`init`), `failsafe` | failsafe consumption limit | failsafe feed-in limit, `100` without one | `true` |
+| start (`init`), `failsafe` | failsafe consumption limit | failsafe feed-in limit; `100` if none is configured | `true` |
 | `limited` | the box's limit | the box's feed-in limit as a share, at most `100` | `true` |
 | unlimited | `0` | `100` | `false` |
 | test limit (`set/<own SKI>/cs/test_limit` for consumption, `…/cs/test_limit_lpp` for feed-in, W, `0` clears, expires after `TEST_LIMIT_TTL`) | the stricter of both | the stricter of both | `true` with a consumption test limit |
