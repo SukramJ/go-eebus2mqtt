@@ -17,6 +17,7 @@ internal/eebus/rig_test.go	spine-go	states what the library this module runs on 
 internal/eebus/service_test.go	spine-go	holds the version go.mod pins
 internal/eebus/ship_conformance_test.go	eebus-go	states what the library this module runs on does, with its line; no code of it
 internal/eebus/ship_test.go	evcc	says which test of evcc is skipped for the same reason; the test is written here
+internal/eebus/spine_conformance_test.go	spine-go	states what the library this module runs on does; no code of it
 internal/evcc/docs_test.go	evcc	evcc is the reader of the topics these tests check; no case or value of its own
 internal/evcc/evcc_test.go	evcc	evcc is the reader of the topics these tests check; no case or value of its own
 internal/hass/discovery_test.go	evcc	names the package internal/evcc of this module
