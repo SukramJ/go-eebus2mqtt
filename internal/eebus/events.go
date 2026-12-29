@@ -68,6 +68,25 @@ func (c *Controller) onEvent(ski string, _ spineapi.DeviceRemoteInterface, _ spi
 	c.notify()
 }
 
+// overtakeWait bounds the wait in settle. Our choice: far above the delay of a
+// goroutine, far below the library's 10 s write timeout.
+const overtakeWait = 200 * time.Millisecond
+
+// settle waits until ready holds, at most overtakeWait. The library hands every
+// event to a goroutine of its own (spine-go: spine/events.go, Publish), so a
+// write can reach us before the heartbeat or the limit the box sent, and we
+// acknowledged, ahead of it. Without the wait it was refused.
+func (c *Controller) settle(ready func() bool) {
+	deadline := time.Now().Add(overtakeWait)
+	for !ready() && time.Now().Before(deadline) {
+		select {
+		case <-c.done:
+			return
+		case <-time.After(2 * time.Millisecond):
+		}
+	}
+}
+
 func (c *Controller) pendingLimits(k cs.Kind) map[model.MsgCounterType]ucapi.LoadLimit {
 	if k == cs.LPP {
 		return c.lpp.PendingProductionLimits()
@@ -92,6 +111,7 @@ func (c *Controller) approveLimits(k cs.Kind, ski string) {
 	pending := c.pendingLimits(k)
 	for _, counter := range slices.Sorted(maps.Keys(pending)) {
 		l := c.pendingOf(k, ski, counter, pending[counter])
+		c.settle(func() bool { return c.m.AcceptsLimit(k, c.now()) })
 
 		c.stateMu.Lock()
 		// a concurrent event may have answered it already
@@ -188,6 +208,7 @@ func (c *Controller) approveConfigs(
 ) {
 	for _, counter := range slices.Sorted(maps.Keys(pending)) {
 		w := configWrite(pending[counter])
+		c.settle(func() bool { return c.m.AcceptsConfig(w, c.now()) })
 		now := c.now()
 		st := c.m.Status(k, now)
 		v := c.m.ApproveConfig(w, now)

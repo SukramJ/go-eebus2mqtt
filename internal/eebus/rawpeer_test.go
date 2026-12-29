@@ -446,10 +446,27 @@ func (p *rawPeer) writeLimit(r *rig, extra, entry, beside obj) uint64 {
 	})
 }
 
-// commission is the set-up the specification's scenario needs (V1.1.0, 2.2):
-// bindings and subscriptions in both directions, a heartbeat and an active
-// limit, all acknowledged. It returns the id of the consumption limit.
-func (p *rawPeer) commission(r *rig, watts float64) int {
+// writeDuration is a partial write of the failsafe duration minimum.
+func (p *rawPeer) writeDuration(r *rig, d string) uint64 {
+	p.t.Helper()
+	server := p.server(r, model.FeatureTypeTypeDeviceConfiguration)
+	const describe, fn = "deviceConfigurationKeyValueDescriptionListData", "deviceConfigurationKeyValueListData"
+	data, _ := p.reply(p.send("read", p.guard(), server, nil, obj{describe: obj{}}), describe).cmd[describe].(obj)
+	list, _ := data["deviceConfigurationKeyValueDescriptionData"].([]any)
+	for _, e := range list {
+		if m, _ := e.(obj); m["keyName"] == "failsafeDurationMinimum" {
+			return p.send("write", p.guard(), server, obj{"ackRequest": true}, obj{
+				"function": fn, "filter": []obj{{"cmdControl": obj{"partial": obj{}}}},
+				fn: obj{"deviceConfigurationKeyValueData": []obj{{"keyId": m["keyId"], "value": obj{"duration": d}}}},
+			})
+		}
+	}
+	p.t.Fatalf("no failsafe duration minimum in %v", data)
+	return 0
+}
+
+// connect sets the bindings and subscriptions up in both directions.
+func (p *rawPeer) connect(r *rig) {
 	p.t.Helper()
 	p.discovered(r)
 	for _, typ := range []model.FeatureTypeType{model.FeatureTypeTypeLoadControl, model.FeatureTypeTypeDeviceConfiguration} {
@@ -469,8 +486,11 @@ func (p *rawPeer) commission(r *rig, watts float64) int {
 		defer p.mu.Unlock()
 		return p.diagnosisTo != nil
 	})
-	p.result("heartbeat", p.heartbeat(nil), 0)
+}
 
+// consumptionLimit reads the id of the consumption limit.
+func (p *rawPeer) consumptionLimit(r *rig) int {
+	p.t.Helper()
 	const fn = "loadControlLimitDescriptionListData"
 	d := p.reply(p.send("read", p.guard(), p.server(r, model.FeatureTypeTypeLoadControl), nil, obj{fn: obj{}}), fn)
 	id := -1
@@ -486,6 +506,17 @@ func (p *rawPeer) commission(r *rig, watts float64) int {
 	if id < 0 {
 		p.t.Fatalf("no consumption limit in %v", d.cmd)
 	}
+	return id
+}
+
+// commission is the set-up the specification's scenario needs (V1.1.0, 2.2):
+// bindings and subscriptions in both directions, a heartbeat and an active
+// limit, all acknowledged. It returns the id of the consumption limit.
+func (p *rawPeer) commission(r *rig, watts float64) int {
+	p.t.Helper()
+	p.connect(r)
+	p.result("heartbeat", p.heartbeat(nil), 0)
+	id := p.consumptionLimit(r)
 	p.result("limit write", p.writeLimit(r, nil, obj{
 		"limitId": id, "isLimitActive": true, "value": obj{"number": watts, "scale": 0},
 	}, nil), 0)

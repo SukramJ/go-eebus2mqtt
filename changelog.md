@@ -6,6 +6,9 @@
   one of the entries could be lost although it had been acknowledged; a box
   could so miss the bridge's heartbeat or its values. All earlier versions are
   affected (spine-go v0.8.0-sukramj.3).
+- A limit sent right after a heartbeat, or failsafe values right after a limit,
+  could be refused when the bridge processed them in the wrong order. It now
+  waits up to 200 ms before it refuses for that reason.
 
 # Version 0.1.3 (2026-12-29)
 
