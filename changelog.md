@@ -1,3 +1,25 @@
+# Version 0.1.3 (2026-12-29)
+
+## Added
+
+- `docs/evcc-control.md`: what evcc needs to act on a limit with a wallbox and
+  an inverter, tried with evcc 0.321.1 and a real inverter.
+- 42 more test cases of the EEBus test specifications for SHIP, SPINE and the
+  Pairing Service are bound to tests; 7 of these three documents stay open
+  (`notes/transport-ids.md`).
+- `notes/upstream-findings.md` collects faults found in the eeBUS libraries.
+
+## Fixed
+
+- Pairing with the QR code: a control box that connected before its pairing
+  request was accepted was trusted but never connected, and of two requests at
+  the same instant both could be accepted (ship-go v0.7.0-sukramj.2).
+- A control box that describes one of its features without a role, a type or a
+  number no longer ends the connection, and an incomplete reply of a box is no
+  longer answered with an error (spine-go v0.8.0-sukramj.2).
+- The dashboard names the states of the limits in words that fit their tiles
+  (go-bridgeui v0.8.0).
+
 # Version 0.1.2 (2026-12-29)
 
 ## Added

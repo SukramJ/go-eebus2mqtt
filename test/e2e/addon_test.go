@@ -123,6 +123,14 @@ func addonEnv(t *testing.T) string {
 		t.Fatal(err)
 	}
 	port := strconv.Itoa(m.IngressPort)
+	// The base image has to be the one of Docker's own architecture.
+	arch, err := exec.Command("docker", "version", "--format={{.Server.Arch}}").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(arch)) == "arm64" {
+		t.Setenv("ADDON_ARCH", "aarch64")
+	}
 	t.Setenv("ADDON_OPTIONS", string(options))
 	t.Setenv("ADDON_URL", "http://172.30.32.1:"+port)
 	t.Setenv("ADDON_TIMEOUT", strconv.Itoa(m.Timeout))

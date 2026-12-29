@@ -105,7 +105,7 @@ ATC_LPP_COM_PT_CSTransition10_002	test	internal/cs:TestATC_LPP/ATC_LPP_COM_PT_CS
 ATC_LPP_COM_PT_CSTransition11_001	test	internal/cs:TestATC_LPP/ATC_LPP_COM_PT_CSTransition11_001	
 ATC_LPP_COM_PT_CSTransition11_002	test	internal/cs:TestATC_LPP/ATC_LPP_COM_PT_CSTransition11_002	
 ATC_LPP_COM_PT_CSTransition12_001	test	internal/cs:TestATC_LPP/ATC_LPP_COM_PT_CSTransition12_001	
-ATC_LPP_INS1_PT_CSTransition1_001	open		missing: whether the id means the refusal of an active limit without PRODUCTION_NOMINAL_MAX (the default); with it set the bridge refuses no valid limit for a reason of its own
+ATC_LPP_INS1_PT_CSTransition1_001	not-applicable		as LPC: the bridge refuses no valid limit for a reason the use case permits; its refusal without PRODUCTION_NOMINAL_MAX is not such a reason
 ATC_LPP_INS2_PT_CSTransition1_001	not-applicable		the id is for a system that is not on a CEM; the bridge is one
 ATC_MGCP_COM_PT_GCPPolling_001	test	internal/coordinator:TestATC_MGCP_GCP/ATC_MGCP_COM_PT_GCPPolling_001	
 ATC_MGCP_COM_PT_GCPNotification_001	test	internal/coordinator:TestATC_MGCP_GCP/ATC_MGCP_COM_PT_GCPNotification_001	
@@ -188,99 +188,102 @@ ATC_MPC_SCE4_PT_MAACVoltage_011	test	internal/eebus:TestATC_MPC_MA/ATC_MPC_SCE4_
 ATC_MPC_SCE4_NT_MAACVoltage_012	test	internal/eebus:TestATC_MPC_MA/ATC_MPC_SCE4_NT_MAACVoltage_012	
 ATC_MPC_SCE5_PT_MAFrequency_001	test	internal/eebus:TestATC_MPC_MA/ATC_MPC_SCE5_PT_MAFrequency_001	
 ATC_MPC_SCE5_NT_MAFrequency_002	test	internal/eebus:TestATC_MPC_MA/ATC_MPC_SCE5_NT_MAFrequency_002	
-TC_SHIP_MDNS_001	open		missing: a test that asserts the announced TXT record
+TC_SHIP_MDNS_001	test	internal/eebus:TestATC_TC_SHIP_MDNS_001_TXTRecord	DUT is the pinned ship-go mDNS manager with a stub provider, fed from the bridge service's configuration; eebus-go's call of it is read, not run, and no PTR query is answered
 TC_SHIP_MDNS_001	also	internal/config:TestATC_TC_SHIP_MDNS_001_IdentityLengths	brand, model and SHIP id keep the byte limits
-TC_SHIP_CONN_001	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:hub/hub_connections_doubleconn_conn001_test.go:TestDoubleConn_TC_SHIP_CONN_001_IncomingDuringInflightDial	asserts connection A closed, B kept and continued, one connection left; the third closes A before B's TLS handshake ends
-TC_SHIP_CONN_001	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:hub/hub_connections_doubleconn_conn001_test.go:TestDoubleConn_TC_SHIP_CONN_001_IncomingAfterEstablished	part of the evidence of the library row
-TC_SHIP_CONN_001	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:hub/hub_connections_doubleconn_conn001_test.go:TestDoubleConn_TC_SHIP_CONN_001_ClosesBeforeHandshakeCompletes	part of the evidence of the library row
-TC_SHIP_ROLE_001	open		missing: an assertion on the hello message and the wait of the test case
-TC_SHIP_ROLE_002	open		missing: an assertion on the hello message and the wait of the test case; none of our tests has the bridge dial
-TC_SHIP_ROLE_003	open		missing: the hello on both connections
-TC_SHIP_SEC_001	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:hub/hub_connections_sec_test.go:TestSpoofedServerCertificateAbortsTlsHandshake/sec_001_no_prior_pairing	client role: rejected with the SKI error, no HTTP request reaches the peer; server role at the verify hook
-TC_SHIP_SEC_001	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:hub/hub_connections_unit_test.go:TestVerifyPeerCertificate/spoofed_certificate	part of the evidence of the library row
-TC_SHIP_SEC_002	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:hub/hub_connections_sec_test.go:TestSpoofedServerCertificateAbortsTlsHandshake/sec_002_forged_trusted_ski	as SEC_001
-TC_SHIP_MSG_001	open		missing: an assertion beyond "does not panic"
-TC_SHIP_MSG_002	open		missing: an assertion beyond "does not panic", and a test of an unknown type byte
-TC_SHIP_MSG_003	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:ship/helper_test.go:TestJsonFromEEBUSJsonWhitespace	the converter test covers the four kinds; parseMessage uses it (ship/connection_serialization.go:133-148); the suite test answers a request with spaces
-TC_SHIP_MSG_003	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:ship/hs_access_test.go:AccessSuite.Test_AccessMethodsRequest_WithSpaces	part of the evidence of the library row
-TC_SHIP_CMI_001	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:ship/hs_init_server_test.go:InitServerSuite.Test_ServerWait_InvalidMsgType	state error and the last message is the CMI reply; the close is endHandshakeWithError (ship/handshake.go:258-272), delivery before close in ws/websocket_close_flush_test.go:22
-TC_SHIP_CMI_002	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:ship/hs_init_client_test.go:InitClientSuite.Test_ClientWait_InvalidMsgType	state error, nothing sent
-TC_SHIP_CMI_003	open		missing: an assertion on the duration
-TC_SHIP_CMI_004	open		missing: an assertion on the duration; the upstream test sets the timeout flag
-TC_SHIP_CMI_005	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:ship/hs_init_server_test.go:InitServerSuite.Test_ServerWait_InvalidData	state error with the reply sent
-TC_SHIP_CMI_006	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:ship/hs_init_client_test.go:InitClientSuite.Test_ClientWait_InvalidData	state error
+TC_SHIP_CONN_001	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:hub/hub_connections_doubleconn_conn001_test.go:TestDoubleConn_TC_SHIP_CONN_001_IncomingDuringInflightDial	asserts connection A closed, B kept and continued, one connection left; the third closes A before B's TLS handshake ends
+TC_SHIP_CONN_001	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:hub/hub_connections_doubleconn_conn001_test.go:TestDoubleConn_TC_SHIP_CONN_001_IncomingAfterEstablished	part of the evidence of the library row
+TC_SHIP_CONN_001	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:hub/hub_connections_doubleconn_conn001_test.go:TestDoubleConn_TC_SHIP_CONN_001_ClosesBeforeHandshakeCompletes	part of the evidence of the library row
+TC_SHIP_ROLE_001	test	internal/eebus:TestATC_TC_SHIP_ROLE_001_Server	DUT is the bridge service; raw SHIP client
+TC_SHIP_ROLE_002	test	internal/eebus:TestATC_TC_SHIP_ROLE_002_Client	DUT is the pinned ship-go hub, not the bridge service; raw SHIP server
+TC_SHIP_ROLE_003	test	internal/eebus:TestATC_TC_SHIP_ROLE_003_BothRoles	DUT is the pinned ship-go hub, not the bridge service; raw SHIP client and server
+TC_SHIP_SEC_001	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:hub/hub_connections_sec_test.go:TestSpoofedServerCertificateAbortsTlsHandshake/sec_001_no_prior_pairing	client role: rejected with the SKI error, no HTTP request reaches the peer; server role at the verify hook
+TC_SHIP_SEC_001	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:hub/hub_connections_unit_test.go:TestVerifyPeerCertificate/spoofed_certificate	part of the evidence of the library row
+TC_SHIP_SEC_002	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:hub/hub_connections_sec_test.go:TestSpoofedServerCertificateAbortsTlsHandshake/sec_002_forged_trusted_ski	as SEC_001
+TC_SHIP_MSG_001	test	internal/eebus:TestATC_TC_SHIP_MSG_001_EmptyValue	DUT is the bridge service; it closes the connection, the test also accepts ignoring as the test case does
+TC_SHIP_MSG_002	test	internal/eebus:TestATC_TC_SHIP_MSG_002_UnknownType	DUT is the bridge service; it ignores the message and answers the later request, the test also accepts closing
+TC_SHIP_MSG_003	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:ship/helper_test.go:TestJsonFromEEBUSJsonWhitespace	the converter test covers the four kinds; parseMessage uses it (ship/connection_serialization.go:133-148); the suite test answers a request with spaces
+TC_SHIP_MSG_003	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:ship/hs_access_test.go:AccessSuite.Test_AccessMethodsRequest_WithSpaces	part of the evidence of the library row
+TC_SHIP_CMI_001	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:ship/hs_init_server_test.go:InitServerSuite.Test_ServerWait_InvalidMsgType	state error and the last message is the CMI reply; the close is endHandshakeWithError (ship/handshake.go:258-272), delivery before close in ws/websocket_close_flush_test.go:22
+TC_SHIP_CMI_002	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:ship/hs_init_client_test.go:InitClientSuite.Test_ClientWait_InvalidMsgType	state error, nothing sent
+TC_SHIP_CMI_003	test	internal/eebus:TestATC_TC_SHIP_CMI_003_ServerTimeout	DUT is the bridge service; also asserts no close before 10 s
+TC_SHIP_CMI_004	test	internal/eebus:TestATC_TC_SHIP_CMI_004_ClientTimeout	DUT is the pinned ship-go hub, not the bridge service; also asserts no close before 10 s
+TC_SHIP_CMI_005	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:ship/hs_init_server_test.go:InitServerSuite.Test_ServerWait_InvalidData	state error with the reply sent
+TC_SHIP_CMI_006	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:ship/hs_init_client_test.go:InitClientSuite.Test_ClientWait_InvalidData	state error
 TC_SHIP_HELLO_001	open		missing: the last expected result, a protocol handshake message from the server; the library waits for the client
 TC_SHIP_HELLO_002	open		missing: the last expected result, a protocol handshake message from the server
-TC_SHIP_HELLO_003	open		missing: an assertion on the waiting value and on the abort message's content
+TC_SHIP_HELLO_003	test	internal/eebus:TestATC_TC_SHIP_HELLO_003_WaitForReadyTimeout	DUT is the bridge service; the abort is held to waiting + 2 s, the close to 3 s more for a loaded host (measured: 60.0 s and 61.0 s)
 TC_SHIP_HELLO_004	open		missing: the last expected result, a protocol handshake message from the server
-TC_SHIP_PROT_001	open		missing: an assertion on the content of the select message (the test checks state and a non-nil message)
-TC_SHIP_PROT_002	open		missing: an assertion on the content of the announce message
-TC_SHIP_PROT_003	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:ship/hs_prot_server_test.go:ProServerSuite.Test_ListenProposal_Timeout	error value 1; the 10 s are not measured by the test
-TC_SHIP_PROT_004	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:ship/hs_prot_client_test.go:ProClientSuite.Test_ListenChoice_Timeout	error value 1
-TC_SHIP_PROT_005	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:ship/hs_prot_server_test.go:ProServerSuite.Test_ListenProposal_Failure	error value 2; the stimulus is a select, the test case sends a hello — ship/hs_prot.go:44-59 answers every message that is not an announce the same way
-TC_SHIP_PROT_006	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:ship/hs_prot_client_test.go:ProClientSuite.Test_ListenChoice_UnexpectedMessage	error value 2; stimulus is an announce
-TC_SHIP_PIN_001	open		missing: an assertion on the PIN state sent (the test checks a non-nil message)
-TC_SHIP_TERM_001	open		missing: an assertion that the connection is closed within the announced time
-TC_SHIP_AM_001	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:ship/hs_access_test.go:AccessSuite.Test_Complete_AnswersAccessMethodsRequest	reply id equals the local SHIP id; that the announced id is the same value is ours: internal/eebus/service.go:114-116
-TC_SHIP_AMDATA_001	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:ship/hs_access_test.go:AccessSuite.Test_TC_SHIP_AMDATA_001_SpineProcessingEnabledWithOwnAccessMethodsRequest	id-tagged upstream
-TC_SHIP_AMDATA_002	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:ship/hs_access_test.go:AccessSuite.Test_TC_SHIP_AMDATA_002_DelayedAccessMethodsResponseCompletesHandshakeOnce	applies: the library sends its own request on entering data exchange
-TC_SHIP_AMDATA_003	open		missing: an upstream or own test with a delayed SPINE reply
+TC_SHIP_PROT_001	test	internal/eebus:TestATC_TC_SHIP_PROT_001_ServerSelects	DUT is the bridge service; the tool announces 1.0
+TC_SHIP_PROT_002	test	internal/eebus:TestATC_TC_SHIP_PROT_002_ClientAnnounces	DUT is the pinned ship-go hub, not the bridge service; the returned select is compared by content, for 1.0 and JSON-UTF8 only
+TC_SHIP_PROT_003	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:ship/hs_prot_server_test.go:ProServerSuite.Test_ListenProposal_Timeout	error value 1; the 10 s are not measured by the test
+TC_SHIP_PROT_004	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:ship/hs_prot_client_test.go:ProClientSuite.Test_ListenChoice_Timeout	error value 1
+TC_SHIP_PROT_005	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:ship/hs_prot_server_test.go:ProServerSuite.Test_ListenProposal_Failure	error value 2; the stimulus is a select, the test case sends a hello — ship/hs_prot.go:44-59 answers every message that is not an announce the same way
+TC_SHIP_PROT_006	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:ship/hs_prot_client_test.go:ProClientSuite.Test_ListenChoice_UnexpectedMessage	error value 2; stimulus is an announce
+TC_SHIP_PIN_001	test	internal/eebus:TestATC_TC_SHIP_PIN_001_None	DUT is the bridge service; also asserts the SHIP id in the reply
+TC_SHIP_TERM_001	test	internal/eebus:TestATC_TC_SHIP_TERM_001_TrustRemoved	DUT is the bridge service; the trust is removed through the trust manager, as the pairing page does
+TC_SHIP_AM_001	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:ship/hs_access_test.go:AccessSuite.Test_Complete_AnswersAccessMethodsRequest	reply id equals the local SHIP id; that the announced id is the same value is ours: internal/eebus/service.go:114-116
+TC_SHIP_AMDATA_001	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:ship/hs_access_test.go:AccessSuite.Test_TC_SHIP_AMDATA_001_SpineProcessingEnabledWithOwnAccessMethodsRequest	id-tagged upstream
+TC_SHIP_AMDATA_002	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:ship/hs_access_test.go:AccessSuite.Test_TC_SHIP_AMDATA_002_DelayedAccessMethodsResponseCompletesHandshakeOnce	applies: the library sends its own request on entering data exchange
+TC_SHIP_AMDATA_003	test	internal/eebus:TestATC_TC_SHIP_AMDATA_003_DelayedDiscoveryReply	DUT is the bridge service; the delayed reply is written by the fake box's SPINE device
 TC_SHIP_AMDATA_004	not-applicable		the pinned ship-go always sends its own access methods request, so the test case's condition is false for the bridge
-TC_SPINE_COMP_001	open		missing: a test at datagram level against NodeManagement
-TC_SPINE_COMP_002	open		missing: a read with a higher version that is answered
-TC_SPINE_COMP_003	open		missing: an assertion that nothing is sent
-TC_SPINE_COMP_004	open		missing: any test
-TC_SPINE_COMP_005	open		missing: a test over the bridge's discovery and use-case data
-TC_SPINE_COMP_006	open		missing: any test
-TC_SPINE_DATA_001	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.1:spine/msgcounter_property_test.go:TestProperty_MsgCounter_AlwaysAscending	seam: the sender's counter; the first test asserts non-decreasing only, the second one that a sent reply has the next counter
-TC_SPINE_DATA_001	also	github.com/SukramJ/spine-go@v0.8.0-sukramj.1:spine/send_test.go:TestSender_Reply_MsgCounter	part of the evidence of the library row
-TC_SPINE_DATA_002	open		missing: a test with a forward gap in a sequence
-TC_SPINE_DATA_003	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.1:spine/msgcounter_integration_test.go:MsgCounterIntegrationSuite.Test_DeviceReset_Detection_Gap	100…102, then 1: processed without error; that the counters after the reset count from there is not asserted
-TC_SPINE_DATA_004	open		missing: an assertion on the reference in a reply the library sends
-TC_SPINE_DATA_005	open		missing: the heartbeat notify of the test case
-TC_SPINE_DATA_006	open		missing: an assertion that nothing is sent
-TC_SPINE_DATA_007	open		missing: the "no result" part (a comment, not an assertion)
-TC_SPINE_DATA_008	open		missing: any test
-TC_SPINE_FC_001	open		missing: the wrong-destination case
-TC_SPINE_DDISC_001	open		missing: a test with a time bound
+TC_SPINE_COMP_001	test	internal/eebus:TestATC_TC_SPINE_COMP_001_UnknownFunction	error 6, the recommended number; the test case asks for any above 0
+TC_SPINE_COMP_002	test	internal/eebus:TestATC_TC_SPINE_COMP_002_HigherVersion	
+TC_SPINE_COMP_003	test	internal/eebus:TestATC_TC_SPINE_COMP_003_UnknownElementsInDiscovery	also without a role and without deviceInformation, which the listed content lacks; both need the fork's fix (fork-diff-facts §10)
+TC_SPINE_COMP_004	test	internal/eebus:TestATC_TC_SPINE_COMP_004_InvalidReply	the second case, a readable reply that fails a check, goes beyond the test case
+TC_SPINE_COMP_005	test	internal/eebus:TestATC_TC_SPINE_COMP_005_PublishedVersions	over the use cases the service registers, with and without the grid meter
+TC_SPINE_COMP_006	test	internal/eebus:TestATC_TC_SPINE_COMP_006_MalformedVersions	pins the outcome the test case tolerates with a warning: all seven are answered, the library compares no version
+TC_SPINE_DATA_001	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.2:spine/msgcounter_property_test.go:TestProperty_MsgCounter_AlwaysAscending	seam: the sender's counter; the first test asserts non-decreasing only, the second one that a sent reply has the next counter
+TC_SPINE_DATA_001	also	github.com/SukramJ/spine-go@v0.8.0-sukramj.2:spine/send_test.go:TestSender_Reply_MsgCounter	part of the evidence of the library row
+TC_SPINE_DATA_002	test	internal/eebus:TestATC_TC_SPINE_DATA_002_CounterGap	
+TC_SPINE_DATA_003	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.2:spine/msgcounter_integration_test.go:MsgCounterIntegrationSuite.Test_DeviceReset_Detection_Gap	100…102, then 1: processed without error; that the counters after the reset count from there is not asserted
+TC_SPINE_DATA_004	test	internal/eebus:TestATC_TC_SPINE_DATA_004_ReplyReference	
+TC_SPINE_DATA_005	test	internal/eebus:TestATC_TC_SPINE_DATA_005_NotifyAcknowledged	a partial discovery notify for entity 0; without cmd.function the library refuses it with error 7
+TC_SPINE_DATA_006	test	internal/eebus:TestATC_TC_SPINE_DATA_006_ResultNotAnswered	
+TC_SPINE_DATA_007	test	internal/eebus:TestATC_TC_SPINE_DATA_007_ReadNotAcknowledged	
+TC_SPINE_DATA_008	test	internal/eebus:TestATC_TC_SPINE_DATA_008_ResultForRead	silence; the library does not repeat the read, so the peer stays unknown
+TC_SPINE_FC_001	test	internal/eebus:TestATC_TC_SPINE_FC_001_UnknownDestination	
+TC_SPINE_DDISC_001	test	internal/eebus:TestATC_TC_SPINE_DDISC_001_BridgeReadsDiscovery	counted from the set-up of the remote device, not from the SHIP handshake
 TC_SPINE_DDISC_002	not-applicable		no such timer in the pinned spine-go (grep over spine/, *inferred*; ship-go and eebus-go were not searched), so the condition is false
-TC_SPINE_BIND_001	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.1:spine/binding_manager_test.go:BindingManagerSuite.Test_Bindings_RejectNodeManagement	id-tagged; error and no binding at the manager, which the binding data is built from
-TC_SPINE_BIND_002	open		missing: a test with a binding delete followed by a write
-TC_SPINE_SUBS_001	open		missing: NodeManagement as the server feature
-TC_SPINE_SUBS_002	open		missing: the second delete
-TC_SPINE_ENTITY_002	open		missing: a reconnect test with changed entity addresses
-TC_SPINE_RTS_001	open		missing: the scenario after discovery (binding, subscription, heartbeat)
-TC_SPINE_RTS_002	open		missing: the scenario after discovery (binding, subscription, heartbeat)
+TC_SPINE_BIND_001	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.2:spine/binding_manager_test.go:BindingManagerSuite.Test_Bindings_RejectNodeManagement	id-tagged; error and no binding at the manager, which the binding data is built from
+TC_SPINE_BIND_002	test	internal/eebus:TestATC_TC_SPINE_BIND_002_WriteAfterUnbind	also that the state and the effective limit stay
+TC_SPINE_SUBS_001	test	internal/eebus:TestATC_TC_SPINE_SUBS_001_NodeManagement	compared with the device part, or the bridge's own subscription would match
+TC_SPINE_SUBS_002	open		missing: a reading of step 3. The peer's entry is gone after the deletes; the bridge's own subscription to the peer's NodeManagement stays listed and matches the pattern of the test case, which leaves the device out
+TC_SPINE_SUBS_002	also	internal/eebus:TestATC_TC_SPINE_SUBS_002_DeletedTwice	both deletes and the entry of the peer
+TC_SPINE_ENTITY_002	test	internal/eebus:TestATC_TC_SPINE_ENTITY_002_ShiftedGuard	the SPINE half: the reconnect within 300 s is not in the test
+TC_SPINE_RTS_001	test	internal/eebus:TestATC_TC_SPINE_RTS_001_KnownClientType	
+TC_SPINE_RTS_002	test	internal/eebus:TestATC_TC_SPINE_RTS_002_UnknownClientType	
 TC_SPINE_RTS_003	test	internal/eebus:TestATC_TC_SPINE_RTS_003_HeartbeatOnlyAtBindingEntity	
-TC_SPINE_RTS_004	open		missing: a raw write with an unknown element
+TC_SPINE_RTS_004	test	internal/eebus:TestATC_TC_SPINE_RTS_004_UnknownElementInWrite	inside the entry and beside it, as the test case does not say where
 TC_SPINE_RTS_005	test	internal/eebus:TestATC_TC_SPINE_RTS_005_PartialWriteWithoutScale	
 TC_SPS_TXT_002	open		missing: a test from a reordered TXT array
-TC_SPS_TXT_003	open		missing: all keys at the receiving path, which has its own list (mdns/mdns.go:992-998)
-TC_SPS_TXT_004	open		missing: the malformed-key rows and the rejection by digest with the real calculator
-TC_SPS_TXT_005	open		missing: any test with an extra key
-TC_SPS_TXT_006	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:pairing/listener_test.go:ListenerTestSuite.TestValidatePairingRequest_UnsupportedTrustCurve	applies: only secp256r1 is supported (pairing/listener.go:219). Rejected before the digest is checked, failure reported, no trust; "no connection" follows from no trust (*inferred*)
-TC_SPS_TXT_007	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:mdns/helper_test.go:TestParseTXT	duplicates, also in other case, make the record invalid; both providers drop it (mdns/zeroconf.go:310-315, mdns/avahi.go:480)
-TC_SPS_TXT_009	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:api/shippairing_format_test.go:TestShipPairingTXTValidate_MalformedValues	id-tagged, 74 cases; samples the shortened lengths instead of all. The listener validates first (pairing/listener.go:197-201)
-TC_SPS_DIGEST_001	open		missing: a rejection with the real calculator
-TC_SPS_DIGEST_002	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:pairing/ring_buffer_security_test.go:RingBufferSecurityTestSuite.TestRingBufferMinimumSize	minimum of 10 enforced, seen digest reported, the eleventh entry overwrites the first, the listener rejects a seen digest
-TC_SPS_DIGEST_002	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:pairing/ring_buffer_security_test.go:RingBufferSecurityTestSuite.TestRingBufferReplayAttackProtection	part of the evidence of the library row
-TC_SPS_DIGEST_002	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:pairing/ring_buffer_persistence_test.go:TestRingBufferHistoryProviderPersistenceIntegration/RingBufferWrapAround	part of the evidence of the library row
-TC_SPS_DIGEST_002	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:pairing/listener_test.go:ListenerTestSuite.TestValidatePairingRequest_ReplayAttack	part of the evidence of the library row
+TC_SPS_TXT_003	test	internal/eebus:TestATC_TC_SPS_TXT_003_MissingKey	DUT is the pinned ship-go hub, not the bridge service; the eleven requests share one quiet window of 5 s instead of 5 min each
+TC_SPS_TXT_004	test	internal/eebus:TestATC_TC_SPS_TXT_004_MalformedKeyOrValue	DUT is the pinned ship-go hub, not the bridge service; all requests of Table 4 share one quiet window of 5 s instead of 5 min each; subtest beyond_TS (digest over the malformed record) is ours
+TC_SPS_TXT_005	test	internal/eebus:TestATC_TC_SPS_TXT_005_UnknownKeys	DUT is the pinned ship-go hub, not the bridge service; the positions of the unknown keys cannot be presented, the provider hands over a map (ship-go: api/mdns.go:184)
+TC_SPS_TXT_006	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:pairing/listener_test.go:ListenerTestSuite.TestValidatePairingRequest_UnsupportedTrustCurve	applies: only secp256r1 is supported (pairing/listener.go:219). Rejected before the digest is checked, failure reported, no trust; "no connection" follows from no trust (*inferred*)
+TC_SPS_TXT_007	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:mdns/helper_test.go:TestParseTXT	duplicates, also in other case, make the record invalid; both providers drop it (mdns/zeroconf.go:310-315, mdns/avahi.go:480)
+TC_SPS_TXT_009	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:api/shippairing_format_test.go:TestShipPairingTXTValidate_MalformedValues	id-tagged, 74 cases; samples the shortened lengths instead of all. The listener validates first (pairing/listener.go:197-201)
+TC_SPS_DIGEST_001	test	internal/eebus:TestATC_TC_SPS_DIGEST_001_ValidAndInvalidDigest	DUT is the pinned ship-go hub, not the bridge service; a rejected box is watched for 5 s instead of 5 min; trust removed between the boxes instead of waiting 18 min
+TC_SPS_DIGEST_002	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:pairing/ring_buffer_security_test.go:RingBufferSecurityTestSuite.TestRingBufferMinimumSize	minimum of 10 enforced, seen digest reported, the eleventh entry overwrites the first, the listener rejects a seen digest
+TC_SPS_DIGEST_002	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:pairing/ring_buffer_security_test.go:RingBufferSecurityTestSuite.TestRingBufferReplayAttackProtection	part of the evidence of the library row
+TC_SPS_DIGEST_002	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:pairing/ring_buffer_persistence_test.go:TestRingBufferHistoryProviderPersistenceIntegration/RingBufferWrapAround	part of the evidence of the library row
+TC_SPS_DIGEST_002	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:pairing/listener_test.go:ListenerTestSuite.TestValidatePairingRequest_ReplayAttack	part of the evidence of the library row
 TC_SPS_DIGEST_003	test	internal/trust:TestATC_TC_SPS_DIGEST_003_RingBufferSurvivesRestart	
-TC_SPS_PROC_001	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:hub/hub_pairing_test.go:EnablePairingListenerTestSuite.TestRegisterRemoteService_AfterStart_TrustedAddCu_StopsListener	listener stopped on acceptance and on registration, not started at boot with a trusted unit. Our share — the stored entry keeps its pairing type over a restart — is the also row below
-TC_SPS_PROC_001	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:hub/hub_pairing_test.go:EnablePairingListenerTestSuite.TestStartPairingService_TrustedAddCuPresent_ListenerNotStarted	part of the evidence of the library row
-TC_SPS_PROC_001	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:pairing/listener_test.go:ListenerTestSuite.TestValidatePairingRequest_ValidHMAC	part of the evidence of the library row
+TC_SPS_PROC_001	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:hub/hub_pairing_test.go:EnablePairingListenerTestSuite.TestRegisterRemoteService_AfterStart_TrustedAddCu_StopsListener	listener stopped on acceptance and on registration, not started at boot with a trusted unit. Our share — the stored entry keeps its pairing type over a restart — is the also row below
+TC_SPS_PROC_001	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:hub/hub_pairing_test.go:EnablePairingListenerTestSuite.TestStartPairingService_TrustedAddCuPresent_ListenerNotStarted	part of the evidence of the library row
+TC_SPS_PROC_001	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:pairing/listener_test.go:ListenerTestSuite.TestValidatePairingRequest_ValidHMAC	part of the evidence of the library row
 TC_SPS_PROC_001	also	internal/trust:TestATC_TC_SPS_PROC_001_RestartKeepsControlUnit	the stored control unit keeps its pairing type over a restart
 TC_SPS_PROC_002	open		missing: an assertion that the listener stays off during the window after a loss
-TC_SPS_PROC_003	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:hub/hub_pairing_test.go:EnablePairingListenerTestSuite.TestOnPairingSuccess_NoConnection_TimerFiresAndReactivatesListener	the timer's expiry restarts the listener (with a 30 ms timer); the default is 15 min; acceptance is then the normal path
-TC_SPS_PROC_003	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:hub/addcu_replacement_tracker_test.go:AddCuReplacementTrackerSuite.TestAddCuReplacementTracker_NewTracker	part of the evidence of the library row
-TC_SPS_PROC_004	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:mdns/mdns_pairing_processor_test.go:PairingProcessorSuite.Test_processPairingEntry_SameNameChangedContent_ReDelivers	changed content under the same name is delivered again (the test case uses another name); the listener keeps listening after a failure
-TC_SPS_PROC_004	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:pairing/listener_test.go:ListenerTestSuite.TestValidatePairingRequest_InvalidHMAC	part of the evidence of the library row
-TC_SPS_PROC_006	open		missing: a test with two concurrent valid requests
+TC_SPS_PROC_003	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:hub/hub_pairing_test.go:EnablePairingListenerTestSuite.TestOnPairingSuccess_NoConnection_TimerFiresAndReactivatesListener	the timer's expiry restarts the listener (with a 30 ms timer); the default is 15 min; acceptance is then the normal path
+TC_SPS_PROC_003	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:hub/addcu_replacement_tracker_test.go:AddCuReplacementTrackerSuite.TestAddCuReplacementTracker_NewTracker	part of the evidence of the library row
+TC_SPS_PROC_004	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:mdns/mdns_pairing_processor_test.go:PairingProcessorSuite.Test_processPairingEntry_SameNameChangedContent_ReDelivers	changed content under the same name is delivered again (the test case uses another name); the listener keeps listening after a failure
+TC_SPS_PROC_004	also	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:pairing/listener_test.go:ListenerTestSuite.TestValidatePairingRequest_InvalidHMAC	part of the evidence of the library row
+TC_SPS_PROC_006	test	internal/eebus:TestATC_TC_SPS_PROC_006_TwoRequestsInARow	DUT is the pinned ship-go hub, not the bridge service; one request after the other, watched for 20 s instead of 5 min; the loser stays in the hello phase and does not dial again every 5 s
+TC_SPS_PROC_006	also	internal/eebus:TestATC_TC_SPS_PROC_006_SameInstant	two requests at the same instant, 50 rounds on each of two paths; needs the fix of the fork (fork-diff-facts §11)
 TC_SPS_PROC_009	open		missing: an assertion that the listener is stopped (hub/hub_pairing.go:377-388)
-TC_SPS_TRUST_001	open		missing: the connection itself
-TC_SPS_TRUST_002	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:hub/hub_pairing_test.go:OnPairingSuccessTestSuite.TestOnPairingSuccess_AddCuReplacementScenario	the old service is gone, the new one trusted; ours removes the stored entry on the library's removal callback
+TC_SPS_TRUST_001	test	internal/eebus:TestATC_TC_SPS_TRUST_001_ConnectionAfterRequest	DUT is the pinned ship-go hub, not the bridge service; both runs; the box dials only after its request was accepted - one that dialled before is a subtest of ours, beyond the test case
+TC_SPS_TRUST_002	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:hub/hub_pairing_test.go:OnPairingSuccessTestSuite.TestOnPairingSuccess_AddCuReplacementScenario	the old service is gone, the new one trusted; ours removes the stored entry on the library's removal callback
 TC_SPS_QR_001	test	internal/eebus:TestATC_TC_SPS_QR_001_QRText	
-TC_SPS_FP_002	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.1:hub/hub_connections_sec_test.go:TestSpoofedServerCertificateAbortsTlsHandshake/ship_pairing_impostor_announcing_trusted_ship_id	the client connection fails on the fingerprint; the accepting direction was not looked for
-TC_SPS_PARA_001	open		missing: an explicit assertion
-TC_SPS_PARA_004	open		missing: any test
+TC_SPS_FP_002	library	github.com/SukramJ/ship-go@v0.7.0-sukramj.2:hub/hub_connections_sec_test.go:TestSpoofedServerCertificateAbortsTlsHandshake/ship_pairing_impostor_announcing_trusted_ship_id	the client connection fails on the fingerprint; the accepting direction was not looked for
+TC_SPS_PARA_001	test	internal/eebus:TestATC_TC_SPS_PARA_001_AnnouncesNoPairingService	DUT is the pinned ship-go hub, not the bridge service; monitored over one whole pairing, not in parallel to every test
+TC_SPS_PARA_001	also	cmd/eebus2mqtt:TestATC_TC_SPS_PARA_001_BridgeIsListener	the bridge runs the hub as a listener; the mode is read from private fields of the running service
+TC_SPS_PARA_004	test	internal/eebus:TestATC_TC_SPS_PARA_004_PairingPortUntouched	DUT is the pinned ship-go hub, not the bridge service; monitored over one pairing and 5 s after, TCP connections only

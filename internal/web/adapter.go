@@ -79,7 +79,10 @@ func (a *adapter) Snapshot() bridgeui.Snapshot {
 		if st.Effective.Active {
 			effective = st.Effective.Value
 		}
-		add(group, hass.KeyState, "", string(st.State), stateTone(st.State))
+		dev.Entries = append(dev.Entries, bridgeui.Entry{
+			Group: group, Key: key(group, hass.KeyState), Name: "entry." + key(group, hass.KeyState),
+			Value: string(st.State), Text: stateText(st.State), Tone: stateTone(st.State),
+		})
 		add(group, hass.KeyEffectiveLimit, "W", effective, "")
 		add(group, hass.KeyLimit, "W", st.Stored.Value, "")
 		add(group, hass.KeyLimitActive, "", st.Stored.Active, "")
@@ -144,6 +147,9 @@ func (a *adapter) boxes(connected bool, connectedSKI string) bridgeui.Table {
 	return t
 }
 
+// stateText is the i18n key of a use-case state, the commissioning page's.
+func stateText(s cs.State) string { return "com.state_" + string(s) }
+
 // stateTone colours the use-case state: controlled without a limit is
 // green, a limit or a start in progress amber, the failsafe red.
 func stateTone(s cs.State) string {
@@ -196,8 +202,8 @@ func (a *adapter) Health() bridgeui.Health {
 		StartedAt: a.started,
 		Tiles: []bridgeui.Tile{
 			boxTile, hbTile, paired,
-			{Label: "health.lpc", Value: string(a.d.Source.Status(cs.LPC).State), Tone: stateTone(a.d.Source.Status(cs.LPC).State)},
-			{Label: "health.lpp", Value: string(a.d.Source.Status(cs.LPP).State), Tone: stateTone(a.d.Source.Status(cs.LPP).State)},
+			{Label: "health.lpc", Text: stateText(a.d.Source.Status(cs.LPC).State), Tone: stateTone(a.d.Source.Status(cs.LPC).State)},
+			{Label: "health.lpp", Text: stateText(a.d.Source.Status(cs.LPP).State), Tone: stateTone(a.d.Source.Status(cs.LPP).State)},
 			{Label: "health.mqtt", Value: firstNonEmpty(a.d.Cfg.MQTTServer, "—"), Sub: a.d.Cfg.MQTTTopic},
 			hassTile,
 		},

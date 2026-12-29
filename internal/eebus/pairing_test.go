@@ -33,7 +33,9 @@ type shipBridge struct {
 	trust *trust.Manager
 	port  int
 	dir   string
-	stop  func()
+	// shipID is the identity's, not what the service made of it.
+	shipID string
+	stop   func()
 }
 
 type bridgeOpts struct {
@@ -83,7 +85,7 @@ func startShipBridge(t *testing.T, o bridgeOpts) *shipBridge {
 	if err := svc.Start(); err != nil {
 		t.Fatal(err)
 	}
-	b := &shipBridge{svc: svc, trust: mgr, port: o.port, dir: o.dir}
+	b := &shipBridge{svc: svc, trust: mgr, port: o.port, dir: o.dir, shipID: id.ShipID}
 	b.stop = sync.OnceFunc(svc.Shutdown)
 	t.Cleanup(b.stop)
 	return b
