@@ -1,3 +1,12 @@
+# Version 0.1.4 (2026-12-29)
+
+## Fixed
+
+- When the control box and the bridge subscribed or bound at the same moment,
+  one of the entries could be lost although it had been acknowledged; a box
+  could so miss the bridge's heartbeat or its values. All earlier versions are
+  affected (spine-go v0.8.0-sukramj.3).
+
 # Version 0.1.3 (2026-12-29)
 
 ## Added

@@ -223,7 +223,7 @@ binary. The forks keep upstream's licence.
 
 | Module | Pin | Beyond the upstream tag |
 | --- | --- | --- |
-| spine-go | `SukramJ/spine-go` `v0.8.0-sukramj.2` | the deferral of early requests (§4) and the kept features (§5): `668005b f9663e2 e23ab85 3757d61 cf9c890`; and two fixes of our own (§10) |
+| spine-go | `SukramJ/spine-go` `v0.8.0-sukramj.3` | the deferral of early requests (§4) and the kept features (§5): `668005b f9663e2 e23ab85 3757d61 cf9c890`; and three fixes of our own (§10, §12) |
 | ship-go | `SukramJ/ship-go` `v0.7.0-sukramj.2` | a copy-on-write fix of an mDNS entry (§7) and two fixes of the Pairing Service (§11) |
 | eebus-go | `SukramJ/eebus-go` `v0.8.0-sukramj.2` | four fixes (§8); not the change of evcc's fork, which the bridge's own limit reader replaces (§3) |
 
@@ -295,6 +295,18 @@ trusted by its SKI.
 
 The faults found and not reported are collected in
 [`upstream-findings.md`](upstream-findings.md).
+
+## 12. spine-go: a lost subscription or binding
+
+Found on 2026-12-29 by a failed CI run of
+`TestATC_TC_SPINE_SUBS_002_DeletedTwice` at `v0.8.0-sukramj.2`: the peer's
+subscription was acknowledged and not listed. `AddSubscription`, `AddBinding`
+and both removals read the entries, change a copy and store it without a lock.
+The bridge adds its own subscriptions while the box's arrive, so one could
+overwrite the other. Fixed with a lock in `v0.8.0-sukramj.3`
+(`spine/manager_lost_update_test.go`). Whether it ever hit a real box is
+**unverified**; a box whose subscription to our DeviceDiagnosis is lost would
+get no heartbeat notifications (inferred).
 
 ## Unverified
 

@@ -232,10 +232,10 @@ TC_SPINE_COMP_003	test	internal/eebus:TestATC_TC_SPINE_COMP_003_UnknownElementsI
 TC_SPINE_COMP_004	test	internal/eebus:TestATC_TC_SPINE_COMP_004_InvalidReply	the second case, a readable reply that fails a check, goes beyond the test case
 TC_SPINE_COMP_005	test	internal/eebus:TestATC_TC_SPINE_COMP_005_PublishedVersions	over the use cases the service registers, with and without the grid meter
 TC_SPINE_COMP_006	test	internal/eebus:TestATC_TC_SPINE_COMP_006_MalformedVersions	pins the outcome the test case tolerates with a warning: all seven are answered, the library compares no version
-TC_SPINE_DATA_001	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.2:spine/msgcounter_property_test.go:TestProperty_MsgCounter_AlwaysAscending	seam: the sender's counter; the first test asserts non-decreasing only, the second one that a sent reply has the next counter
-TC_SPINE_DATA_001	also	github.com/SukramJ/spine-go@v0.8.0-sukramj.2:spine/send_test.go:TestSender_Reply_MsgCounter	part of the evidence of the library row
+TC_SPINE_DATA_001	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.3:spine/msgcounter_property_test.go:TestProperty_MsgCounter_AlwaysAscending	seam: the sender's counter; the first test asserts non-decreasing only, the second one that a sent reply has the next counter
+TC_SPINE_DATA_001	also	github.com/SukramJ/spine-go@v0.8.0-sukramj.3:spine/send_test.go:TestSender_Reply_MsgCounter	part of the evidence of the library row
 TC_SPINE_DATA_002	test	internal/eebus:TestATC_TC_SPINE_DATA_002_CounterGap	
-TC_SPINE_DATA_003	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.2:spine/msgcounter_integration_test.go:MsgCounterIntegrationSuite.Test_DeviceReset_Detection_Gap	100…102, then 1: processed without error; that the counters after the reset count from there is not asserted
+TC_SPINE_DATA_003	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.3:spine/msgcounter_integration_test.go:MsgCounterIntegrationSuite.Test_DeviceReset_Detection_Gap	100…102, then 1: processed without error; that the counters after the reset count from there is not asserted
 TC_SPINE_DATA_004	test	internal/eebus:TestATC_TC_SPINE_DATA_004_ReplyReference	
 TC_SPINE_DATA_005	test	internal/eebus:TestATC_TC_SPINE_DATA_005_NotifyAcknowledged	a partial discovery notify for entity 0; without cmd.function the library refuses it with error 7
 TC_SPINE_DATA_006	test	internal/eebus:TestATC_TC_SPINE_DATA_006_ResultNotAnswered	
@@ -244,7 +244,7 @@ TC_SPINE_DATA_008	test	internal/eebus:TestATC_TC_SPINE_DATA_008_ResultForRead	si
 TC_SPINE_FC_001	test	internal/eebus:TestATC_TC_SPINE_FC_001_UnknownDestination	
 TC_SPINE_DDISC_001	test	internal/eebus:TestATC_TC_SPINE_DDISC_001_BridgeReadsDiscovery	counted from the set-up of the remote device, not from the SHIP handshake
 TC_SPINE_DDISC_002	not-applicable		no such timer in the pinned spine-go (grep over spine/, *inferred*; ship-go and eebus-go were not searched), so the condition is false
-TC_SPINE_BIND_001	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.2:spine/binding_manager_test.go:BindingManagerSuite.Test_Bindings_RejectNodeManagement	id-tagged; error and no binding at the manager, which the binding data is built from
+TC_SPINE_BIND_001	library	github.com/SukramJ/spine-go@v0.8.0-sukramj.3:spine/binding_manager_test.go:BindingManagerSuite.Test_Bindings_RejectNodeManagement	id-tagged; error and no binding at the manager, which the binding data is built from
 TC_SPINE_BIND_002	test	internal/eebus:TestATC_TC_SPINE_BIND_002_WriteAfterUnbind	also that the state and the effective limit stay
 TC_SPINE_SUBS_001	test	internal/eebus:TestATC_TC_SPINE_SUBS_001_NodeManagement	compared with the device part, or the bridge's own subscription would match
 TC_SPINE_SUBS_002	open		missing: a reading of step 3. The peer's entry is gone after the deletes; the bridge's own subscription to the peer's NodeManagement stays listed and matches the pattern of the test case, which leaves the device out

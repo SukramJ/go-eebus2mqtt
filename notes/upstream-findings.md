@@ -94,6 +94,19 @@ issues for the same subject; that was not done for these entries.
 - **Effect**: the application misses the change; the bridge re-reads the limit
   (`limitWatcher`). The write itself was discussed in enbility/eebus-go#255.
 
+### B10 spine-go: concurrent subscriptions or bindings overwrite each other
+
+- **Where**: `spine/subscription_manager.go:27` (`AddSubscription`) and `:79`,
+  the same in `spine/binding_manager.go` (`AddBinding`, `RemoveBinding`): the
+  entries are read, a copy is changed and stored, without a lock over the three.
+- **Trigger**: the device subscribes on its own goroutine while a request of the
+  peer arrives, as both do after the discovery.
+- **Effect**: an acknowledged entry is lost, or a removed one stays. Measured:
+  once in a CI run of the bridge, and in the first round of a test with eight
+  goroutines.
+- **Fix**: a lock, released before the events are published; SukramJ/spine-go
+  `5fcaa1d`, with `spine/manager_lost_update_test.go`.
+
 ## Deviations and oddities
 
 Harmless for the bridge so far; candidates for a question rather than a bug.
