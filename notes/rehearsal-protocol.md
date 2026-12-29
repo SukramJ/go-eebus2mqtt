@@ -87,3 +87,10 @@ means not run. No addresses, SKIs or host names of the home in this file.
   says to restart the bridge.
 - Not tested: a charging car and a curtailed inverter. No car was connected,
   and the PV power was far below the limit.
+- A limit reached evcc but controlled nothing: the charge point had no circuit
+  and no PV meter had `curtail`. Repeated with evcc 0.321.1 and simulated
+  devices at 4200 W: without a circuit charging went on at 11 kW, with one it
+  stopped. With `curtail` 50 % reached the simulated inverter as 49.4 %
+  (9880 W converted to 10 kW), and 100 % after the release. Both are now in
+  `docs/evcc-control.md`. On the test installation evcc accepts both after a restart;
+  no limit has been sent there since.

@@ -5,6 +5,10 @@ go-eebus2mqtt is the controllable system (LPC, LPP) toward a control box
 MQTT. evcc reads it through its `custom` HEMS; the `relay` HEMS is the
 fallback.
 
+**This page alone limits nothing.** evcc acts on a limit only through a charge
+point with a circuit and a PV meter it can curtail: see
+[evcc-control.md](evcc-control.md).
+
 The profile is always on: its topics exist from the bridge's first start.
 
 ## Topics
