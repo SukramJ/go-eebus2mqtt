@@ -65,6 +65,7 @@ type access struct {
 // server.go:215-287) around the credential guard.
 func (p *pairing) register(mux *http.ServeMux) {
 	servePage(mux, "pairing")
+	serveAssets(mux, "page.js", "page.css") // what both pages share
 
 	mux.HandleFunc("GET /api/pairing", p.handleState)
 	mux.Handle("GET /api/pairing/qr.svg", p.credential(http.HandlerFunc(p.handleQR)))
@@ -73,16 +74,20 @@ func (p *pairing) register(mux *http.ServeMux) {
 	}
 }
 
-// servePage serves an embedded page: its HTML, script and style.
+// servePage serves an embedded page: its HTML and script.
 func servePage(mux *http.ServeMux, name string) {
+	serveAssets(mux, name+".html", name+".js")
+}
+
+func serveAssets(mux *http.ServeMux, names ...string) {
 	sub, err := fs.Sub(assetsFS, "assets")
 	if err != nil {
 		// Embedded path is a compile-time constant.
 		panic("web: embed sub fs: " + err.Error())
 	}
 	files := revalidating(http.FileServerFS(sub))
-	for _, ext := range []string{".html", ".js", ".css"} {
-		mux.Handle("GET /"+name+ext, files)
+	for _, name := range names {
+		mux.Handle("GET /"+name, files)
 	}
 }
 

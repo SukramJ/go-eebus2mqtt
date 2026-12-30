@@ -1,51 +1,16 @@
 // SPDX-License-Identifier: MIT
 // Copyright (C) 2026 The go-eebus2mqtt Authors.
 //
-// Commissioning page of go-eebus2mqtt. Relative URLs only (Home Assistant
-// Ingress); labels from the dashboard's merged i18n bundle. Everything the
-// bridge sends is set as text, never as markup.
+// Commissioning page of go-eebus2mqtt; what it shares with the other page is
+// page.js.
 "use strict";
 
-let T = {};
 let view = null;
 let skew = 0; // the bridge's clock minus the browser's, ms
-const t = (k) => (k in T ? T[k] : k);
-const $ = (id) => document.getElementById(id);
-
-function el(tag, cls, text) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text !== undefined && text !== null) e.textContent = text;
-  return e;
-}
-
-function set(id, text, cls) {
-  $(id).textContent = text;
-  $(id).className = cls || "";
-}
-
-function showError(msg) {
-  $("error").textContent = msg ? t("com.error") + ": " + msg : "";
-  $("error").hidden = !msg;
-}
-
-async function loadI18n() {
-  try {
-    const ui = await (await fetch("api/ui")).json();
-    const lang = ui.language === "de" ? "de" : "en";
-    document.documentElement.lang = lang;
-    T = await (await fetch("i18n/" + lang + ".json")).json();
-  } catch (_) {
-    T = {};
-  }
-  for (const e of document.querySelectorAll("[data-i18n]")) {
-    const k = e.getAttribute("data-i18n");
-    if (k in T) e.textContent = T[k];
-  }
-}
-
-const time = (s) => (s ? new Date(s).toLocaleString() : "—");
-const watts = (v) => (v === null || v === undefined ? "—" : v + " W");
+let refresh = null;
+const time = (s) => (s ? new Date(s).toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "medium" }) : "—");
+// A value JSON has no number for arrives as text.
+const watts = (v) => (v === null || v === undefined ? "—" : (typeof v === "number" ? v.toLocaleString(LOCALE) : v) + " W");
 
 function seconds(s) {
   if (s === null || s === undefined) return "—";
@@ -59,22 +24,32 @@ function renderHeartbeat() {
   if (!view) return;
   const hb = view.heartbeat;
   if (!hb.last) {
-    set("heartbeat", t("com.heartbeat_none"), "com-warn");
+    set("heartbeat", t("com.heartbeat_none"), "tone-warn");
     return;
   }
   const age = Math.max(0, Math.round((Date.now() + skew - Date.parse(hb.last)) / 1000));
-  set("heartbeat", t("com.heartbeat_age").replace("{age}", seconds(age)), hb.ok ? "com-ok" : "com-error");
+  set("heartbeat", t("com.heartbeat_age").replace("{age}", seconds(age)), hb.ok ? "tone-ok" : "tone-err");
 }
 
+// The states as tones; what is not listed is neutral.
+const STATE_TONE = { limited: "warn", failsafe: "err", unlimited_controlled: "ok" };
+const tag = (text, tone) => el("span", "badge badge-" + (tone || "neutral"), text);
+const stateTag = (s) => tag(t("com.state_" + s), STATE_TONE[s]);
+
+// row makes a table row of texts and elements.
 function row(cells) {
   const tr = el("tr");
-  for (const c of cells) tr.append(el("td", "", c));
+  for (const c of cells) {
+    const td = el("td");
+    td.append(c);
+    tr.append(td);
+  }
   return tr;
 }
 
 function emptyRow(columns) {
   const tr = el("tr");
-  const td = el("td", "", t("com.none"));
+  const td = el("td", "muted", t("com.none"));
   td.colSpan = columns;
   tr.append(td);
   return tr;
@@ -88,7 +63,9 @@ function stored(s) {
 }
 
 function answer(v) {
-  return t("com.kind_" + v.kind) + (v.reason ? ": " + v.reason : "");
+  const reason = v.reason && "com.reason_" + v.reason.replace(/ /g, "_");
+  const text = t("com.kind_" + v.kind) + (reason ? ": " + (reason in T ? T[reason] : v.reason) : "");
+  return el("span", /nack$/.test(v.kind) ? "tone-err" : "tone-ok", text);
 }
 
 function renderMonths(months) {
@@ -100,32 +77,34 @@ function renderMonths(months) {
     sel.value = months.includes(was) ? was : months[id === "from" ? 0 : months.length - 1] || "";
     sel.dataset.months = months.join();
   }
+  $("limitlog-download").disabled = months.length === 0;
 }
 
 function renderLimitLog(l) {
   if (!l) {
-    set("limitlog-state", t("com.unavailable"), "com-warn");
+    set("limitlog-state", t("com.unavailable"), "tone-warn");
     return;
   }
   let text = l.ok ? t("com.limitlog_ok") : t("com.limitlog_failing") + " " + time(l.since) + ": " + l.error;
   if (l.lost) text += " · " + t("com.lost") + ": " + l.lost;
-  set("limitlog-state", text, l.ok && !l.lost ? "com-ok" : "com-error");
+  set("limitlog-state", text, l.ok && !l.lost ? "tone-ok" : "tone-err");
 }
 
 function renderTrace(tr) {
   $("trace-switch").disabled = !tr;
-  $("trace-download").disabled = !tr;
+  $("trace-download").disabled = !tr || !tr.bytes;
   if (!tr) {
-    set("trace-state", t("com.unavailable"), "com-warn");
+    set("trace-state", t("com.unavailable"), "tone-warn");
     return;
   }
   const parts = [t(tr.on ? "com.trace_on" : "com.trace_off")];
   if (tr.until) parts.push(t("com.until") + " " + time(tr.until));
-  parts.push((tr.bytes / 1048576).toFixed(1) + " MiB");
+  parts.push((tr.bytes / 1048576).toLocaleString(LOCALE, { maximumFractionDigits: 1 }) + " MiB");
   if (tr.dropped) parts.push(t("com.lost") + ": " + tr.dropped);
   if (tr.failing) parts.push(tr.failing);
-  set("trace-state", parts.join(" · "), tr.failing ? "com-error" : tr.on ? "com-ok" : "");
+  set("trace-state", parts.join(" · "), tr.failing ? "tone-err" : tr.on ? "tone-ok" : "");
   $("trace-switch").textContent = t(tr.on ? "com.trace_stop" : "com.trace_start");
+  $("trace-switch").className = tr.on ? "btn btn-danger" : "btn";
 }
 
 function renderEvents(events) {
@@ -133,24 +112,30 @@ function renderEvents(events) {
   const atEnd = list.scrollTop + list.clientHeight >= list.scrollHeight - 8;
   const lines = events.map((e) => {
     const attrs = (e.attrs || []).map((a) => a.key + "=" + a.value).join(" ");
-    const cls = /^error/i.test(e.level) ? "com-error" : /^warn/i.test(e.level) ? "com-warn" : "";
-    return el("li", cls, [new Date(e.time).toLocaleTimeString(), e.level, e.msg, attrs].filter(Boolean).join(" "));
+    const cls = /^error/i.test(e.level) ? "tone-err" : /^warn/i.test(e.level) ? "tone-warn" : "";
+    const li = el("li");
+    li.append(el("span", "meta", new Date(e.time).toLocaleTimeString(LOCALE) + " "), el("span", cls, e.level + " " + e.msg + " "), el("span", "meta", attrs));
+    return li;
   });
   list.replaceChildren(...lines);
   if (atEnd) list.scrollTop = list.scrollHeight;
 }
 
-function render(v) {
+function render(v, changed) {
+  view = v;
+  skew = Date.parse(v.now) - Date.now();
+  badge(t(v.box.connected ? "com.box_connected" : v.paired ? "com.box_offline" : "com.not_paired"), v.box.connected ? "ok" : v.paired ? "warn" : "neutral");
+  if (!changed) return;
   $("locked").hidden = !v.locked;
   for (const e of document.querySelectorAll(".act")) e.hidden = v.locked;
 
   const b = v.box;
-  if (b.connected) set("connected", t("com.connected"), "com-ok");
-  else set("connected", t(v.paired ? "com.disconnected" : "com.not_paired"), "com-warn");
+  if (b.connected) set("connected", t("com.connected"), "tone-ok");
+  else set("connected", t(v.paired ? "com.disconnected" : "com.not_paired"), "tone-warn");
   renderHeartbeat();
   set("device", [b.brand, b.model].filter(Boolean).join(" ") || "—");
   set("serial", b.serial || "—");
-  set("ski", (b.ski || "—").replace(/(.{4})(?=.)/g, "$1 "));
+  set("ski", group(b.ski) || "—");
   set("ship-id", b.ship_id || "—");
   set("announced", b.use_cases.join(", ") || t("com.none"));
   set("failsafe-duration", seconds(v.failsafe.duration_s));
@@ -159,20 +144,20 @@ function render(v) {
   $("use-cases").replaceChildren(
     ...v.use_cases.map((u) =>
       row([
-        u.kind.toUpperCase(),
-        t("com.state_" + u.state),
-        time(u.since),
+        el("strong", "", u.kind.toUpperCase()),
+        stateTag(u.state),
         u.effective_w === null ? t("com.no_limit") : watts(u.effective_w),
         stored(u.stored),
         watts(u.failsafe_w),
         watts(u.test_limit_w),
+        time(u.since),
       ]),
     ),
   );
   $("verdicts").replaceChildren(
     ...(v.verdicts.length
       ? v.verdicts.map((d) =>
-          row([time(d.time), d.use_case.toUpperCase(), answer(d), watts(d.value_w), seconds(d.duration_s), t("com.state_" + d.state)]),
+          row([time(d.time), d.use_case.toUpperCase(), answer(d), watts(d.value_w), seconds(d.duration_s), stateTag(d.state)]),
         )
       : [emptyRow(6)]),
   );
@@ -180,19 +165,6 @@ function render(v) {
   renderMonths(v.months);
   renderTrace(v.trace);
   renderEvents(v.events || []);
-}
-
-async function refresh() {
-  try {
-    const res = await fetch("api/commissioning", { cache: "no-store" });
-    if (!res.ok) throw new Error(res.statusText);
-    view = await res.json();
-    skew = Date.parse(view.now) - Date.now();
-    render(view);
-    showError("");
-  } catch (e) {
-    showError(e.message);
-  }
 }
 
 // download lets the browser fetch the file itself, so a large trace is not
@@ -217,26 +189,21 @@ function wire() {
   $("report-download").addEventListener("click", () => download("api/commissioning/report.zip"));
   $("trace-switch").addEventListener("click", async () => {
     if (!view || !view.trace) return;
-    let failed = "";
+    $("trace-switch").disabled = true;
     try {
-      const res = await fetch("api/commissioning/trace", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ on: !view.trace.on }),
-      });
-      if (!res.ok) failed = (await res.json().catch(() => ({}))).error || res.statusText;
+      await postJSON("api/commissioning/trace", { on: !view.trace.on });
     } catch (e) {
-      failed = e.message;
+      failed(e.message);
     }
-    await refresh();
-    if (failed) showError(failed);
+    $("trace-switch").disabled = false;
+    refresh();
   });
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
   await loadI18n();
+  refresh = poll("api/commissioning", render);
   wire();
-  await refresh();
-  setInterval(refresh, 3000);
+  refresh();
   setInterval(renderHeartbeat, 1000);
 });

@@ -6,7 +6,7 @@
 // go-bridgeui's Backend, and the pairing and the commissioning page with their
 // routes, served through Options.Routes behind the same auth and headers. The
 // server, the API, the hardening and the single-page app are go-bridgeui's
-// (v0.7.0). The construction follows go-keba2mqtt's internal/web/web.go; the
+// (v0.9.0). The construction follows go-keba2mqtt's internal/web/web.go; the
 // own page and its routes follow go-daikin2mqtt's internal/web/web.go.
 package web
 
