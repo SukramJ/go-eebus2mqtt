@@ -1,3 +1,15 @@
+# [Unreleased]
+
+## Fixed
+
+- A failsafe value counts as written by the control box only when the box wrote
+  it. Until now one accepted write marked all three of them, and a later change
+  of the other two in the configuration had no effect. Values stored by version
+  0.1.7 or earlier are kept, because they can't be told apart. To return to the
+  configured ones, stop the bridge, delete `failsafe.json` in `DATA_DIR` and start
+  it again (`docs/state-machine.md`); the Home Assistant add-on offers no way to
+  do this yet.
+
 # Version 0.1.7 (2026-12-30)
 
 ## Changed

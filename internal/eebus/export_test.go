@@ -33,3 +33,9 @@ func (c *Controller) SetSaveRetry(d time.Duration) {
 
 // Configuration is the running service's configuration.
 func (s *Service) Configuration() *eebusapi.Configuration { return s.svc.Configuration() }
+
+// HoldState stops every decision until release is called.
+func (c *Controller) HoldState() (release func()) {
+	c.stateMu.Lock()
+	return c.stateMu.Unlock
+}
