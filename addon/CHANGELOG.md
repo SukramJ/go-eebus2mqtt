@@ -11,6 +11,11 @@
   page answers its IP address and `localhost` only. If you open it by a name or
   through a reverse proxy, put the name into `WEB_ALLOWED_HOSTS` or set both
   credentials; until then it answers 403. The add-on needs nothing.
+- **You may have to act on this.** Without credentials the QR code, the trust
+  buttons, the key export, the event log and the downloads work on the computer
+  itself only when the page is opened as `localhost` or by a loopback address,
+  not through a reverse proxy there. Set both credentials to use a proxy. Home
+  Assistant's Ingress is not affected.
 - The add-on's page answers Home Assistant's Ingress only, no other add-on and
   no other program of the Home Assistant computer.
 - **You may have to act on this.** If the bridge runs as a systemd unit of your
@@ -19,7 +24,7 @@
 - The public form of a stored report also hides the names in
   `WEB_ALLOWED_HOSTS`, host names in connection errors, and more forms of
   addresses and identifiers.
-- Library updates: go-bridgeui v0.10.0, go-hamqtt v0.46.0, go-mqtt v1.10.0.
+- Library updates: go-bridgeui v0.11.0, go-hamqtt v0.46.0, go-mqtt v1.10.0.
 
 # Version 0.1.5 (2026-12-30)
 

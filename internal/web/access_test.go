@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/SukramJ/go-bridgeui/diagreport"
@@ -41,6 +42,52 @@ func TestWhoMayOpenThePage(t *testing.T) {
 				if rec := r.do(http.MethodGet, path, tc.from, ""); rec.Code != tc.want {
 					t.Errorf("%s: %d, want %d", path, rec.Code, tc.want)
 				}
+			}
+		})
+	}
+}
+
+// Without a password this computer acts by its own names only: a request a
+// proxy passes on comes from loopback as well, whoever sent it.
+func TestLoopbackThroughAProxyIsLocked(t *testing.T) {
+	for _, tc := range []struct {
+		name, host, from string
+		hdr              []string
+		locked           bool
+	}{
+		{"localhost", "localhost:8080", fromLoopback, nil, false},
+		{"upper case, IPv6 peer", "LOCALHOST", "[::1]:50000", nil, false},
+		{"IPv4 loopback", "127.0.0.1:8080", fromLoopback, nil, false},
+		{"IPv6 loopback", "[::1]:8080", "[::1]:50000", nil, false},
+		{"IPv6 loopback without a port", "[::1]", "[::1]:50000", nil, false},
+		{"allowed name", "nas.local", fromLoopback, nil, true},
+		{"address of the network", "192.0.2.10:8080", fromLoopback, nil, true},
+		{"Forwarded", "localhost:8080", fromLoopback, []string{"Forwarded", "for=192.0.2.50"}, true},
+		{"X-Forwarded-For", "localhost:8080", fromLoopback, []string{"X-Forwarded-For", "192.0.2.50"}, true},
+		{"X-Forwarded-Host", "localhost:8080", fromLoopback, []string{"X-Forwarded-Host", "nas.local"}, true},
+		{"X-Forwarded-Proto", "localhost:8080", fromLoopback, []string{"X-Forwarded-Proto", "https"}, true},
+		{"X-Real-IP", "localhost:8080", fromLoopback, []string{"X-Real-IP", "192.0.2.50"}, true},
+		{"Via", "localhost:8080", fromLoopback, []string{"Via", "1.1 proxy"}, true},
+		{"Ingress", "ha.example.org", fromIngress, []string{"X-Forwarded-For", "192.0.2.50"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRig(t, rigOpts{cfg: func(c *config.Config) {
+				c.WebAllowedHosts = []string{"nas.local"}
+				c.WebTrustedProxies = []string{IngressProxy}
+			}})
+			r.host = tc.host
+			for _, route := range []string{"GET /api/pairing/qr.svg", "POST /api/pairing/export"} {
+				method, path, _ := strings.Cut(route, " ")
+				code := r.do(method, path, tc.from, `{}`, tc.hdr...).Code
+				if got := code == http.StatusForbidden; got != tc.locked {
+					t.Errorf("%s: %d, locked should be %v", route, code, tc.locked)
+				}
+			}
+			r2 := newRig(t, rigOpts{user: "u", password: "p"})
+			r2.host = tc.host
+			hdr := append([]string{"Authorization", "Basic dTpw"}, tc.hdr...)
+			if code := r2.do(http.MethodGet, "/api/pairing/qr.svg", tc.from, "", hdr...).Code; code != http.StatusOK {
+				t.Errorf("with the password: %d", code)
 			}
 		})
 	}

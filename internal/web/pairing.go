@@ -104,8 +104,12 @@ func (p *pairing) mutating() map[string]http.Handler {
 }
 
 // privileged: with Basic auth on, every request is
-// authenticated; without it only loopback and the Ingress proxy may see
-// the secret and the QR code, change trust and move the key.
+// authenticated; without it only this computer and the Ingress proxy may see
+// the secret and the QR code, change trust and move the key. A proxy on this
+// computer connects from loopback too, so loopback counts only when the
+// request names this computer as local and no proxy says that it passed it on.
+// A proxy that rewrites the Host header and adds nothing is not recognised;
+// docs/commissioning.md asks for the password there.
 func (p access) privileged(r *http.Request) bool {
 	if p.authOn {
 		return true
@@ -115,14 +119,37 @@ func (p access) privileged(r *http.Request) bool {
 		return false
 	}
 	ip := net.ParseIP(host)
-	return ip != nil && (ip.IsLoopback() || ip.Equal(net.ParseIP(IngressProxy)))
+	if ip == nil {
+		return false
+	}
+	return ip.Equal(net.ParseIP(IngressProxy)) || ip.IsLoopback() && localHost(r.Host) && !forwarded(r)
+}
+
+// localHost reports whether host, a request's Host header, is localhost or a
+// loopback address, with or without a port.
+func localHost(host string) bool {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	return strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback()
+}
+
+// forwarded reports whether a proxy says that it passed r on.
+func forwarded(r *http.Request) bool {
+	for _, name := range []string{"Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Real-IP", "Via"} {
+		if len(r.Header.Values(name)) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // credential answers 403 to an unprivileged request.
 func (p access) credential(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !p.privileged(r) {
-			writeError(w, http.StatusForbidden, "set WEB_USER and WEB_PASSWORD, or open the page from this host or through Home Assistant Ingress")
+			writeError(w, http.StatusForbidden, "set WEB_USER and WEB_PASSWORD, or open the page on this computer as localhost or through Home Assistant Ingress")
 			return
 		}
 		next.ServeHTTP(w, r)
