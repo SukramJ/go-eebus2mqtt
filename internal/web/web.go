@@ -116,7 +116,7 @@ var layout = bridgeui.Layout{
 // New builds the dashboard with the pairing and the commissioning page
 // beside it. It does not
 // bind a socket — call Run on the result.
-func New(d Deps) *bridgeui.Server {
+func New(d Deps) *Server {
 	if d.Logger == nil {
 		d.Logger = slog.Default()
 	}
@@ -135,7 +135,7 @@ func New(d Deps) *bridgeui.Server {
 	guard := access{authOn: d.Cfg.WebUser != "" || d.Cfg.WebPassword != ""}
 	p := &pairing{d: &d, access: guard}
 	c := &commissioning{d: &d, access: guard}
-	return bridgeui.New(bridgeui.Options{
+	ui := bridgeui.New(bridgeui.Options{
 		Bind:     d.Cfg.WebBind,
 		User:     d.Cfg.WebUser,
 		Password: d.Cfg.WebPassword,
@@ -151,9 +151,11 @@ func New(d Deps) *bridgeui.Server {
 		Routes: func(mux *http.ServeMux) {
 			p.register(mux)
 			c.register(mux)
+			registerLocked(mux, guard)
 			if d.Reports != nil {
 				registerReports(mux, &d, guard, tr, a)
 			}
 		},
 	}, a)
+	return &Server{ui: ui, d: &d, open: guard}
 }

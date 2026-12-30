@@ -63,6 +63,9 @@ Who may open the web page:
 - Without them it answers its IP address and `localhost`. When you open it by a
   name (`http://nas.local:8080`) or through a reverse proxy, put that name,
   without the port, into `EEBUS_WEB_ALLOWED_HOSTS`. Any other name gets a 403.
+- Without them everyone who may open the page can read it. Setting the test
+  limit, pairing and the downloads then work on this computer as `localhost`
+  and through Home Assistant's Ingress only.
 - `EEBUS_WEB_TRUSTED_PROXIES` holds the addresses of proxies that sign their
   users in and may pass on any name, such as Home Assistant's Ingress. The
   add-on sets it.

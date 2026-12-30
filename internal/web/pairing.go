@@ -52,7 +52,8 @@ type pairing struct {
 }
 
 // access says who may act: without WEB_USER only this host and Home
-// Assistant Ingress. The commissioning page takes it over.
+// Assistant Ingress. The commissioning page and the dashboard's write
+// (server.go) take it over.
 type access struct {
 	// authOn mirrors go-bridgeui's condition for Basic auth on the whole
 	// mux (server.go:194-212): then every request reaching a route is

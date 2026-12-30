@@ -2,6 +2,11 @@
 
 ## Changed
 
+- **You may have to act on this.** Without `WEB_USER` and `WEB_PASSWORD` the test
+  limit on the dashboard can be set and cleared on the computer itself as
+  `localhost` and through Home Assistant's Ingress only, as pairing already was;
+  other visitors get a 403. Set both credentials to use it from the network.
+  MQTT is not affected.
 - A limit write that does not say clearly which limit it changes is refused with
   error 7 and logged as `nack`. Until now it was acknowledged, but the limit in
   force stayed as it was (`docs/state-machine.md`).
