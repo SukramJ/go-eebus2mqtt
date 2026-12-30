@@ -55,12 +55,9 @@ func (c *Controller) onEvent(ski string, device spineapi.DeviceRemoteInterface, 
 		c.approveConfigs(cs.LPC, ski, device)
 	case lpp.ConfigurationWriteApprovalRequired:
 		c.approveConfigs(cs.LPP, ski, device)
-	case lpc.DataUpdateFailsafeConsumptionActivePowerLimit:
-		c.failsafeReceived(failsafeConsumption)
-	case lpp.DataUpdateFailsafeProductionActivePowerLimit:
-		c.failsafeReceived(failsafeProduction)
-	case lpc.DataUpdateFailsafeDurationMinimum, lpp.DataUpdateFailsafeDurationMinimum:
-		c.failsafeReceived(failsafeDuration)
+	// DataUpdateFailsafe… is not used: the use cases raise all of them for any
+	// written value (eebus-go: features/internal/deviceconfiguration.go,
+	// CheckEventPayloadDataForFilter), see failsafeWritten
 	case lpc.UseCaseSupportUpdate, lpp.UseCaseSupportUpdate:
 		c.updateBox()
 		c.updateGrid()
@@ -468,13 +465,6 @@ func (c *Controller) answerConfig(k cs.Kind, kinds []cs.Kind, ski string, counte
 		c.log.Debug("eebus: configuration write answered", "kind", k.String(), "msg", uint64(counter),
 			"accept", v.Accept, "reason", v.Reason, "clamp", v.ClampDuration)
 	}
-}
-
-// failsafeReceived takes over a failsafe value of a stored write.
-func (c *Controller) failsafeReceived(key failsafeKey) {
-	c.stateMu.Lock() // the list is complete, and the row of the write is recorded
-	defer c.stateMu.Unlock()
-	c.takeOverFailsafe(key)
 }
 
 // configWrite reads a pending configuration write; a duration key without

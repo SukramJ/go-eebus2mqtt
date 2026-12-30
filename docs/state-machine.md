@@ -140,6 +140,25 @@ leads to no limit at all, though LPC TS §3.4.1.4 ties leaving `failsafe` to a
 valid write. To follow the limit is a choice of this project: it is the safe
 side for the grid.
 
+## Where a failsafe value comes from
+
+Each of the three failsafe values is the configured one until the box writes it.
+A value counts as written by the box when a stored write carried it, also when it
+equals the configured one, and when the bridge set the duration to 24 h because
+the box asked for more. What a write leaves out, or a write that is refused or
+not stored, changes nothing. Written values are kept in `failsafe.json` in
+`DATA_DIR`; the commissioning page shows where each value comes from.
+
+Up to version 0.1.7 one accepted write marked all three values as written by the
+box. The file does not tell which ones the box really wrote, so the bridge keeps
+them all, and a change of the configured value has no effect on them. To return
+to the configured values, stop the bridge, delete `failsafe.json`, or only the
+line of one value, and start it again. That also drops a value the box did write,
+until it writes it again. If the file cannot be read afterwards, the bridge does
+not start and names the file in its log; delete it then. Do not delete anything
+else in `DATA_DIR`: it holds the certificate the box knows the bridge by. The
+Home Assistant add-on has no way to do this from its options or its page.
+
 ## Where the bridge differs
 
 - **65 s instead of 60 s.** The specification evaluates a limit up to 60 s
@@ -149,7 +168,8 @@ side for the grid.
 - **No limit is `0`, not the contractual maximum.** evcc would treat a
   published maximum as a limit that never ends.
 - **Failsafe values the box wrote survive a restart** and win over the
-  configured ones. evcc keeps them in memory only.
+  configured ones. evcc keeps them in memory only. See
+  [above](#where-a-failsafe-value-comes-from).
 - **Timer rules fire at their deadline.** evcc evaluates them on a loop of
   10 s, so T4 can come up to 10 s late there.
 - **`CONTRACTUAL_CONSUMPTION_NOMINAL_MAX` is required** and always stated to

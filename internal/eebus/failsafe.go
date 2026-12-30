@@ -7,6 +7,9 @@ import (
 	"math"
 	"time"
 
+	"github.com/enbility/eebus-go/features/server"
+	"github.com/enbility/spine-go/model"
+
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
 	"github.com/SukramJ/go-eebus2mqtt/internal/failsafe"
 )
@@ -18,6 +21,37 @@ const (
 	failsafeProduction
 	failsafeDuration
 )
+
+// failsafeWritten takes over the failsafe values of a stored write. Only the
+// ones it carried count as written by the box: the others may be the configured
+// ones, which must stay changeable. The library reports a write when it has
+// stored it, so nothing else needs to be known about it, not even the message
+// that was approved. Caller holds stateMu.
+func (c *Controller) failsafeWritten(data *model.DeviceConfigurationKeyValueListDataType) {
+	dc, err := server.NewDeviceConfiguration(c.entity)
+	if err != nil {
+		c.log.Error("eebus: failsafe values not taken over", "error", err)
+		return
+	}
+	for _, e := range data.DeviceConfigurationKeyValueData {
+		if e.KeyId == nil || e.Value == nil {
+			continue
+		}
+		d, err := dc.GetKeyValueDescriptionFoKeyId(*e.KeyId)
+		if err != nil || d.KeyName == nil {
+			continue // not one of ours
+		}
+		switch *d.KeyName {
+		case model.DeviceConfigurationKeyNameTypeFailsafeConsumptionActivePowerLimit:
+			c.takeOverFailsafe(failsafeConsumption)
+		case model.DeviceConfigurationKeyNameTypeFailsafeProductionActivePowerLimit:
+			c.takeOverFailsafe(failsafeProduction)
+		case model.DeviceConfigurationKeyNameTypeFailsafeDurationMinimum:
+			c.takeOverFailsafe(failsafeDuration)
+		default:
+		}
+	}
+}
 
 // takeOverFailsafe takes a failsafe value the box wrote: read the getter
 // (eebus-go: usecases/cs/lpc/public.go:166, :215; cs/lpp/public.go:168),
@@ -73,7 +107,8 @@ func (c *Controller) takeOverFailsafe(key failsafeKey) {
 }
 
 // clampDuration sets the failsafe duration minimum to its maximum on both
-// use cases and takes it over.
+// use cases and takes it over; it counts as written, because the box asked for
+// the change.
 func (c *Controller) clampDuration() {
 	for name, set := range map[string]func(time.Duration, bool) error{
 		"LPC": c.lpc.SetFailsafeDurationMinimum,

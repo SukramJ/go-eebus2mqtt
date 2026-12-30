@@ -62,6 +62,16 @@ function stored(s) {
   return parts.join(", ");
 }
 
+// The source of the failsafe values, one line where all three share it.
+function failsafeSource(written) {
+  const names = { lpc: "LPC", lpp: "LPP", duration: t("com.duration") };
+  const list = (keys) => keys.map((k) => names[k]).join(", ");
+  const rest = Object.keys(names).filter((k) => !written.includes(k));
+  if (!written.length) return t("com.failsafe_config");
+  if (!rest.length) return t("com.failsafe_box");
+  return `${list(written)}: ${t("com.failsafe_box")}; ${list(rest)}: ${t("com.failsafe_config")}`;
+}
+
 function answer(v) {
   const reason = v.reason && "com.reason_" + v.reason.replace(/ /g, "_");
   const text = t("com.kind_" + v.kind) + (reason ? ": " + (reason in T ? T[reason] : v.reason) : "");
@@ -139,7 +149,7 @@ function render(v, changed) {
   set("ship-id", b.ship_id || "—");
   set("announced", b.use_cases.join(", ") || t("com.none"));
   set("failsafe-duration", seconds(v.failsafe.duration_s));
-  set("failsafe-source", t(v.failsafe.written_by_box ? "com.failsafe_box" : "com.failsafe_config"));
+  set("failsafe-source", failsafeSource(v.failsafe.written_by_box));
 
   $("use-cases").replaceChildren(
     ...v.use_cases.map((u) =>

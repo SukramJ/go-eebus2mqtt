@@ -185,8 +185,18 @@ func (w writeWatcher) HandleEvent(p spineapi.EventPayload) {
 		return
 	}
 	defer c.inflight.Done()
-	// for a write nobody waits for, as one of unknown keys only
+	// also for a write nobody waits for, as one of unknown keys only; the lock
+	// is free when the row of the write is recorded
 	c.stateMu.Lock()
-	defer c.stateMu.Unlock()
 	c.complete()
+	configs, ok := p.Data.(*model.DeviceConfigurationKeyValueListDataType)
+	if ok && configs != nil {
+		c.failsafeWritten(configs)
+	}
+	c.stateMu.Unlock()
+	if ok {
+		c.flush()
+		c.kick()
+		c.notify()
+	}
 }
