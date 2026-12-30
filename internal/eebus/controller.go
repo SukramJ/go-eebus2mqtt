@@ -93,6 +93,7 @@ type Controller struct {
 	gridMu sync.Mutex
 
 	boxMu sync.Mutex
+	guard string // SKI of the box that holds, or last held, the limit binding
 	box   BoxState
 	grid  Grid // the box's grid connection point (MGCP)
 	unit  Grid // a monitored unit of the box's device (MPC)

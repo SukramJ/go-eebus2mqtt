@@ -5,6 +5,10 @@
 - A limit write that does not say clearly which limit it changes is refused with
   error 7 and logged as `nack`. Until now it was acknowledged, but the limit in
   force stayed as it was (`docs/state-machine.md`).
+- Only the heartbeat of the control box that holds the limit binding counts.
+  With a second trusted device the failsafe could fail to come when the box fell
+  silent. A box that takes the place of another one may have to wait for its
+  next heartbeat, at most 60 s, until its limit is accepted.
 
 ## Fixed
 

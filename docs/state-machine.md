@@ -76,6 +76,15 @@ Before it refuses a write for a missing heartbeat or a missing limit, the bridge
 waits up to 200 ms for one: the library reports every message on a goroutine of
 its own, so a write can overtake the heartbeat the box sent before it.
 
+## Whose heartbeat counts
+
+Only that of the box that holds the binding to the limits, also after it has
+disconnected, until another box binds ([LPC-031], [LPC-911], [LPC-912]). Another
+trusted device can't hold off the failsafe. Before the first binding since the
+start of the process every box counts, because a box may send its heartbeat
+first. A box that takes the place of another one can write after the next
+heartbeat it sends, at most 60 s later.
+
 ## The period of a limit
 
 The use case gives a limit a duration that runs from receipt ([LPC-004]) and no

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"maps"
 	"math"
+	"reflect"
 	"slices"
 	"sort"
 	"time"
@@ -36,6 +37,9 @@ func (c *Controller) onEvent(ski string, _ spineapi.DeviceRemoteInterface, _ spi
 	// usecases/cs/lpc/events.go:35-38); both use cases raise it for one
 	// notify, which is harmless
 	case lpc.DataUpdateHeartbeat, lpp.DataUpdateHeartbeat:
+		if !c.fromGuard(ski) {
+			return
+		}
 		c.m.Heartbeat(c.now())
 	case lpc.LimitWriteApprovalRequired:
 		c.approveLimits(cs.LPC, ski)
@@ -66,6 +70,46 @@ func (c *Controller) onEvent(ski string, _ spineapi.DeviceRemoteInterface, _ spi
 	c.flush()
 	c.kick()
 	c.notify()
+}
+
+// fromGuard reports whether a heartbeat of ski is the Energy Guard's: the box
+// that holds the binding to the limit server, also after it has left, until
+// another one binds. Before the first binding every guard counts, as a box may
+// send its heartbeat before it binds.
+func (c *Controller) fromGuard(ski string) bool {
+	holders := c.bindingHolders()
+	c.boxMu.Lock()
+	defer c.boxMu.Unlock()
+	switch {
+	case slices.Contains(holders, ski):
+		c.guard = ski
+	case len(holders) > 0:
+		c.guard = holders[0]
+	}
+	return c.guard == "" || c.guard == ski
+}
+
+// bindingHolders are the SKIs of the connected devices bound to the LoadControl
+// server; the library allows one binding (spine-go: spine/binding_manager.go,
+// AddBinding).
+func (c *Controller) bindingHolders() []string {
+	f := c.entity.FeatureOfTypeAndRole(model.FeatureTypeTypeLoadControl, model.RoleTypeServer)
+	if f == nil {
+		return nil
+	}
+	device := c.svc.LocalDevice()
+	var out []string
+	for _, d := range device.RemoteDevices() {
+		if d.Address() == nil {
+			continue // not discovered yet
+		}
+		for _, b := range device.BindingManager().BindingsForRemoteDevice(d) {
+			if reflect.DeepEqual(b.ServerAddress, f.Address()) {
+				out = append(out, d.Ski())
+			}
+		}
+	}
+	return out
 }
 
 // overtakeWait bounds the wait in settle. Our choice: far above the delay of a
@@ -176,6 +220,9 @@ func (c *Controller) recordAmbiguous(msg *spineapi.Message) {
 // runs on the library's approval goroutine; the wait for the captured
 // message is bounded by captureWait.
 func (c *Controller) approveLimits(k cs.Kind, ski string) {
+	c.boxMu.Lock()
+	c.guard = ski // the library passes on writes of the bound box only
+	c.boxMu.Unlock()
 	pending := c.pendingLimits(k)
 	for _, counter := range slices.Sorted(maps.Keys(pending)) {
 		msg := c.caps.get(ski, counter, captureWait)
