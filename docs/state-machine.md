@@ -66,7 +66,7 @@ leads to `init`.
 | an active limit whose end can't be read | accepted and in force without an expiry, until the box changes it or its heartbeat stops |
 | an active limit with a start time | accepted and in force at once; the start is not looked at |
 | failsafe values without a heartbeat, or while the use case is not in `limited` or `unlimited_controlled` | refused |
-| a failsafe limit below 0 | refused |
+| a failsafe limit below 0, or a failsafe value that can't be read | refused |
 | a failsafe duration minimum outside 2 h … 24 h | refused; above 24 h the bridge sets its own value to 24 h |
 | other failsafe values | accepted and stored for the next start |
 

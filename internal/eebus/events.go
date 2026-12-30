@@ -355,21 +355,16 @@ func (c *Controller) approveConfigs(
 }
 
 // configWrite reads a pending configuration write; a duration key without
-// a readable value is 0 (evcc: hems/eebus/events.go:338-351).
+// a readable value is 0 (evcc: hems/eebus/events.go:338-351), a limit key
+// without one NaN, so that cs refuses either.
 func configWrite(configs []ucapi.PendingDeviceConfiguration) cs.ConfigWrite {
 	var w cs.ConfigWrite
 	for _, cfg := range configs {
 		switch cfg.KeyName {
 		case model.DeviceConfigurationKeyNameTypeFailsafeConsumptionActivePowerLimit:
-			if cfg.Value != nil && cfg.Value.ScaledNumber != nil {
-				v := cfg.Value.ScaledNumber.GetValue()
-				w.Consumption = &v
-			}
+			w.Consumption = configNumber(cfg.Value)
 		case model.DeviceConfigurationKeyNameTypeFailsafeProductionActivePowerLimit:
-			if cfg.Value != nil && cfg.Value.ScaledNumber != nil {
-				v := cfg.Value.ScaledNumber.GetValue()
-				w.Production = &v
-			}
+			w.Production = configNumber(cfg.Value)
 		case model.DeviceConfigurationKeyNameTypeFailsafeDurationMinimum:
 			var d time.Duration
 			if cfg.Value != nil && cfg.Value.Duration != nil {
@@ -382,6 +377,14 @@ func configWrite(configs []ucapi.PendingDeviceConfiguration) cs.ConfigWrite {
 		}
 	}
 	return w
+}
+
+func configNumber(v *model.DeviceConfigurationKeyValueValueType) *float64 {
+	f := math.NaN()
+	if v != nil && v.ScaledNumber != nil {
+		f = v.ScaledNumber.GetValue()
+	}
+	return &f
 }
 
 // updateBox derives the box from the use cases' remote entities, which the
