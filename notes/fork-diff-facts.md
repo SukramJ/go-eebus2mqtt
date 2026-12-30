@@ -223,8 +223,8 @@ binary. The forks keep upstream's licence.
 
 | Module | Pin | Beyond the upstream tag |
 | --- | --- | --- |
-| spine-go | `SukramJ/spine-go` `v0.8.0-sukramj.3` | the deferral of early requests (§4) and the kept features (§5): `668005b f9663e2 e23ab85 3757d61 cf9c890`; and three fixes of our own (§10, §12) |
-| ship-go | `SukramJ/ship-go` `v0.7.0-sukramj.2` | a copy-on-write fix of an mDNS entry (§7) and two fixes of the Pairing Service (§11) |
+| spine-go | `SukramJ/spine-go` `v0.8.0-sukramj.4` | the deferral of early requests (§4) and the kept features (§5): `668005b f9663e2 e23ab85 3757d61 cf9c890`; three fixes of our own (§10, §12), and the changes of §13 |
+| ship-go | `SukramJ/ship-go` `v0.7.0-sukramj.3` | a copy-on-write fix of an mDNS entry (§7), two fixes of the Pairing Service (§11), and the changes of §13 |
 | eebus-go | `SukramJ/eebus-go` `v0.8.0-sukramj.2` | four fixes (§8); not the change of evcc's fork, which the bridge's own limit reader replaces (§3) |
 
 `internal/eebus/spinefix_test.go` feeds early requests through a local device
@@ -321,3 +321,24 @@ get no heartbeat notifications (inferred).
 - The OHPCF commit `5215bb9e3` was located by exclusion only (§2).
 - The tree of `evcc-io/spine-go` / `evcc-io/eebus-go` was not diffed; only
   their pull-request lists and branch names were read.
+
+## 13. spine-go `v0.8.0-sukramj.4` and ship-go `v0.7.0-sukramj.3`
+
+Behaviour of our own, not reported upstream; every change is listed in the
+fork's `FORK.md`. What the bridge relies on:
+
+- spine-go: a write without a message counter is refused; approvals are counted
+  per write; a refused write leaves the stored entries as they are; times with
+  an offset are read, and a duration that `time.Duration` can't hold is an
+  error; one device address belongs to one connected device, and a device
+  changes its own bindings and subscriptions only.
+- ship-go: a trusted box is always connected, whatever waits for trust; a box
+  of the Pairing Service gets its SKI from its certificate, first carried by
+  `RemoteServiceConnected`; `UnregisterRemoteService` ends every entry, dial
+  and connection of a box, also of one without a SKI; what is kept about
+  announced services is limited to 128 entries, a chosen number.
+
+`TestATC_TC_SPS_TXT_005_UnknownKeys` can miss its connection under load: once in
+320 runs with ship-go `v0.7.0-sukramj.2`, in none of 320 with
+`v0.7.0-sukramj.3` (2026-12-30, the two side by side), and once before that with
+the newer code. The cause is not found.

@@ -52,7 +52,8 @@ type pairing struct {
 }
 
 // access says who may act: without WEB_USER only this host and Home
-// Assistant Ingress. The commissioning page takes it over.
+// Assistant Ingress. The commissioning page and the dashboard's write
+// (server.go) take it over.
 type access struct {
 	// authOn mirrors go-bridgeui's condition for Basic auth on the whole
 	// mux (server.go:194-212): then every request reaching a route is
@@ -97,7 +98,7 @@ func (p *pairing) mutating() map[string]http.Handler {
 		"/api/pairing/trust":  http.HandlerFunc(p.handleTrust),
 		"/api/pairing/accept": p.skiAction(p.d.Trust.Accept, "accept"),
 		"/api/pairing/deny":   p.skiAction(p.d.Trust.Deny, "deny"),
-		"/api/pairing/remove": p.skiAction(p.d.Trust.Remove, "remove"),
+		"/api/pairing/remove": http.HandlerFunc(p.handleRemove),
 		"/api/pairing/export": http.HandlerFunc(p.handleExport),
 		"/api/pairing/import": http.HandlerFunc(p.handleImport),
 	}
@@ -307,6 +308,8 @@ func (p *pairing) handleQR(w http.ResponseWriter, _ *http.Request) {
 type skiRequest struct {
 	SKI  string `json:"ski"`
 	IPv4 string `json:"ipv4"`
+	// ShipID names a box whose SKI is not known yet; only for a removal.
+	ShipID string `json:"ship_id"`
 }
 
 func (p *pairing) handleTrust(w http.ResponseWriter, r *http.Request) {
@@ -320,7 +323,7 @@ func (p *pairing) handleTrust(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	p.act(w, "trust", req.SKI, func() error { return p.d.Trust.Add(compactSKI(req.SKI), req.IPv4) })
+	p.act(w, "trust", req, func() error { return p.d.Trust.Add(compactSKI(req.SKI), req.IPv4) })
 }
 
 func (p *pairing) skiAction(f func(string) error, name string) http.Handler {
@@ -329,11 +332,19 @@ func (p *pairing) skiAction(f func(string) error, name string) http.Handler {
 		if !decode(w, r, &req) {
 			return
 		}
-		p.act(w, name, req.SKI, func() error { return f(compactSKI(req.SKI)) })
+		p.act(w, name, req, func() error { return f(compactSKI(req.SKI)) })
 	})
 }
 
-func (p *pairing) act(w http.ResponseWriter, name, ski string, f func() error) {
+func (p *pairing) handleRemove(w http.ResponseWriter, r *http.Request) {
+	var req skiRequest
+	if !decode(w, r, &req) {
+		return
+	}
+	p.act(w, "remove", req, func() error { return p.d.Trust.Remove(compactSKI(req.SKI), req.ShipID) })
+}
+
+func (p *pairing) act(w http.ResponseWriter, name string, req skiRequest, f func() error) {
 	if err := f(); err != nil {
 		status := http.StatusBadRequest
 		if errors.Is(err, trust.ErrUnknown) {
@@ -342,7 +353,7 @@ func (p *pairing) act(w http.ResponseWriter, name, ski string, f func() error) {
 		writeError(w, status, err.Error())
 		return
 	}
-	p.d.Logger.Info("web.pairing_"+name, slog.String("ski", compactSKI(ski)))
+	p.d.Logger.Info("web.pairing_"+name, slog.String("ski", compactSKI(req.SKI)), slog.String("ship_id", req.ShipID))
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 

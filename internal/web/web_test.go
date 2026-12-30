@@ -92,7 +92,7 @@ type rig struct {
 	store    *trust.Store
 	mgr      *trust.Manager
 	src      *fakeSource
-	srv      *bridgeui.Server
+	srv      *Server
 	restarts int
 	mu       sync.Mutex
 

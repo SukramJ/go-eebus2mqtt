@@ -7,14 +7,14 @@
 let state = null;
 let refresh = null;
 
-function action(label, cls, path, ski, done, confirmKey) {
+function action(label, cls, path, box, done, confirmKey) {
   const b = el("button", cls, t(label));
   b.type = "button";
   b.addEventListener("click", async () => {
     if (confirmKey && !window.confirm(t(confirmKey))) return;
     b.disabled = true;
     try {
-      await postJSON(path, { ski });
+      await postJSON(path, { ski: box.ski, ship_id: box.ship_id });
       toast(t(done), "ok");
     } catch (e) {
       failed(e.message);
@@ -74,7 +74,7 @@ function render(s, changed) {
             [t("source." + b.source), b.ipv4],
             b.connected ? el("span", "badge badge-ok", t("pair.connected")) : null,
             b.removable && !s.locked
-              ? [action("pair.remove", "btn btn-danger", "api/pairing/remove", b.ski, "pair.removed", "pair.remove_confirm")]
+              ? [action("pair.remove", "btn btn-danger", "api/pairing/remove", b, "pair.removed", "pair.remove_confirm")]
               : [],
           ),
         )
@@ -93,8 +93,8 @@ function render(s, changed) {
             s.locked
               ? []
               : [
-                  action("pair.accept", "btn", "api/pairing/accept", p.ski, "pair.accepted"),
-                  action("pair.deny", "btn btn-danger", "api/pairing/deny", p.ski, "pair.denied"),
+                  action("pair.accept", "btn", "api/pairing/accept", p, "pair.accepted"),
+                  action("pair.deny", "btn btn-danger", "api/pairing/deny", p, "pair.denied"),
                 ],
           ),
         )

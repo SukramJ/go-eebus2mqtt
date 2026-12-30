@@ -519,7 +519,7 @@ func TestATC_TC_SHIP_TERM_001_TrustRemoved(t *testing.T) {
 	}
 	p := eebustest.DialRaw(t, id, b.port)
 	toDataExchange(t, p)
-	if err := b.trust.Remove(id.SKI()); err != nil {
+	if err := b.trust.Remove(id.SKI(), ""); err != nil {
 		t.Fatal(err)
 	}
 	f := find(t, p, shipmodel.MsgTypeEnd, "connectionClose")

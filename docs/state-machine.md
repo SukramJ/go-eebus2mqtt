@@ -58,13 +58,16 @@ leads to `init`.
 | --- | --- |
 | a limit below 0 (feed-in: above 0 on the wire), NaN or infinite | refused; if it would have been evaluated it counts as a received limit for T2 and T7 |
 | an active feed-in limit while `PRODUCTION_NOMINAL_MAX` is 0 | refused; counts like the row above |
+| a limit write in a form the bridge does not follow, see [below](#the-form-of-a-limit-write) | refused with error 7 or 8; does not count as a received limit |
 | a limit in `limited` or `unlimited_controlled` | accepted |
 | a limit in another state, at most 65 s after a heartbeat | accepted |
 | a limit in another state otherwise | refused: no preceding heartbeat |
-| an active limit with a duration of 0 | accepted, stored as deactivated |
+| an active limit with a duration of 0, or an end that has passed | accepted, stored as deactivated |
+| an active limit whose end can't be read | accepted and in force without an expiry, until the box changes it or its heartbeat stops |
+| an active limit with a start time | accepted and in force at once; the start is not looked at |
 | failsafe values without a heartbeat, or while the use case is not in `limited` or `unlimited_controlled` | refused |
-| a failsafe limit below 0 | refused |
-| a failsafe duration minimum outside 2 h … 24 h | refused; above 24 h the bridge sets its own value to 24 h |
+| a failsafe limit below 0, or a failsafe value that can't be read | refused |
+| a failsafe duration minimum outside 2 h … 24 h | refused; above 24 h the bridge sets its own value to 24 h, except for a duration too long to be read (over 292 years): that is refused only |
 | other failsafe values | accepted and stored for the next start |
 
 A refused write never changes the stored limit.
@@ -72,6 +75,53 @@ A refused write never changes the stored limit.
 Before it refuses a write for a missing heartbeat or a missing limit, the bridge
 waits up to 200 ms for one: the library reports every message on a goroutine of
 its own, so a write can overtake the heartbeat the box sent before it.
+
+## The form of a limit write
+
+Every entry carries its `limitId`. A selector, if there is one, names the same
+limit, and the entry is then the only one; SPINE wants no selector there, the
+bridge tolerates it. A delete filter deletes the end of the period, or the whole
+period, of limits the write has an entry for.
+
+| Refused with | Write |
+| --- | --- |
+| error 8: a form SPINE knows and the bridge does not support | one entry without `limitId` in a partial write, for the selected limit or for all; a delete filter without entries; a delete filter that reaches a limit without an entry, or deletes the start only |
+| error 7: contradicts itself, lacks something required, or asks for what the use case does not allow | entries with and without `limitId`, or several without; one limit twice; a selector that is empty or names another limit than the entry; an unknown limit; a whole write without `limitId` or without `isLimitActive`; a partial write without entries; a delete filter for anything but the period |
+
+The box gets one answer. It is logged as `nack` for the use cases the write
+names, for both when it names none.
+
+## Whose heartbeat counts
+
+Only that of the box that holds the binding to the limits, also after it has
+disconnected, until another box binds. Another trusted device can't hold off the
+failsafe. The specification speaks of the Energy Guard's heartbeat ([LPC-031],
+[LPC-911], [LPC-912]); that the binding tells which device this is, is our
+reading (LPC TS V1.0.0 §3.4.1.1, LPC IG V1.1.0 §3.5 and §3.8, for a lost
+connection §2.17). Before the first binding since the start of the process every
+box counts, because a box may send its heartbeat first.
+
+When a box takes the place of another one, the heartbeat it sent before its
+binding does not count. The 120 s since the last heartbeat of the old box can
+then run out before the next one of the new box, up to 60 s later. If the new
+box has written a limit in the meantime, it holds an acknowledgement for it, but
+the bridge goes to `failsafe` and follows the box only when it writes again after
+a heartbeat; without that write T5 applies.
+
+## The period of a limit
+
+The use case knows no start, and the duration of a limit runs from receipt (LPC
+TS V1.0.0 §2.6.1.1). The bridge therefore follows an active limit at once, also
+when it comes with a start time a little in the future because the clocks
+differ. The end has to be a relative time (LPC TS §3.1.8.2). The bridge also
+reads an absolute one; how long that limit holds then depends on both clocks.
+
+An active limit whose end can't be read is followed without an expiry. The
+specification can be read the other way: LPC IG V1.1.0 §2.16 has a write with an
+error refused. A limit refused in `init` ([LPC-902]) or `failsafe` ([LPC-918])
+leads to no limit at all, though LPC TS §3.4.1.4 ties leaving `failsafe` to a
+valid write. To follow the limit is a choice of this project: it is the safe
+side for the grid.
 
 ## Where the bridge differs
 

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"maps"
 	"math"
+	"reflect"
 	"slices"
 	"sort"
 	"time"
@@ -36,6 +37,9 @@ func (c *Controller) onEvent(ski string, _ spineapi.DeviceRemoteInterface, _ spi
 	// usecases/cs/lpc/events.go:35-38); both use cases raise it for one
 	// notify, which is harmless
 	case lpc.DataUpdateHeartbeat, lpp.DataUpdateHeartbeat:
+		if !c.fromGuard(ski) {
+			return
+		}
 		c.m.Heartbeat(c.now())
 	case lpc.LimitWriteApprovalRequired:
 		c.approveLimits(cs.LPC, ski)
@@ -66,6 +70,46 @@ func (c *Controller) onEvent(ski string, _ spineapi.DeviceRemoteInterface, _ spi
 	c.flush()
 	c.kick()
 	c.notify()
+}
+
+// fromGuard reports whether a heartbeat of ski is the Energy Guard's: the box
+// that holds the binding to the limit server, also after it has left, until
+// another one binds. Before the first binding every guard counts, as a box may
+// send its heartbeat before it binds.
+func (c *Controller) fromGuard(ski string) bool {
+	holders := c.bindingHolders()
+	c.boxMu.Lock()
+	defer c.boxMu.Unlock()
+	switch {
+	case slices.Contains(holders, ski):
+		c.guard = ski
+	case len(holders) > 0:
+		c.guard = holders[0]
+	}
+	return c.guard == "" || c.guard == ski
+}
+
+// bindingHolders are the SKIs of the connected devices bound to the LoadControl
+// server; the library allows one binding (spine-go: spine/binding_manager.go,
+// AddBinding).
+func (c *Controller) bindingHolders() []string {
+	f := c.entity.FeatureOfTypeAndRole(model.FeatureTypeTypeLoadControl, model.RoleTypeServer)
+	if f == nil {
+		return nil
+	}
+	device := c.svc.LocalDevice()
+	var out []string
+	for _, d := range device.RemoteDevices() {
+		if d.Address() == nil {
+			continue // not discovered yet
+		}
+		for _, b := range device.BindingManager().BindingsForRemoteDevice(d) {
+			if reflect.DeepEqual(b.ServerAddress, f.Address()) {
+				out = append(out, d.Ski())
+			}
+		}
+	}
+	return out
 }
 
 // overtakeWait bounds the wait in settle. Our choice: far above the delay of a
@@ -104,13 +148,97 @@ func (c *Controller) approveOrDenyLimit(k cs.Kind, msg model.MsgCounterType, v c
 	c.lpc.ApproveOrDenyConsumptionLimit(msg, v.Accept, v.Reason)
 }
 
+// captureWrite is the third approval callback of the LoadControl server
+// feature: it keeps the raw write for approveLimits and refuses one whose form
+// the bridge does not follow. The use cases approve what they don't recognise as
+// theirs (eebus-go: usecases/cs/lpc/usecase.go, loadControlWriteCB) and the
+// library would store it, while the machine never hears of it.
+func (c *Controller) captureWrite(f spineapi.FeatureLocalInterface, msg *spineapi.Message) {
+	if msg == nil || msg.RequestHeader == nil || msg.RequestHeader.MsgCounter == nil || msg.DeviceRemote == nil {
+		// nothing to answer to: the write is neither approved nor applied
+		c.log.Warn("eebus: limit write without message counter ignored")
+		return
+	}
+	// All callbacks must approve; the first denial is the answer, and what comes
+	// after it is dropped (spine-go: spine/feature_local.go, ApproveOrDenyWrite).
+	// approveLimits waits for the message and denies with error 7 only, so the
+	// refusal goes out before the message is handed over. Only a callback held up
+	// for longer than captureWait could still lose to an error 7.
+	if r := c.refuse(msg); r != nil {
+		c.recordRefusal(msg, r)
+		f.ApproveOrDenyWrite(msg, *model.NewErrorType(r.number, r.reason))
+		c.caps.put(msg)
+		return
+	}
+	c.caps.put(msg)
+	f.ApproveOrDenyWrite(msg, model.ErrorType{ErrorNumber: model.ErrorNumberTypeNoError})
+}
+
+// limitIDs are the ids of the two limits, by use case.
+func (c *Controller) limitIDs() map[cs.Kind]model.LoadControlLimitIdType {
+	ids := map[cs.Kind]model.LoadControlLimitIdType{}
+	for _, k := range []cs.Kind{cs.LPC, cs.LPP} {
+		if _, id, err := limitID(c.entity, k); err == nil {
+			ids[k] = id
+		}
+	}
+	return ids
+}
+
+func (c *Controller) refuse(msg *spineapi.Message) *refusal {
+	return refuseLimitWrite(msg, slices.Collect(maps.Values(c.limitIDs())))
+}
+
+// recordRefusal logs the refusal for every use case the write names, for both
+// when it names none.
+func (c *Controller) recordRefusal(msg *spineapi.Message, r *refusal) {
+	if !c.enter() {
+		return
+	}
+	defer c.inflight.Done()
+	ids := c.limitIDs()
+	var kinds []cs.Kind
+	for _, k := range []cs.Kind{cs.LPC, cs.LPP} {
+		if id, ok := ids[k]; ok && namesLimit(msg, id) {
+			kinds = append(kinds, k)
+		}
+	}
+	if len(kinds) == 0 {
+		kinds = []cs.Kind{cs.LPC, cs.LPP}
+	}
+	ski, now := msg.DeviceRemote.Ski(), c.now()
+	c.stateMu.Lock()
+	for _, k := range kinds {
+		st := c.m.Status(k, now)
+		c.recordVerdict(VerdictRecord{
+			Kind: k, At: now, Verdict: c.m.RefuseLimit(k, r.reason, now), Limit: writtenLimit(k, msg, ids[k]),
+			SKI: ski, State: st.State, Effective: st.Effective,
+		})
+	}
+	c.stateMu.Unlock()
+	c.log.Warn("eebus: limit write refused", "ski", ski, "msg", uint64(*msg.RequestHeader.MsgCounter), "reason", r.reason)
+	c.notify()
+}
+
 // approveLimits answers the pending limit writes of k, oldest first. It
 // runs on the library's approval goroutine; the wait for the captured
 // message is bounded by captureWait.
 func (c *Controller) approveLimits(k cs.Kind, ski string) {
+	c.boxMu.Lock()
+	c.guard = ski // the library passes on writes of the bound box only
+	c.boxMu.Unlock()
 	pending := c.pendingLimits(k)
 	for _, counter := range slices.Sorted(maps.Keys(pending)) {
-		l := c.pendingOf(k, ski, counter, pending[counter])
+		msg := c.caps.get(ski, counter, captureWait)
+		if msg != nil {
+			if r := c.refuse(msg); r != nil {
+				// captureWrite has answered and logged it; this sends nothing and
+				// ends it in the use case
+				c.approveOrDenyLimit(k, counter, cs.Verdict{Reason: r.reason})
+				continue
+			}
+		}
+		l := c.pendingOf(k, msg, counter, pending[counter])
 		c.settle(func() bool { return c.m.AcceptsLimit(k, c.now()) })
 
 		c.stateMu.Lock()
@@ -139,14 +267,13 @@ func (c *Controller) approveLimits(k cs.Kind, ski string) {
 
 // pendingOf is the limit a pending write leaves stored, from the captured
 // raw message; without it, the upstream pending value.
-func (c *Controller) pendingOf(k cs.Kind, ski string, counter model.MsgCounterType, upstream ucapi.LoadLimit) cs.Limit {
+func (c *Controller) pendingOf(k cs.Kind, msg *spineapi.Message, counter model.MsgCounterType, upstream ucapi.LoadLimit) cs.Limit {
 	fallback := fallbackLimit(k, upstream.Value, upstream.IsActive, upstream.Duration)
 	lc, id, err := limitID(c.entity, k)
 	if err != nil {
 		c.log.Warn("eebus: pending limit: falling back to the upstream value", "kind", k.String(), "error", err)
 		return fallback
 	}
-	msg := c.caps.get(ski, counter, captureWait)
 	item, partial, deletesPeriod, ok := limitItem(msg, id)
 	if !ok {
 		c.log.Warn("eebus: pending limit: raw write not captured in time, falling back to the upstream value",
@@ -163,7 +290,12 @@ func (c *Controller) pendingOf(k cs.Kind, ski string, counter model.MsgCounterTy
 			item.Value = mergeNumber(item.Value, d.Value)
 		}
 	}
-	return pendingLimit(k, item, partial, deletesPeriod, stored)
+	l := pendingLimit(k, item, partial, deletesPeriod, stored)
+	if _, _, err := remaining(item.TimePeriod); err != nil && l.Active {
+		c.log.Warn("eebus: the end of the limit can't be read; it applies until the box changes it",
+			"kind", k.String(), "msg", uint64(counter), "error", err)
+	}
+	return l
 }
 
 // limitReceived stores the limit the box wrote, read with the tolerant
@@ -230,21 +362,16 @@ func (c *Controller) approveConfigs(
 }
 
 // configWrite reads a pending configuration write; a duration key without
-// a readable value is 0 (evcc: hems/eebus/events.go:338-351).
+// a readable value is 0 (evcc: hems/eebus/events.go:338-351), a limit key
+// without one NaN, so that cs refuses either.
 func configWrite(configs []ucapi.PendingDeviceConfiguration) cs.ConfigWrite {
 	var w cs.ConfigWrite
 	for _, cfg := range configs {
 		switch cfg.KeyName {
 		case model.DeviceConfigurationKeyNameTypeFailsafeConsumptionActivePowerLimit:
-			if cfg.Value != nil && cfg.Value.ScaledNumber != nil {
-				v := cfg.Value.ScaledNumber.GetValue()
-				w.Consumption = &v
-			}
+			w.Consumption = configNumber(cfg.Value)
 		case model.DeviceConfigurationKeyNameTypeFailsafeProductionActivePowerLimit:
-			if cfg.Value != nil && cfg.Value.ScaledNumber != nil {
-				v := cfg.Value.ScaledNumber.GetValue()
-				w.Production = &v
-			}
+			w.Production = configNumber(cfg.Value)
 		case model.DeviceConfigurationKeyNameTypeFailsafeDurationMinimum:
 			var d time.Duration
 			if cfg.Value != nil && cfg.Value.Duration != nil {
@@ -257,6 +384,14 @@ func configWrite(configs []ucapi.PendingDeviceConfiguration) cs.ConfigWrite {
 		}
 	}
 	return w
+}
+
+func configNumber(v *model.DeviceConfigurationKeyValueValueType) *float64 {
+	f := math.NaN()
+	if v != nil && v.ScaledNumber != nil {
+		f = v.ScaledNumber.GetValue()
+	}
+	return &f
 }
 
 // updateBox derives the box from the use cases' remote entities, which the

@@ -50,6 +50,7 @@ publishes the limit in force over MQTT for evcc and Home Assistant.
 | Web page and its API | standalone off and bound to loopback; add-on on, Ingress only | go-bridgeui: Basic auth, Host, peer and same-origin checks | `internal/web/web.go` |
 | Pairing API: trust, key export and import | with the page | additionally `access`: password, Ingress, or this computer as localhost | `internal/web/pairing.go` |
 | Commissioning API and downloads | with the page | the same | `internal/web/commissioning.go` |
+| `POST /api/write` of the dashboard: test limit | with the page | the same | `internal/web/server.go` |
 | Files of the data directory, imported key files | on | permissions, parsing | `internal/identity/`, `internal/trust/store.go`, `internal/failsafe/` |
 
 ## Outbound connections
@@ -83,7 +84,7 @@ publishes the limit in force over MQTT for evcc and Home Assistant.
 | Decision | Where it is recorded |
 | --- | --- |
 | Whoever may publish on the broker can use the commands and the maintenance topics | `MQTTMaintenance` in `internal/config/config.go`, `command.go` |
-| Without credentials the page is readable to every permitted peer; pairing and commissioning additionally need `access` | `access` in `internal/web/pairing.go` |
+| Without credentials the page is readable to every permitted peer; pairing, commissioning and the dashboard's write additionally need `access` | `access` in `internal/web/pairing.go` |
 | A proxy that names localhost as the host and adds no header is not recognised | `docs/commissioning.md` |
 | Failed logins are not throttled, plain HTTP | go-bridgeui's audit profile |
 

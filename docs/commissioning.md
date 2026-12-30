@@ -5,7 +5,8 @@ dashboard). It shows both use cases with the limit in force, the box and its
 connection, the heartbeat, the failsafe values and where they come from,
 and the last ten answers to the box.
 
-The event log, the trace switch and the downloads need `WEB_USER` and
+The event log, the trace switch, the downloads and the test limit on the
+dashboard need `WEB_USER` and
 `WEB_PASSWORD`, or access through Home Assistant Ingress, or on the computer
 itself by `localhost` or a loopback address. With a reverse proxy on the same
 computer, set both keys: without them, what it passes on is locked. Only a proxy

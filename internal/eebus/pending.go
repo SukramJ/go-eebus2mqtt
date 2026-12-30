@@ -5,6 +5,7 @@ package eebus
 
 import (
 	"math"
+	"slices"
 	"sync"
 	"time"
 
@@ -92,7 +93,9 @@ func (c *captures) get(ski string, counter model.MsgCounterType, wait time.Durat
 }
 
 // limitItem finds the item of limit id in a write, and whether the write is
-// partial and deletes the item's time period.
+// partial and deletes the item's time period. An entry next to a delete filter
+// alone counts as partial: SPINE wants none there, the library merges it
+// (spine-go: model/update.go, UpdateList).
 func limitItem(msg *spineapi.Message, id model.LoadControlLimitIdType) (item model.LoadControlLimitDataType, partial, deletesPeriod, ok bool) {
 	if msg == nil || msg.Cmd.LoadControlLimitListData == nil {
 		return item, false, false, false
@@ -103,13 +106,125 @@ func limitItem(msg *spineapi.Message, id model.LoadControlLimitIdType) (item mod
 			break
 		}
 	}
-	partial = msg.FilterPartial != nil
+	partial = msg.FilterPartial != nil || msg.FilterDelete != nil
 	if del := msg.FilterDelete; del != nil && del.LoadControlLimitDataElements != nil &&
 		del.LoadControlLimitDataElements.TimePeriod != nil {
 		sel := del.LoadControlLimitListDataSelectors
 		deletesPeriod = sel == nil || sel.LimitId == nil || *sel.LimitId == id
 	}
 	return item, partial, deletesPeriod, ok
+}
+
+// refusal is why the bridge does not follow the form of a limit write.
+type refusal struct {
+	number model.ErrorNumberType
+	reason string
+}
+
+var (
+	// the write contradicts itself, lacks something required, or asks for what
+	// the use case does not allow
+	ambiguousWrite = &refusal{model.ErrorNumberTypeCommandRejected, cs.ReasonAmbiguousLimit}
+	// a form of SPINE (Protocol Specification V1.3.0 §5.3.4.2 Table 6) that the
+	// bridge does not support
+	unsupportedWrite = &refusal{model.ErrorNumberTypeRestrictedFunctionExchangeCombinationNotSupported, cs.ReasonUnsupportedLimit}
+)
+
+// refuseLimitWrite is nil for a write the bridge can follow. Such a write says
+// with the limitId, the primary identifier (LPC TS V1.0.0 §3.2.2.2.2.2 Table
+// 23), which of the limits ids every entry changes, and a delete filter reaches
+// only limits it has an entry for: the use cases, and with them the machine,
+// hear of a limit by its entry alone.
+//
+// A partial filter's selector beside the identifier is tolerated. SPINE does not
+// allow it (§5.3.4.6 rule 2), but it can't be misunderstood while it names the
+// one entry.
+//
+// A whole write replaces the list. The library then has no entry for a limit it
+// leaves out (spine-go: spine/function_data.go, UpdateData), and nothing tells
+// that limit's machine.
+func refuseLimitWrite(msg *spineapi.Message, ids []model.LoadControlLimitIdType) *refusal {
+	if msg.Cmd.LoadControlLimitListData == nil {
+		return ambiguousWrite
+	}
+	items := msg.Cmd.LoadControlLimitListData.LoadControlLimitData
+	ours := func(id *model.LoadControlLimitIdType) bool { return id != nil && slices.Contains(ids, *id) }
+
+	del := msg.FilterDelete
+	if del != nil {
+		// the end of the period is the one deletion the use case has (LPC TS §3.4.1.4)
+		el, sel := del.LoadControlLimitDataElements, del.LoadControlLimitListDataSelectors
+		if el == nil || el.TimePeriod == nil ||
+			el.LimitId != nil || el.IsLimitActive != nil || el.IsLimitChangeable != nil || el.Value != nil ||
+			sel != nil && !ours(sel.LimitId) {
+			return ambiguousWrite
+		}
+	}
+	var selector *model.LoadControlLimitListDataSelectorsType
+	if msg.FilterPartial != nil {
+		selector = msg.FilterPartial.LoadControlLimitListDataSelectors
+		if selector != nil && !ours(selector.LimitId) {
+			return ambiguousWrite
+		}
+	}
+
+	switch {
+	case len(items) == 0 && del != nil && msg.FilterPartial == nil:
+		return unsupportedWrite // deletes only
+	case len(items) == 0:
+		return ambiguousWrite
+	case len(items) == 1 && items[0].LimitId == nil && msg.FilterPartial != nil:
+		return unsupportedWrite // for the selected limit, or for all
+	}
+
+	whole := msg.FilterPartial == nil && del == nil
+	seen := map[model.LoadControlLimitIdType]bool{}
+	for _, it := range items {
+		if !ours(it.LimitId) || seen[*it.LimitId] || whole && it.IsLimitActive == nil {
+			return ambiguousWrite
+		}
+		seen[*it.LimitId] = true
+	}
+	if selector != nil && (len(items) != 1 || !seen[*selector.LimitId]) {
+		return ambiguousWrite
+	}
+
+	if del != nil {
+		period, sel := del.LoadControlLimitDataElements.TimePeriod, del.LoadControlLimitListDataSelectors
+		if period.StartTime != nil && period.EndTime == nil || // the library deletes the end with it
+			sel == nil && len(seen) < len(ids) ||
+			sel != nil && !seen[*sel.LimitId] {
+			return unsupportedWrite
+		}
+	}
+	return nil
+}
+
+// namesLimit reports whether an entry or a filter's selector names limit id;
+// the selector of a delete filter counts only for a write without entries.
+func namesLimit(msg *spineapi.Message, id model.LoadControlLimitIdType) bool {
+	if _, _, _, ok := limitItem(msg, id); ok {
+		return true
+	}
+	selects := func(f *model.FilterType) bool {
+		if f == nil || f.LoadControlLimitListDataSelectors == nil {
+			return false
+		}
+		sel := f.LoadControlLimitListDataSelectors.LimitId
+		return sel != nil && *sel == id
+	}
+	data := msg.Cmd.LoadControlLimitListData
+	return selects(msg.FilterPartial) || selects(msg.FilterDelete) && (data == nil || len(data.LoadControlLimitData) == 0)
+}
+
+// writtenLimit is what a refused write carries for the log: its entry for
+// limit id, else its first one.
+func writtenLimit(k cs.Kind, msg *spineapi.Message, id model.LoadControlLimitIdType) cs.Limit {
+	item, _, _, ok := limitItem(msg, id)
+	if data := msg.Cmd.LoadControlLimitListData; !ok && data != nil && len(data.LoadControlLimitData) > 0 {
+		item = data.LoadControlLimitData[0]
+	}
+	return pendingLimit(k, item, false, false, cs.Limit{})
 }
 
 // mergeNumber is the scaled number a partial write leaves stored: an element
@@ -160,10 +275,7 @@ func pendingLimit(k cs.Kind, item model.LoadControlLimitDataType, partial, delet
 
 	switch {
 	case item.TimePeriod != nil && item.TimePeriod.EndTime != nil:
-		l.HasDuration = true
-		if d, err := item.TimePeriod.GetDuration(); err == nil {
-			l.Duration = d
-		}
+		l.Duration, l.HasDuration, _ = remaining(item.TimePeriod)
 	case partial && !deletesPeriod:
 		l.Duration, l.HasDuration = stored.Duration, stored.HasDuration
 	}

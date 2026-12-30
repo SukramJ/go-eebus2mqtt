@@ -1,3 +1,54 @@
+# [Unreleased]
+
+## Changed
+
+- **You may have to act on this.** Without `WEB_USER` and `WEB_PASSWORD` the test
+  limit on the dashboard can be set and cleared on the computer itself as
+  `localhost` and through Home Assistant's Ingress only, as pairing already was;
+  other visitors get a 403. Set both credentials to use it from the network.
+  MQTT is not affected.
+- A limit write in a form the bridge does not follow is refused and logged as
+  `nack` (`docs/state-machine.md`). Error 8, valid but not supported: an entry
+  without a limit id, for the selected limit or for all; a write that only
+  deletes the end of a limit; a deletion for a limit the write has no entry for.
+  Error 7, contradictory, incomplete or not allowed by the use case: entries with and without an id, one limit
+  twice, a selector for another limit than the entry, an unknown limit, a whole
+  write without an id or without `isLimitActive`, a deletion of anything but the
+  period. Until now all of these but a write without entries were acknowledged.
+  Without an id the limit in force stayed as it was, and a whole write without
+  `isLimitActive` was taken as a deactivation.
+- Only the heartbeat of the control box that holds the limit binding counts.
+  With a second trusted device the failsafe could fail to come when the box fell
+  silent. When a box takes the place of another one, the bridge can go to the
+  failsafe until the new box has sent its next heartbeat, at most 60 s later, and
+  written its limit again.
+
+## Fixed
+
+- An active limit with a start time was acknowledged and then treated as expired,
+  and so were later limits written without a period. It now applies at once.
+- An active limit whose end can't be read was treated as expired. It now
+  applies until the box changes it.
+- A write of a failsafe limit without a readable value is refused; it was
+  acknowledged without effect.
+- A limit write without a message counter no longer ends the program.
+- The pairing page no longer lists the request of a device that has left again.
+- A control box paired by the SHIP Pairing Service can be removed on the pairing
+  page, and the page shows when it is connected. Its SKI is stored when it
+  connects; if you had also typed that SKI, the two entries become one, and
+  removing it ends the trust for good.
+- A trusted control box is connected also when many other devices wait for trust,
+  and what is kept about announced devices is limited (ship-go
+  v0.7.0-sukramj.3).
+- Removing a control box also ends a connection attempt in progress (ship-go
+  v0.7.0-sukramj.3).
+- An end of a limit with a UTC offset (`+01:00`) is read. Limit writes that wait
+  for a decision at the same time no longer make each other time out (spine-go
+  v0.8.0-sukramj.4).
+- A device can change its own bindings and subscriptions only. A device that
+  reports the address of another connected one is refused until it connects
+  again (spine-go v0.8.0-sukramj.4).
+
 # Version 0.1.6 (2026-12-30)
 
 ## Added

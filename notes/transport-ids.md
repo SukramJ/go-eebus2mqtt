@@ -27,8 +27,8 @@ lines of `go.mod`. Short names used in the evidence columns:
 
 | Short | Module in the catalog's evidence form |
 | --- | --- |
-| `ship` | `github.com/SukramJ/ship-go@v0.7.0-sukramj.2` (import path `github.com/enbility/ship-go`) |
-| `spine` | `github.com/SukramJ/spine-go@v0.8.0-sukramj.3` (import path `github.com/enbility/spine-go`) |
+| `ship` | `github.com/SukramJ/ship-go@v0.7.0-sukramj.3` (import path `github.com/enbility/ship-go`) |
+| `spine` | `github.com/SukramJ/spine-go@v0.8.0-sukramj.4` (import path `github.com/enbility/spine-go`) |
 | `eebus` | `github.com/SukramJ/eebus-go@v0.8.0-sukramj.2` |
 
 Go 1.27.5, host with 5 CPUs. Every statement is **measured** (read in the
