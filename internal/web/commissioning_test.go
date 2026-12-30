@@ -232,7 +232,7 @@ func TestFailsafeResetRoute(t *testing.T) {
 	}{
 		{"done", nil, http.StatusOK, `{"ok":true}`},
 		{"not saved", fmt.Errorf("%w: %w", eebus.ErrFailsafeNotSaved, errors.New("disk full")), http.StatusOK, `disk full`},
-		{"the box was faster", eebus.ErrFailsafeChanged, http.StatusConflict, `control box`},
+		{"the box was faster", eebus.ErrFailsafeChanged, http.StatusConflict, `failsafe values have changed`},
 		{"failed", errors.New("no feature"), http.StatusInternalServerError, `no feature`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

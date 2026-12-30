@@ -47,3 +47,9 @@ func (c *Controller) StoreFailsafeConsumption(w float64) {
 		panic(err)
 	}
 }
+
+// Settle waits until the write being answered is done with, its list completed.
+func (c *Controller) Settle() {
+	c.stateMu.Lock()
+	c.stateMu.Unlock() //nolint:gocritic,staticcheck // nothing to do but wait
+}

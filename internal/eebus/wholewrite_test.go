@@ -19,9 +19,12 @@ import (
 
 const fnConfig = "deviceConfigurationKeyValueListData"
 
-// list is what the box reads of a server list, by identifier.
+// list is what the box reads of a server list, by identifier, once the bridge
+// is done with the last write: the box has its answer before the bridge has
+// completed the list (docs/state-machine.md, "Answers to the box").
 func (p *rawPeer) list(r *rig, typ model.FeatureTypeType, fn, element, id string) map[int]obj {
 	p.t.Helper()
+	r.ctl.Settle()
 	cmd := p.reply(p.send("read", p.guard(), p.server(r, typ), nil, obj{fn: obj{}}), fn).cmd
 	return byID(p.t, cmd, fn, element, id)
 }
@@ -158,6 +161,7 @@ func TestWholeWrite_OmittedLimitStaysOff(t *testing.T) {
 	lpp := 1 - id
 	p.result("LPP limit", p.writeEntries(r, partialFilter(nil),
 		activeLimit(-3000, obj{"limitId": lpp, "timePeriod": obj{"endTime": "PT1M"}})), 0)
+	r.waitState(cs.LPP, cs.Limited) // taken over, before the clock moves
 	if !r.ctl.SetTestLimit(cs.LPP, 500, time.Hour) {
 		t.Fatal("test limit refused")
 	}
@@ -165,6 +169,7 @@ func TestWholeWrite_OmittedLimitStaysOff(t *testing.T) {
 	p.result("heartbeat", p.heartbeat(nil), 0)
 	p.result("whole write", p.writeEntries(r, nil, activeLimit(1000, obj{"limitId": id})), 0)
 	limitEntry(t, p.limits(r)[lpp], -3000, false)
+	r.waitState(cs.LPP, cs.UnlimitedControlled)
 	if st := r.ctl.Status(cs.LPP); st.State != cs.UnlimitedControlled || st.Stored.Active {
 		t.Errorf("%v %+v, want the limit over", st.State, st.Stored)
 	}
