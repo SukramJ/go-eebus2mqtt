@@ -6,8 +6,11 @@ connection, the heartbeat, the failsafe values and where they come from,
 and the last ten answers to the box.
 
 The event log, the trace switch and the downloads need `WEB_USER` and
-`WEB_PASSWORD`, or access from the host itself or through Home Assistant
-Ingress. With a reverse proxy on the same host, set both keys.
+`WEB_PASSWORD`, or access through Home Assistant Ingress, or on the computer
+itself by `localhost` or a loopback address. With a reverse proxy on the same
+computer, set both keys: without them, what it passes on is locked. Only a proxy
+that names `localhost` as the host and adds no header of its own looks to the
+program like you, so do not leave the keys out there.
 
 ## Limitation log
 
