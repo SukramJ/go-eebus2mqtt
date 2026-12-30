@@ -1,4 +1,4 @@
-# [Unreleased]
+# Version 0.1.8 (2026-12-30)
 
 ## Fixed
 
