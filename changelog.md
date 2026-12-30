@@ -54,6 +54,10 @@
   v0.7.0-sukramj.3).
 - Removing a control box also ends a connection attempt in progress (ship-go
   v0.7.0-sukramj.3).
+- A connection to a control box could take 10 s longer or more, or fail and need
+  another attempt, when the first message arrived too early, mostly on a busy
+  computer. After a failed attempt another one always follows (ship-go
+  v0.7.0-sukramj.4).
 - An end of a limit with a UTC offset (`+01:00`) is read. Limit writes that wait
   for a decision at the same time no longer make each other time out (spine-go
   v0.8.0-sukramj.4).

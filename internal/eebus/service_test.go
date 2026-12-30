@@ -81,7 +81,7 @@ func TestEEBUSModulesArePinned(t *testing.T) {
 		// the disconnect panic and heartbeat fixes (notes/fork-diff-facts.md)
 		"replace github.com/enbility/eebus-go => github.com/SukramJ/eebus-go v0.8.0-sukramj.2",
 		// the mDNS entry race fix (notes/fork-diff-facts.md)
-		"replace github.com/enbility/ship-go => github.com/SukramJ/ship-go v0.7.0-sukramj.3",
+		"replace github.com/enbility/ship-go => github.com/SukramJ/ship-go v0.7.0-sukramj.4",
 	} {
 		if !strings.Contains(gomod, line) {
 			t.Errorf("go.mod lacks %q", line)

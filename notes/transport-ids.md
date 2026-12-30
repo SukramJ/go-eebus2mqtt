@@ -27,7 +27,7 @@ lines of `go.mod`. Short names used in the evidence columns:
 
 | Short | Module in the catalog's evidence form |
 | --- | --- |
-| `ship` | `github.com/SukramJ/ship-go@v0.7.0-sukramj.3` (import path `github.com/enbility/ship-go`) |
+| `ship` | `github.com/SukramJ/ship-go@v0.7.0-sukramj.4` (import path `github.com/enbility/ship-go`) |
 | `spine` | `github.com/SukramJ/spine-go@v0.8.0-sukramj.4` (import path `github.com/enbility/spine-go`) |
 | `eebus` | `github.com/SukramJ/eebus-go@v0.8.0-sukramj.2` |
 
@@ -115,7 +115,7 @@ marks are `M`. Server test cases apply where the DUT offers the SHIP service
 | TC_SHIP_MSG_001 | S\|C | a frame with an empty message value is ignored or the connection closed; the DUT stays usable | test | `internal/eebus`: `TestATC_TC_SHIP_MSG_001_EmptyValue` | DUT is the bridge service; it closes the connection, the test also accepts ignoring as the test case does |
 | TC_SHIP_MSG_002 | S\|C | a frame with an unknown message type likewise | test | `internal/eebus`: `TestATC_TC_SHIP_MSG_002_UnknownType` | DUT is the bridge service; it ignores the message and answers the later request, the test also accepts closing |
 | TC_SHIP_MSG_003 | S\|C | JSON with space, tab, line feed and carriage return between tokens is parsed | library | `ship/helper_test.go:39` `TestJsonFromEEBUSJsonWhitespace`; `ship/hs_access_test.go:346` `AccessSuite.Test_AccessMethodsRequest_WithSpaces` | the converter test covers the four kinds; `parseMessage` uses it (`ship/connection_serialization.go:133-148`); the suite test answers a request with spaces |
-| TC_SHIP_CMI_001 | S | invalid CMI message type: the server answers and closes | library | `ship/hs_init_server_test.go:105` `InitServerSuite.Test_ServerWait_InvalidMsgType` | state error and the last message is the CMI reply; the close is `endHandshakeWithError` (`ship/handshake.go:258-272`), delivery before close in `ws/websocket_close_flush_test.go:22` |
+| TC_SHIP_CMI_001 | S | invalid CMI message type: the server answers and closes | library | `ship/hs_init_server_test.go:105` `InitServerSuite.Test_ServerWait_InvalidMsgType` | state error and the last message is the CMI reply; the close is `endHandshakeWithError` (`ship/handshake.go:263-277`), delivery before close in `ws/websocket_close_flush_test.go:22` |
 | TC_SHIP_CMI_002 | C | invalid CMI message type: the client closes without a message | library | `ship/hs_init_client_test.go:118` `InitClientSuite.Test_ClientWait_InvalidMsgType` | state error, nothing sent |
 | TC_SHIP_CMI_003 | S | CMI timeout: still open early, closed after the timeout | test | `internal/eebus`: `TestATC_TC_SHIP_CMI_003_ServerTimeout` | DUT is the bridge service; also asserts no close before 10 s |
 | TC_SHIP_CMI_004 | C | the same as client | test | `internal/eebus`: `TestATC_TC_SHIP_CMI_004_ClientTimeout` | DUT is the pinned ship-go hub, not the bridge service; also asserts no close before 10 s |
