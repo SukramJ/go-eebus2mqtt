@@ -346,6 +346,23 @@ func TestPendingSurvivesUpdatesOutOfOrder(t *testing.T) {
 	}
 }
 
+// ship-go reports a state 500 ms late (hub/hub_shipconnection.go,
+// HandleShipHandshakeStateUpdate): a request that arrives after its device has left, when the hub knows
+// nothing of it any more, is not listed. Bite: take the update's state then.
+func TestRequestOfADeviceThatLeftIsNotPending(t *testing.T) {
+	t.Parallel()
+	svc := &fakeService{}
+	m := NewManager(open(t, t.TempDir()), "", "", nil)
+	m.Attach(svc)
+	pending(m, skiA)
+	delete(svc.current, skiA)
+	m.RemoteServiceDisconnected(nil, shipapi.ServiceIdentity{SKI: skiA})
+	update(m, skiA, shipapi.ConnectionStateReceivedPairingRequest)
+	if p := m.Pending(); len(p) != 0 {
+		t.Fatalf("pending %+v, want none", p)
+	}
+}
+
 // A trusted SKI is never listed as pending.
 func TestTrustedSKIIsNeverPending(t *testing.T) {
 	t.Parallel()

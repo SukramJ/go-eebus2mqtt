@@ -24,6 +24,7 @@
 - A write of a failsafe limit without a readable value is refused; it was
   acknowledged without effect.
 - A limit write without a message counter no longer ends the program.
+- The pairing page no longer lists the request of a device that has left again.
 - A control box paired by the SHIP Pairing Service can be removed on the pairing
   page, and the page shows when it is connected. Its SKI is stored when it
   connects; if you had also typed that SKI, the two entries become one, and

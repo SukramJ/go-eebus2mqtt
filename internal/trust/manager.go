@@ -326,8 +326,8 @@ func terminal(s shipapi.ConnectionState) bool {
 //
 // ship-go sends every update from its own goroutine after 500 ms
 // (hub/hub_shipconnection.go:160-168), so updates arrive in any order; the
-// decision therefore rests on the hub's current state where it is known,
-// and the update's own state only adds a request, never keeps a stale one.
+// decision therefore rests on the hub's current state, and the update's own
+// state only adds a request, never keeps a stale one.
 func (m *Manager) ServicePairingDetailUpdate(id shipapi.ServiceIdentity, detail *shipapi.ConnectionStateDetail) {
 	if detail == nil || id.SKI == "" {
 		return
@@ -335,6 +335,8 @@ func (m *Manager) ServicePairingDetailUpdate(id shipapi.ServiceIdentity, detail 
 	ski := strings.ToLower(id.SKI)
 	state := detail.State()
 	if svc := m.service(); svc != nil {
+		// a device the hub no longer knows has left, and its request with it
+		state = shipapi.ConnectionStateNone
 		if cur := svc.PairingDetailFor(id); cur != nil {
 			state = cur.State()
 		}
