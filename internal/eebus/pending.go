@@ -24,8 +24,10 @@ const captureWait = 2 * time.Second
 // captureTTL drops captured messages nobody asked for.
 const captureTTL = 30 * time.Second
 
+// captureKey names a write: a box counts its messages anew after a reconnect,
+// and the library then has a new remote device for it.
 type captureKey struct {
-	ski     string
+	device  spineapi.DeviceRemoteInterface
 	counter model.MsgCounterType
 }
 
@@ -62,7 +64,7 @@ func (c *captures) put(msg *spineapi.Message) {
 	if msg == nil || msg.RequestHeader == nil || msg.RequestHeader.MsgCounter == nil || msg.DeviceRemote == nil {
 		return
 	}
-	k := captureKey{msg.DeviceRemote.Ski(), *msg.RequestHeader.MsgCounter}
+	k := captureKey{msg.DeviceRemote, *msg.RequestHeader.MsgCounter}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for key, e := range c.m {
@@ -77,10 +79,10 @@ func (c *captures) put(msg *spineapi.Message) {
 	}
 }
 
-// get waits up to wait for the message of (ski, counter).
-func (c *captures) get(ski string, counter model.MsgCounterType, wait time.Duration) *spineapi.Message {
+// get waits up to wait for the message of (device, counter).
+func (c *captures) get(device spineapi.DeviceRemoteInterface, counter model.MsgCounterType, wait time.Duration) *spineapi.Message {
 	c.mu.Lock()
-	e := c.entry(captureKey{ski, counter})
+	e := c.entry(captureKey{device, counter})
 	c.mu.Unlock()
 	t := time.NewTimer(wait)
 	defer t.Stop()

@@ -27,7 +27,7 @@ import (
 
 // onEvent is the one event callback of both use cases (eebus-go:
 // usecases/cs/lpc/types.go:9-54, cs/lpp/types.go:9-54).
-func (c *Controller) onEvent(ski string, _ spineapi.DeviceRemoteInterface, _ spineapi.EntityRemoteInterface, event eebusapi.EventType) {
+func (c *Controller) onEvent(ski string, device spineapi.DeviceRemoteInterface, _ spineapi.EntityRemoteInterface, event eebusapi.EventType) {
 	if !c.enter() {
 		return
 	}
@@ -42,9 +42,9 @@ func (c *Controller) onEvent(ski string, _ spineapi.DeviceRemoteInterface, _ spi
 		}
 		c.m.Heartbeat(c.now())
 	case lpc.LimitWriteApprovalRequired:
-		c.approveLimits(cs.LPC, ski)
+		c.approveLimits(cs.LPC, ski, device)
 	case lpp.LimitWriteApprovalRequired:
-		c.approveLimits(cs.LPP, ski)
+		c.approveLimits(cs.LPP, ski, device)
 	case lpc.DataUpdateLimit:
 		c.limitReceived(cs.LPC)
 	case lpp.DataUpdateLimit:
@@ -223,13 +223,13 @@ func (c *Controller) recordRefusal(msg *spineapi.Message, r *refusal) {
 // approveLimits answers the pending limit writes of k, oldest first. It
 // runs on the library's approval goroutine; the wait for the captured
 // message is bounded by captureWait.
-func (c *Controller) approveLimits(k cs.Kind, ski string) {
+func (c *Controller) approveLimits(k cs.Kind, ski string, device spineapi.DeviceRemoteInterface) {
 	c.boxMu.Lock()
 	c.guard = ski // the library passes on writes of the bound box only
 	c.boxMu.Unlock()
 	pending := c.pendingLimits(k)
 	for _, counter := range slices.Sorted(maps.Keys(pending)) {
-		msg := c.caps.get(ski, counter, captureWait)
+		msg := c.caps.get(device, counter, captureWait)
 		if msg != nil {
 			if r := c.refuse(msg); r != nil {
 				// captureWrite has answered and logged it; this sends nothing and

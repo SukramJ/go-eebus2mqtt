@@ -25,6 +25,9 @@
 
 ## Fixed
 
+- When a control box reconnects within half a minute and counts its messages anew,
+  its limit is no longer decided on and logged with the values of an earlier
+  write with the same number.
 - An active limit with a start time was acknowledged and then treated as expired,
   and so were later limits written without a period. It now applies at once.
 - An active limit whose end can't be read was treated as expired. It now
