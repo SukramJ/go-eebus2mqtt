@@ -501,3 +501,22 @@ func TestTestLimitInFailsafe(t *testing.T) {
 	h.m.SetTestLimit(LPC, 9000, at(time.Minute), at(2*time.Second))
 	h.want(LPC, at(3*time.Second), Init, fs4200)
 }
+
+// One refused limit refuses the other one of the same write, which does not
+// count as written: LPC stays in init, LPP leaves it (T2).
+func TestApproveLimits_OneAnswer(t *testing.T) {
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	m := New(Config{FailsafeConsumption: 4200, FailsafeDuration: 2 * time.Hour, ProductionNominalMax: 10000}, now)
+	m.Heartbeat(now)
+	got := m.ApproveLimits(map[Kind]Limit{LPC: {Value: 1000, Active: true}, LPP: {Value: -1, Active: true}}, now)
+	if got[LPC] != (Verdict{Reason: ReasonOtherLimit}) || got[LPP] != (Verdict{Reason: ReasonInvalidLimit}) {
+		t.Errorf("verdicts %+v", got)
+	}
+	if a, b := m.Status(LPC, now), m.Status(LPP, now); a.State != Init || b.State != UnlimitedControlled || *a.LastVerdict != got[LPC] {
+		t.Errorf("LPC %v (%+v), LPP %v", a.State, a.LastVerdict, b.State)
+	}
+	got = m.ApproveLimits(map[Kind]Limit{LPC: {Value: 1000}, LPP: {Value: 1}}, now)
+	if !got[LPC].Accept || !got[LPP].Accept {
+		t.Errorf("verdicts %+v, want both accepted", got)
+	}
+}

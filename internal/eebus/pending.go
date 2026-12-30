@@ -142,9 +142,9 @@ var (
 // allow it (§5.3.4.6 rule 2), but it can't be misunderstood while it names the
 // one entry.
 //
-// A whole write replaces the list. The library then has no entry for a limit it
-// leaves out (spine-go: spine/function_data.go, UpdateData), and nothing tells
-// that limit's machine.
+// A whole write replaces the list (spine-go: spine/function_data.go,
+// UpdateData). A limit it leaves out is not changed by it: its machine keeps it,
+// and the bridge puts its entry back (complete.go).
 func refuseLimitWrite(msg *spineapi.Message, ids []model.LoadControlLimitIdType) *refusal {
 	if msg.Cmd.LoadControlLimitListData == nil {
 		return ambiguousWrite

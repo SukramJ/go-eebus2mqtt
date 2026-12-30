@@ -70,7 +70,9 @@ leads to `init`.
 | a failsafe duration minimum outside 2 h … 24 h | refused; above 24 h the bridge sets its own value to 24 h, except for a duration too long to be read (over 292 years): that is refused only |
 | other failsafe values | accepted and stored for the next start |
 
-A refused write never changes the stored limit.
+A refused write never changes the stored limit. A write that carries both limits
+gets one answer: if one of them is refused, the other one is refused with it and
+does not count as a received limit.
 
 Before it refuses a write for a missing heartbeat or a missing limit, the bridge
 waits up to 200 ms for one: the library reports every message on a goroutine of
@@ -90,6 +92,19 @@ period, of limits the write has an entry for.
 
 The box gets one answer. It is logged as `nack` for the use cases the write
 names, for both when it names none.
+
+A whole write, one without a filter, replaces the stored list. What it leaves
+out the bridge puts back as soon as the write is stored, before it takes another
+one: the entry of the other limit, as it was, with its value, state and end, and
+`isLimitChangeable`, which is the server's to state (LPC TS V1.0.0 §3.1.3.5,
+§3.2.1.3.1.1; the same in LPP TS). A `false` there counts as left out, as in a
+partial write. The other limit stays in force and does not count as received. A
+box that has subscribed gets two notifies, the second one with the complete
+list. The failsafe values and `isValueChangeable` are treated the same.
+
+`ack` is logged when the library has stored the write. If it has not done so
+within 2 s after the bridge approved it, for example because the connection
+ended, the bridge refuses the write with error 7 and logs `nack` (`not stored`).
 
 ## Whose heartbeat counts
 

@@ -97,6 +97,8 @@ const (
 	ReasonInvalidConfig        = "invalid"
 	ReasonAmbiguousLimit       = "ambiguous limit write"
 	ReasonUnsupportedLimit     = "unsupported form of a limit write"
+	ReasonOtherLimit           = "refused with the other limit of the same write"
+	ReasonNotStored            = "not stored"
 )
 
 // Config are the values in force at start: the failsafe values are the
@@ -221,31 +223,54 @@ func (m *Machine) AcceptsConfig(w ConfigWrite, now time.Time) bool {
 // never changes the stored limit; a NACKed write that would have been
 // evaluated still counts as written for T2/T7.
 func (m *Machine) ApproveLimit(k Kind, l Limit, now time.Time) Verdict {
+	return m.ApproveLimits(map[Kind]Limit{k: l}, now)[k]
+}
+
+// ApproveLimits decides on a write that carries the limits of several use
+// cases. It has one answer, so one refused limit refuses the others too, with
+// ReasonOtherLimit; they don't count as written.
+func (m *Machine) ApproveLimits(limits map[Kind]Limit, now time.Time) map[Kind]Verdict {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.evaluate(now)
-	uc := m.uc[k]
+	out := make(map[Kind]Verdict, len(limits))
+	refused := false
+	for k, l := range limits {
+		out[k] = m.limitVerdict(k, l, now)
+		refused = refused || !out[k].Accept
+	}
+	for k, v := range out {
+		uc := m.uc[k]
+		switch {
+		case !v.Accept:
+			if v.Reason != ReasonNoPrecedingHeartbeat && m.acceptsLimitWrite(uc, now) {
+				uc.limitAt = now
+			}
+		case refused:
+			v = Verdict{Reason: ReasonOtherLimit}
+			out[k] = v
+		default:
+			uc.deactivated = false // superseded by this limit
+		}
+		uc.verdict = &v
+	}
+	m.evaluate(now)
+	return out
+}
 
-	var v Verdict
+// limitVerdict is the verdict table for one limit; caller holds mu.
+func (m *Machine) limitVerdict(k Kind, l Limit, now time.Time) Verdict {
 	switch {
 	case invalid(l.Value):
-		v = Verdict{Reason: ReasonInvalidLimit}
+		return Verdict{Reason: ReasonInvalidLimit}
 	// An active limit with duration 0 is a deactivation (notes/lpc-lpp-facts.md §2) and
 	// is accepted.
 	case k == LPP && l.Active && (!l.HasDuration || l.Duration != 0) && m.cfg.ProductionNominalMax <= 0:
-		v = Verdict{Reason: ReasonNoNominalMax}
-	case !m.acceptsLimitWrite(uc, now):
-		v = Verdict{Reason: ReasonNoPrecedingHeartbeat}
-	default:
-		v = Verdict{Accept: true}
-		uc.deactivated = false // superseded by this limit
+		return Verdict{Reason: ReasonNoNominalMax}
+	case !m.acceptsLimitWrite(m.uc[k], now):
+		return Verdict{Reason: ReasonNoPrecedingHeartbeat}
 	}
-	if !v.Accept && v.Reason != ReasonNoPrecedingHeartbeat && m.acceptsLimitWrite(uc, now) {
-		uc.limitAt = now
-	}
-	uc.verdict = &v
-	m.evaluate(now)
-	return v
+	return Verdict{Accept: true}
 }
 
 // RefuseLimit records the refusal of a write whose form the bridge does not
