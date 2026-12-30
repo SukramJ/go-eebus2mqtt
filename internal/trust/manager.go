@@ -204,21 +204,24 @@ func (m *Manager) Deny(ski string) error {
 }
 
 // Remove untrusts a stored box and closes its connection
-// (ship-go: hub/hub_pairing.go:188-216). REMOTE_SKI cannot be removed here.
-func (m *Manager) Remove(ski string) error {
+// (ship-go: hub/hub_pairing.go:188-216). shipID names a box that has no SKI
+// yet; either may be empty. REMOTE_SKI cannot be removed here.
+func (m *Manager) Remove(ski, shipID string) error {
 	ski = strings.ToLower(strings.TrimSpace(ski))
 	if ski != "" && ski == m.configured.SKI {
 		return errors.New("trust: REMOTE_SKI is configuration; remove it from the configuration")
 	}
-	e, ok, err := m.store.Remove(shipapi.ServiceIdentity{SKI: ski})
+	removed, err := m.store.Remove(shipapi.ServiceIdentity{SKI: ski, ShipID: shipID})
 	if err != nil {
 		return err
 	}
-	if !ok {
+	if len(removed) == 0 {
 		return ErrUnknown
 	}
 	if svc := m.service(); svc != nil {
-		svc.UnregisterRemoteService(e.ServiceIdentity)
+		for _, e := range removed {
+			svc.UnregisterRemoteService(e.ServiceIdentity)
+		}
 	}
 	m.changed()
 	return nil
@@ -255,9 +258,24 @@ func validSKI(s string) bool {
 
 // --- eebusapi.ServiceReaderInterface ---
 
-// RemoteServiceConnected implements the service reader.
+// RemoteServiceConnected implements the service reader. The identity is the one
+// the handshake has proven (ship-go: hub/hub_shipconnection.go,
+// HandleShipHandshakeStateUpdate); a box of the Pairing Service gets its SKI
+// here, as ServiceUpdated comes only for a SHIP id that was not known
+// (ship/hs_access.go).
 func (m *Manager) RemoteServiceConnected(_ eebusapi.ServiceInterface, id shipapi.ServiceIdentity) {
 	m.log.Info("eebus.remote_connected", slog.String("ski", id.SKI), slog.String("ship_id", id.ShipID))
+	m.learn(id)
+}
+
+func (m *Manager) learn(id shipapi.ServiceIdentity) {
+	changed, err := m.store.Learn(id)
+	if err != nil {
+		m.log.Error("trust.save_failed", slog.String("err", err.Error()))
+	}
+	if changed {
+		m.changed()
+	}
 }
 
 // RemoteServiceDisconnected implements the service reader; a pending
@@ -283,32 +301,7 @@ func (m *Manager) VisibleRemoteMdnsServicesUpdated(_ eebusapi.ServiceInterface, 
 
 // ServiceUpdated implements the service reader: a stored identity learns
 // its SHIP id or SKI after the handshake (evcc: server/eebus/eebus.go:665-672).
-func (m *Manager) ServiceUpdated(id shipapi.ServiceIdentity) {
-	for _, e := range m.store.Identities() {
-		if (id.SKI == "" || !strings.EqualFold(e.SKI, id.SKI)) && (id.ShipID == "" || e.ShipID != id.ShipID) {
-			continue
-		}
-		{
-			merged := e
-			if id.SKI != "" {
-				merged.SKI = id.SKI
-			}
-			if id.ShipID != "" {
-				merged.ShipID = id.ShipID
-			}
-			if id.Fingerprint != "" {
-				merged.Fingerprint = id.Fingerprint
-			}
-			if merged != e {
-				if err := m.store.Upsert(merged); err != nil {
-					m.log.Error("trust.save_failed", slog.String("err", err.Error()))
-				}
-				m.changed()
-			}
-			return
-		}
-	}
-}
+func (m *Manager) ServiceUpdated(id shipapi.ServiceIdentity) { m.learn(id) }
 
 // terminal reports whether a pairing state ends a waiting request.
 // ship-go maps a hello that waits for trust to ReceivedPairingRequest
@@ -393,9 +386,9 @@ func (m *Manager) ServiceAutoTrustFailed(_ eebusapi.ServiceInterface, id shipapi
 
 // ServiceAutoTrustRemoved implements the service reader (evcc: eebus.go:728-738).
 func (m *Manager) ServiceAutoTrustRemoved(_ eebusapi.ServiceInterface, id shipapi.ServiceIdentity, reason string) {
-	if _, ok, err := m.store.Remove(id); err != nil {
+	if removed, err := m.store.Remove(id); err != nil {
 		m.log.Error("trust.save_failed", slog.String("err", err.Error()))
-	} else if ok {
+	} else if len(removed) > 0 {
 		m.changed()
 	}
 	m.log.Info("eebus.auto_trust_removed", slog.String("ski", id.SKI), slog.String("reason", reason))

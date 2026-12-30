@@ -5,6 +5,7 @@ package trust
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -27,7 +28,9 @@ const (
 type fakeService struct {
 	calls      []string
 	registered []shipapi.ServiceIdentity
-	current    map[string]shipapi.ConnectionState
+
+	unregistered []shipapi.ServiceIdentity
+	current      map[string]shipapi.ConnectionState
 }
 
 func (f *fakeService) PairingDetailFor(id shipapi.ServiceIdentity) *shipapi.ConnectionStateDetail {
@@ -45,6 +48,7 @@ func (f *fakeService) RegisterRemoteService(id shipapi.ServiceIdentity) {
 
 func (f *fakeService) UnregisterRemoteService(id shipapi.ServiceIdentity) {
 	f.calls = append(f.calls, "unregister "+id.SKI)
+	f.unregistered = append(f.unregistered, id)
 }
 
 func (f *fakeService) CancelPairing(id shipapi.ServiceIdentity) {
@@ -60,7 +64,14 @@ func open(t *testing.T, dir string) *Store {
 	return s
 }
 
+// pending is a request the hub holds and reports.
 func pending(m *Manager, ski string) {
+	if f, ok := m.service().(*fakeService); ok {
+		if f.current == nil {
+			f.current = map[string]shipapi.ConnectionState{}
+		}
+		f.current[ski] = shipapi.ConnectionStateReceivedPairingRequest
+	}
 	m.ServicePairingDetailUpdate(shipapi.ServiceIdentity{SKI: ski},
 		shipapi.NewConnectionStateDetail(shipapi.ConnectionStateReceivedPairingRequest, nil))
 }
@@ -198,7 +209,7 @@ func TestRemoveUnregisters(t *testing.T) {
 	if err := m.Add(skiA, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Remove(skiA); err != nil {
+	if err := m.Remove(skiA, ""); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(svc.calls, []string{"register " + skiA, "unregister " + skiA}) {
@@ -258,7 +269,7 @@ func TestConfiguredSKIIsNotStored(t *testing.T) {
 	if !slices.Equal(svc.calls, []string{"register " + skiA}) || !m.Paired() {
 		t.Fatalf("calls %v paired %v", svc.calls, m.Paired())
 	}
-	if err := m.Remove(skiA); err == nil {
+	if err := m.Remove(skiA, ""); err == nil {
 		t.Fatal("REMOTE_SKI removed")
 	}
 	b1, _ := os.ReadFile(before.Path())
@@ -282,6 +293,7 @@ func TestPendingIsNeverTrustedWithoutAccept(t *testing.T) {
 		t.Fatalf("paired %v calls %v", m.Paired(), svc.calls)
 	}
 	// another state ends the request
+	svc.current[skiA] = shipapi.ConnectionStateRemoteDeniedTrust
 	m.ServicePairingDetailUpdate(shipapi.ServiceIdentity{SKI: skiA},
 		shipapi.NewConnectionStateDetail(shipapi.ConnectionStateRemoteDeniedTrust, nil))
 	if len(m.Pending()) != 0 {
@@ -342,5 +354,137 @@ func TestTrustedSKIIsNeverPending(t *testing.T) {
 	pending(m, skiA)
 	if p := m.Pending(); len(p) != 0 {
 		t.Fatalf("pending %v", p)
+	}
+}
+
+// paired is a box as the Pairing Service reports it: the pairing record has a
+// SHIP id and a fingerprint, the SKI is known only once the box has connected
+// (ship-go v0.7.0: hub/hub_pairing.go, OnPairingSuccess).
+var paired = shipapi.ServiceIdentity{ShipID: "BOX-1", Fingerprint: "ab12", PairingType: shipapi.PairingTypeAddCu}
+
+// connected is the same box once connected (hub/hub_shipconnection.go,
+// HandleShipHandshakeStateUpdate).
+var connected = shipapi.ServiceIdentity{SKI: skiA, ShipID: "BOX-1", Fingerprint: "ab12", PairingType: shipapi.PairingTypeAddCu}
+
+// Bite: look for the SKI only.
+func TestRemoveByShipID(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	svc := &fakeService{}
+	m := NewManager(open(t, dir), "", "", nil)
+	m.Attach(svc)
+	m.ServiceAutoTrusted(nil, paired)
+	if err := m.Remove("", "BOX-2"); !errors.Is(err, ErrUnknown) {
+		t.Errorf("another SHIP id: %v, want ErrUnknown", err)
+	}
+	if err := m.Remove("", ""); !errors.Is(err, ErrUnknown) {
+		t.Errorf("no identifier: %v, want ErrUnknown", err)
+	}
+	if err := m.Remove("", "BOX-1"); err != nil {
+		t.Fatal(err)
+	}
+	if len(svc.unregistered) != 1 || svc.unregistered[0].ShipID != "BOX-1" {
+		t.Fatalf("unregistered %+v, want the box", svc.unregistered)
+	}
+	if NewManager(open(t, dir), "", "", nil).Paired() {
+		t.Fatal("removed box still stored")
+	}
+}
+
+// The SKI is stored when the box connects, and an entry for the typed SKI
+// becomes one with it, so one removal ends the trust. Bite: no store update in
+// RemoteServiceConnected.
+func TestConnectionCompletesTheEntry(t *testing.T) {
+	t.Parallel()
+	for _, typed := range []bool{false, true} {
+		dir := t.TempDir()
+		svc := &fakeService{}
+		m := NewManager(open(t, dir), "", "", nil)
+		m.Attach(svc)
+		m.ServiceAutoTrusted(nil, paired)
+		if typed {
+			if err := m.Add(skiA, "192.0.2.7"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		m.RemoteServiceConnected(nil, connected)
+		got := NewManager(open(t, dir), "", "", nil).store.Identities()
+		if len(got) != 1 || got[0].SKI != skiA || got[0].ShipID != "BOX-1" || got[0].Fingerprint != "ab12" ||
+			got[0].PairingType != shipapi.PairingTypeAddCu || (got[0].IPv4 == "192.0.2.7") != typed {
+			t.Fatalf("typed=%v: stored %+v, want one complete entry", typed, got)
+		}
+		if err := m.Remove(skiA, "BOX-1"); err != nil {
+			t.Fatal(err)
+		}
+		if NewManager(open(t, dir), "", "", nil).Paired() {
+			t.Fatalf("typed=%v: the box is trusted again at the next start", typed)
+		}
+		if n := len(svc.unregistered); n != 1 || svc.unregistered[n-1].SKI != skiA {
+			t.Fatalf("typed=%v: unregistered %+v, want the SKI, which closes the connection", typed, svc.unregistered)
+		}
+	}
+}
+
+// Two entries that share only what a device says of itself stay two; both go
+// when the box is removed by that SHIP id.
+func TestSHIPIDDoesNotJoinEntries(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	svc := &fakeService{}
+	m := NewManager(open(t, dir), "", "", nil)
+	m.Attach(svc)
+	m.ServiceAutoTrusted(nil, paired)
+	for _, id := range []shipapi.ServiceIdentity{{SKI: skiB, ShipID: "BOX-1"}, {SKI: skiA}} {
+		if err := m.store.Upsert(Entry{ServiceIdentity: id, Source: SourceAccepted}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := m.store.Identities(); len(got) != 3 {
+		t.Fatalf("stored %+v, want three entries", got)
+	}
+	if err := m.Remove("", "BOX-1"); err != nil {
+		t.Fatal(err)
+	}
+	if got := NewManager(open(t, dir), "", "", nil).store.Identities(); len(got) != 1 || got[0].SKI != skiA {
+		t.Fatalf("stored %+v, want only the unrelated box", got)
+	}
+	// each with its full identity: without a SKI the hub needs both others
+	if len(svc.unregistered) != 2 || svc.unregistered[0] != paired || svc.unregistered[1].SKI != skiB {
+		t.Fatalf("unregistered %+v, want both entries as stored", svc.unregistered)
+	}
+}
+
+// Typing the SKI of a stored box keeps what is known of it.
+func TestAddKeepsTheIdentity(t *testing.T) {
+	t.Parallel()
+	m := NewManager(open(t, t.TempDir()), "", "", nil)
+	m.ServiceAutoTrusted(nil, connected)
+	if err := m.Add(skiA, ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := m.store.Identities(); len(got) != 1 || got[0].ServiceIdentity != connected || got[0].Source != SourceManual {
+		t.Fatalf("stored %+v, want %+v", got, connected)
+	}
+}
+
+// A device can't take over the entry of another one by naming its SHIP id, and
+// an untrusted one adds none.
+func TestIdentityOfAnotherDeviceChangesNothing(t *testing.T) {
+	t.Parallel()
+	m := NewManager(open(t, t.TempDir()), "", "", nil)
+	m.ServiceAutoTrusted(nil, connected)
+	before := m.store.Identities()
+	for _, id := range []shipapi.ServiceIdentity{
+		{SKI: skiB, ShipID: "BOX-1"},
+		{SKI: skiB, ShipID: "BOX-1", Fingerprint: "cd34"},
+		{ShipID: "BOX-1", Fingerprint: "cd34"},
+		{SKI: skiB},
+		{ShipID: "BOX-1"},
+	} {
+		m.ServiceUpdated(id)
+		m.RemoteServiceConnected(nil, id)
+	}
+	if got := m.store.Identities(); !slices.Equal(got, before) {
+		t.Fatalf("stored %+v, want %+v", got, before)
 	}
 }

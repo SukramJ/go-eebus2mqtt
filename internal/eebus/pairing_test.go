@@ -238,13 +238,45 @@ func TestSHIP_DenyAndRemove(t *testing.T) {
 		}
 		peer.Dial(b.svc.SKI(), b.port)
 		eventually(t, shipWithin, "connected", func() bool { return peer.Connected(b.svc.SKI()) })
-		if err := b.trust.Remove(peer.SKI()); err != nil {
+		if err := b.trust.Remove(peer.SKI(), ""); err != nil {
 			t.Fatal(err)
 		}
 		eventually(t, 5*time.Second, "the connection was closed on remove", func() bool {
 			return peer.Disconnects() >= 1 && !peer.Connected(b.svc.SKI())
 		})
 	})
+}
+
+// A box the Pairing Service trusted, known by SHIP id and fingerprint only: its
+// connection completes the stored entry, and removing the listed box closes
+// that connection.
+func TestSHIP_RemoveBoxOfThePairingService(t *testing.T) {
+	t.Parallel()
+	peer := eebustest.NewShipPeer(t)
+	b := startShipBridge(t, bridgeOpts{})
+	id := peer.Identity()
+	id.SKI, id.PairingType = "", shipapi.PairingTypeAddCu
+	b.svc.RegisterRemoteService(id) // the hub does so before it reports the box
+	b.trust.ServiceAutoTrusted(nil, id)
+	peer.Dial(b.svc.SKI(), b.port)
+	eventually(t, shipWithin, "connected and stored with the SKI", func() bool {
+		got := b.trust.Trusted()
+		return peer.Connected(b.svc.SKI()) && len(got) == 1 && got[0].SKI == peer.SKI() && got[0].ShipID == id.ShipID
+	})
+	if err := b.trust.Remove(peer.SKI(), id.ShipID); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, 5*time.Second, "the connection was closed on remove", func() bool {
+		return peer.Disconnects() >= 1 && !peer.Connected(b.svc.SKI())
+	})
+	never(t, 4*time.Second, "a removed box connected again", func() bool { return peer.Connected(b.svc.SKI()) })
+	b.stop()
+	again := startShipBridge(t, bridgeOpts{dir: b.dir, port: b.port})
+	if again.trust.Paired() {
+		t.Error("the box is trusted after a restart")
+	}
+	// the peer dials again; the first delay is up to 3 s (ship-go: hub/hub.go:27-31)
+	never(t, 8*time.Second, "a removed box connected after a restart", func() bool { return peer.Connected(again.svc.SKI()) })
 }
 
 var qrFingerprint = regexp.MustCompile(`FPH256:[0-9A-Fa-f]{64};`)

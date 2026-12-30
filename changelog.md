@@ -24,6 +24,10 @@
 - A write of a failsafe limit without a readable value is refused; it was
   acknowledged without effect.
 - A limit write without a message counter no longer ends the program.
+- A control box paired by the SHIP Pairing Service can be removed on the pairing
+  page, and the page shows when it is connected. Its SKI is stored when it
+  connects; if you had also typed that SKI, the two entries become one, and
+  removing it ends the trust for good.
 
 # Version 0.1.6 (2026-12-30)
 

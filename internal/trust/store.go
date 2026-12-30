@@ -11,6 +11,7 @@
 package trust
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -127,61 +128,126 @@ func (s *Store) Identities() []Entry {
 	return slices.Clone(s.f.Identities)
 }
 
-// key identifies an entry: its SKI, or its SHIP id while a pairing-service
-// identity has no SKI yet (ship-go: api/service_identity.go:15-20).
-func key(id shipapi.ServiceIdentity) string {
-	if id.SKI != "" {
-		return "ski:" + strings.ToLower(id.SKI)
+// sameBox reports whether two identities are one box, by what a certificate
+// proves: the SKI where both have it, else the fingerprint. known is false when
+// they have neither in common. A box of the Pairing Service has no SKI before it
+// connects (ship-go: api/service_identity.go:15-20).
+func sameBox(a, b shipapi.ServiceIdentity) (same, known bool) {
+	switch {
+	case a.SKI != "" && b.SKI != "":
+		return strings.EqualFold(a.SKI, b.SKI), true
+	case a.Fingerprint != "" && b.Fingerprint != "":
+		return strings.EqualFold(a.Fingerprint, b.Fingerprint), true
 	}
-	return "ship:" + id.ShipID
+	return false, false
 }
 
-// Upsert stores e (replacing an entry with the same SKI or SHIP id) and
-// saves. A failed save leaves the store as it was.
+// complete fills what id does not say from what is known of the same box.
+func complete(id, known shipapi.ServiceIdentity) shipapi.ServiceIdentity {
+	id.SKI = strings.ToLower(cmp.Or(id.SKI, known.SKI))
+	id.ShipID = cmp.Or(id.ShipID, known.ShipID)
+	id.Fingerprint = cmp.Or(id.Fingerprint, known.Fingerprint)
+	id.PairingType = cmp.Or(id.PairingType, known.PairingType)
+	return id
+}
+
+// take removes the entries of box id from the list, and those that are the same
+// box as one of them, and returns them. With shipID the SHIP id decides where
+// neither SKI nor fingerprint can: good enough to end trust, not to join two
+// entries, because a device states its SHIP id itself. Callers hold mu.
+func (s *Store) take(id shipapi.ServiceIdentity, shipID bool) []Entry {
+	var out []Entry
+	for look := []shipapi.ServiceIdentity{id}; len(look) > 0; look = look[1:] {
+		var rest []Entry
+		for _, x := range s.f.Identities {
+			same, known := sameBox(x.ServiceIdentity, look[0])
+			if same || shipID && !known && x.ShipID != "" && x.ShipID == look[0].ShipID {
+				out = append(out, x)
+				look = append(look, x.ServiceIdentity)
+			} else {
+				rest = append(rest, x)
+			}
+		}
+		s.f.Identities = rest
+	}
+	return out
+}
+
+// Upsert stores e in place of the entries of the same box, keeping what they
+// know of it and e does not, and saves. An IPv4 address typed anew or left
+// empty on the pairing page replaces the old one. A failed save leaves the
+// store as it was.
 func (s *Store) Upsert(e Entry) error {
-	if key(e.ServiceIdentity) == "ship:" {
+	if e.SKI == "" && e.ShipID == "" {
 		return errors.New("trust: identity without SKI and SHIP id")
 	}
-	e.SKI = strings.ToLower(e.SKI)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	old := slices.Clone(s.f.Identities)
-	i := slices.IndexFunc(s.f.Identities, func(x Entry) bool { return key(x.ServiceIdentity) == key(e.ServiceIdentity) })
-	if i >= 0 {
-		if e.Added.IsZero() {
-			e.Added = s.f.Identities[i].Added
+	e.SKI = strings.ToLower(e.SKI)
+	for _, x := range s.take(e.ServiceIdentity, false) {
+		e.ServiceIdentity = complete(e.ServiceIdentity, x.ServiceIdentity)
+		if e.Source != SourceManual {
+			e.IPv4 = cmp.Or(e.IPv4, x.IPv4)
 		}
-		s.f.Identities[i] = e
-	} else {
-		s.f.Identities = append(s.f.Identities, e)
+		if e.Added.IsZero() {
+			e.Added = x.Added
+		}
 	}
+	s.f.Identities = append(s.f.Identities, e)
+	return s.saveOr(old)
+}
+
+// Learn completes the stored entry of box id with what its connection has
+// shown, and makes several entries of the box one. It adds no box. It reports
+// whether the store has changed.
+func (s *Store) Learn(id shipapi.ServiceIdentity) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	old := slices.Clone(s.f.Identities)
+	found := s.take(id, false)
+	if len(found) == 0 {
+		s.f.Identities = old
+		return false, nil
+	}
+	e := found[0]
+	for _, x := range found[1:] {
+		e.ServiceIdentity = complete(e.ServiceIdentity, x.ServiceIdentity)
+		e.IPv4 = cmp.Or(e.IPv4, x.IPv4)
+	}
+	e.ServiceIdentity = complete(e.ServiceIdentity, id)
+	if len(found) == 1 && e == found[0] {
+		s.f.Identities = old
+		return false, nil
+	}
+	s.f.Identities = append(s.f.Identities, e)
+	return true, s.saveOr(old)
+}
+
+// Remove deletes every entry of box id and saves; it returns them, none when
+// the box is not stored.
+func (s *Store) Remove(id shipapi.ServiceIdentity) ([]Entry, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	old := slices.Clone(s.f.Identities)
+	removed := s.take(id, true)
+	if len(removed) == 0 {
+		s.f.Identities = old
+		return nil, nil
+	}
+	if err := s.saveOr(old); err != nil {
+		return nil, err
+	}
+	return removed, nil
+}
+
+// saveOr saves, or puts the old identities back; callers hold mu.
+func (s *Store) saveOr(old []Entry) error {
 	if err := s.save(); err != nil {
 		s.f.Identities = old
 		return err
 	}
 	return nil
-}
-
-// Remove deletes the entry matching id and saves; it reports whether one
-// was stored.
-func (s *Store) Remove(id shipapi.ServiceIdentity) (Entry, bool, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	i := slices.IndexFunc(s.f.Identities, func(x Entry) bool {
-		return key(x.ServiceIdentity) == key(id) ||
-			(id.ShipID != "" && x.ShipID == id.ShipID) || (id.SKI != "" && strings.EqualFold(x.SKI, id.SKI))
-	})
-	if i < 0 {
-		return Entry{}, false, nil
-	}
-	old := slices.Clone(s.f.Identities)
-	e := s.f.Identities[i]
-	s.f.Identities = slices.Delete(s.f.Identities, i, i+1)
-	if err := s.save(); err != nil {
-		s.f.Identities = old
-		return Entry{}, false, err
-	}
-	return e, true, nil
 }
 
 // LoadRingBuffer implements shipapi.RingBufferPersistence: no data is

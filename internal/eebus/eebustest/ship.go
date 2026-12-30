@@ -23,6 +23,7 @@ import (
 // bridge sees an incoming connection it may or may not trust, which is what
 // the pairing tests need. No multicast is used by the peer.
 type ShipPeer struct {
+	id    shipapi.ServiceIdentity
 	hub   *hub.Hub
 	ski   string
 	port  int
@@ -67,7 +68,7 @@ func newShipPeer(tb testing.TB, setup setupFunc) *ShipPeer {
 		tb.Fatal(err)
 	}
 	port := FreePort(tb)
-	p := &ShipPeer{ski: ski, port: port, setup: setup, mdns: newStubMdns(), connected: map[string]bool{}, states: map[string][]shipapi.ConnectionState{}}
+	p := &ShipPeer{id: local.ToServiceIdentity(), ski: ski, port: port, setup: setup, mdns: newStubMdns(), connected: map[string]bool{}, states: map[string][]shipapi.ConnectionState{}}
 	// No pairing config: the peer is a plain SHIP client (hub/hub.go:120-127).
 	h, err := hub.NewHub(p, p.mdns, port, c, local, nil, nil)
 	if err != nil {
@@ -86,6 +87,9 @@ func newShipPeer(tb testing.TB, setup setupFunc) *ShipPeer {
 
 // SKI is the peer's SKI.
 func (p *ShipPeer) SKI() string { return p.ski }
+
+// Identity is the peer's full identity: SKI, fingerprint and SHIP id.
+func (p *ShipPeer) Identity() shipapi.ServiceIdentity { return p.id }
 
 // Port is the port the peer's hub listens on.
 func (p *ShipPeer) Port() int { return p.port }

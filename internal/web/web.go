@@ -51,7 +51,7 @@ type Trust interface {
 	Add(ski, ipv4 string) error
 	Accept(ski string) error
 	Deny(ski string) error
-	Remove(ski string) error
+	Remove(ski, shipID string) error
 	Pending() []trust.Pending
 	Trusted() []trust.Trusted
 	Paired() bool
