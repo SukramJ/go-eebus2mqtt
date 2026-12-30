@@ -224,7 +224,7 @@ binary. The forks keep upstream's licence.
 | Module | Pin | Beyond the upstream tag |
 | --- | --- | --- |
 | spine-go | `SukramJ/spine-go` `v0.8.0-sukramj.4` | the deferral of early requests (§4) and the kept features (§5): `668005b f9663e2 e23ab85 3757d61 cf9c890`; three fixes of our own (§10, §12), and the changes of §13 |
-| ship-go | `SukramJ/ship-go` `v0.7.0-sukramj.4` | a copy-on-write fix of an mDNS entry (§7), two fixes of the Pairing Service (§11), and the changes of §13 and §14 |
+| ship-go | `SukramJ/ship-go` `v0.7.0-sukramj.5` | a copy-on-write fix of an mDNS entry (§7), two fixes of the Pairing Service (§11), and the changes of §13 to §15 |
 | eebus-go | `SukramJ/eebus-go` `v0.8.0-sukramj.2` | four fixes (§8); not the change of evcc's fork, which the bridge's own limit reader replaces (§3) |
 
 `internal/eebus/spinefix_test.go` feeds early requests through a local device
@@ -359,3 +359,21 @@ Behaviour of our own, not reported upstream; `FORK.md` describes it.
 - Without a waiting time from the other side the wait for a prolongation reply is
   66 s; it was 66 µs. The bridge does not reach this path, it allows waiting for
   trust all the time.
+
+## 15. ship-go `v0.7.0-sukramj.5`
+
+Behaviour of our own, not reported upstream; `FORK.md` describes it. The hello
+phase follows SHIP TS 1.1.0 §13.4.4.1.3 more closely.
+
+- After the user accepts a box, the bridge sends "ready" and waits for the
+  "ready" of the box, 60 s and longer if the box asks for it. Before, it went on
+  at once, and pairing failed when the box still waited for its own user.
+- A box that is ready and announces 1 s to 30 s of waiting no longer ends the
+  connection.
+- While the bridge waits for the user, messages, timers and the approval are
+  handled one after the other. More than 16 waiting messages end the connection;
+  the number is chosen.
+- Left as it is: a hello that crosses our "ready" ends the connection with error
+  2, which §13.4.4.2.3 and TC_SHIP_PROT_005 require. Another attempt follows.
+
+Tested with the library on both ends, not with a real box.

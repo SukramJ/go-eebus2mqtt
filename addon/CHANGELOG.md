@@ -13,6 +13,12 @@
 - The commissioning page says so when the failsafe values in force could not be
   saved.
 
+## Fixed
+
+- Pairing works whichever side confirms first. When you accepted the box in the
+  bridge before somebody confirmed the bridge at the box, the attempt failed; now
+  the bridge waits for the box.
+
 # Version 0.1.8 (2026-12-30)
 
 ## Fixed
