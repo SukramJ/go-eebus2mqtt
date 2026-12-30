@@ -7,9 +7,16 @@
   `localhost` and through Home Assistant's Ingress only, as pairing already was;
   other visitors get a 403. Set both credentials to use it from the network.
   MQTT is not affected.
-- A limit write that does not say clearly which limit it changes is refused with
-  error 7 and logged as `nack`. Until now it was acknowledged, but the limit in
-  force stayed as it was (`docs/state-machine.md`).
+- A limit write in a form the bridge does not follow is refused and logged as
+  `nack` (`docs/state-machine.md`). Error 8, valid but not supported: an entry
+  without a limit id, for the selected limit or for all; a write that only
+  deletes the end of a limit; a deletion for a limit the write has no entry for.
+  Error 7, contradictory or incomplete: entries with and without an id, one limit
+  twice, a selector for another limit than the entry, an unknown limit, a whole
+  write without an id or without `isLimitActive`, a deletion of anything but the
+  period. Until now all of these but a write without entries were acknowledged.
+  Without an id the limit in force stayed as it was, and a whole write without
+  `isLimitActive` was taken as a deactivation.
 - Only the heartbeat of the control box that holds the limit binding counts.
   With a second trusted device the failsafe could fail to come when the box fell
   silent. A box that takes the place of another one may have to wait for its

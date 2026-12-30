@@ -149,25 +149,28 @@ func (c *Controller) approveOrDenyLimit(k cs.Kind, msg model.MsgCounterType, v c
 }
 
 // captureWrite is the third approval callback of the LoadControl server
-// feature: it keeps the raw write for approveLimits and refuses one that does
-// not say clearly what it changes. The use cases approve what they don't
-// recognise as theirs (eebus-go: usecases/cs/lpc/usecase.go, loadControlWriteCB)
-// and the library would store it, while the machine never hears of it.
+// feature: it keeps the raw write for approveLimits and refuses one whose form
+// the bridge does not follow. The use cases approve what they don't recognise as
+// theirs (eebus-go: usecases/cs/lpc/usecase.go, loadControlWriteCB) and the
+// library would store it, while the machine never hears of it.
 func (c *Controller) captureWrite(f spineapi.FeatureLocalInterface, msg *spineapi.Message) {
 	if msg == nil || msg.RequestHeader == nil || msg.RequestHeader.MsgCounter == nil || msg.DeviceRemote == nil {
 		// nothing to answer to: the write is neither approved nor applied
 		c.log.Warn("eebus: limit write without message counter ignored")
 		return
 	}
-	c.caps.put(msg)
-	// all callbacks must approve, one denial ends the write
-	// (spine-go: spine/feature_local.go, ApproveOrDenyWrite)
-	result := model.ErrorType{ErrorNumber: model.ErrorNumberTypeNoError}
-	if !c.unambiguous(msg) {
-		c.recordAmbiguous(msg)
-		result = *model.NewErrorType(model.ErrorNumberTypeCommandRejected, cs.ReasonAmbiguousLimit)
+	// All callbacks must approve; the first denial is the answer, and what comes
+	// after it is dropped (spine-go: spine/feature_local.go, ApproveOrDenyWrite).
+	// approveLimits waits for the message and denies with error 7 only, so the
+	// refusal goes out before the message is handed over.
+	if r := c.refuse(msg); r != nil {
+		c.recordRefusal(msg, r)
+		f.ApproveOrDenyWrite(msg, *model.NewErrorType(r.number, r.reason))
+		c.caps.put(msg)
+		return
 	}
-	f.ApproveOrDenyWrite(msg, result)
+	c.caps.put(msg)
+	f.ApproveOrDenyWrite(msg, model.ErrorType{ErrorNumber: model.ErrorNumberTypeNoError})
 }
 
 // limitIDs are the ids of the two limits, by use case.
@@ -181,13 +184,13 @@ func (c *Controller) limitIDs() map[cs.Kind]model.LoadControlLimitIdType {
 	return ids
 }
 
-func (c *Controller) unambiguous(msg *spineapi.Message) bool {
-	return unambiguousWrite(msg, slices.Collect(maps.Values(c.limitIDs())))
+func (c *Controller) refuse(msg *spineapi.Message) *refusal {
+	return refuseLimitWrite(msg, slices.Collect(maps.Values(c.limitIDs())))
 }
 
-// recordAmbiguous logs the refusal for every use case the write names, for both
+// recordRefusal logs the refusal for every use case the write names, for both
 // when it names none.
-func (c *Controller) recordAmbiguous(msg *spineapi.Message) {
+func (c *Controller) recordRefusal(msg *spineapi.Message, r *refusal) {
 	if !c.enter() {
 		return
 	}
@@ -207,12 +210,12 @@ func (c *Controller) recordAmbiguous(msg *spineapi.Message) {
 	for _, k := range kinds {
 		st := c.m.Status(k, now)
 		c.recordVerdict(VerdictRecord{
-			Kind: k, At: now, Verdict: c.m.RefuseLimit(k, cs.ReasonAmbiguousLimit, now), Limit: writtenLimit(k, msg, ids[k]),
+			Kind: k, At: now, Verdict: c.m.RefuseLimit(k, r.reason, now), Limit: writtenLimit(k, msg, ids[k]),
 			SKI: ski, State: st.State, Effective: st.Effective,
 		})
 	}
 	c.stateMu.Unlock()
-	c.log.Warn("eebus: limit write refused", "ski", ski, "msg", uint64(*msg.RequestHeader.MsgCounter), "reason", cs.ReasonAmbiguousLimit)
+	c.log.Warn("eebus: limit write refused", "ski", ski, "msg", uint64(*msg.RequestHeader.MsgCounter), "reason", r.reason)
 	c.notify()
 }
 
@@ -226,10 +229,13 @@ func (c *Controller) approveLimits(k cs.Kind, ski string) {
 	pending := c.pendingLimits(k)
 	for _, counter := range slices.Sorted(maps.Keys(pending)) {
 		msg := c.caps.get(ski, counter, captureWait)
-		if msg != nil && !c.unambiguous(msg) {
-			// captureWrite refuses and logs it; this ends it in the use case
-			c.approveOrDenyLimit(k, counter, cs.Verdict{Reason: cs.ReasonAmbiguousLimit})
-			continue
+		if msg != nil {
+			if r := c.refuse(msg); r != nil {
+				// captureWrite has answered and logged it; this sends nothing and
+				// ends it in the use case
+				c.approveOrDenyLimit(k, counter, cs.Verdict{Reason: r.reason})
+				continue
+			}
 		}
 		l := c.pendingOf(k, msg, counter, pending[counter])
 		c.settle(func() bool { return c.m.AcceptsLimit(k, c.now()) })

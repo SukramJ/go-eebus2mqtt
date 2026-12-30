@@ -55,73 +55,76 @@ func TestLimitWrite_WithoutCounter_KeepsLimit(t *testing.T) {
 	r.inForce("the next write applies", 2000)
 }
 
-// A write that doesn't say which limit each entry changes, or whether a limit
-// it replaces is active, is refused with error 7 (LPC TS V1.0.0 §3.4.1.4 [LPC-003/1]), logged as refused, and changes
-// neither the limit in force nor the stored data. LPC TS §3.2.2.2.2.2 makes
-// limitId the identifier. Bite: let the capture callback approve all.
-func TestLimitWrite_Ambiguous_Refused(t *testing.T) {
+// deleteFilter deletes elements of the limits the selector names; selector nil:
+// of all, elements nil: the entries themselves.
+func deleteFilter(selector, elements obj) obj {
+	f := obj{"cmdControl": obj{"delete": obj{}}}
+	if selector != nil {
+		f["loadControlLimitListDataSelectors"] = selector
+	}
+	if elements != nil {
+		f["loadControlLimitDataElements"] = elements
+	}
+	return f
+}
+
+var endTime = obj{"timePeriod": obj{"endTime": obj{}}}
+
+// A write the bridge does not follow is refused, logged as refused, and changes
+// neither the limit in force nor the stored data. The box gets one answer:
+// error 8 for a form SPINE knows (Protocol Specification V1.3.0 §5.3.4.2
+// Table 6) and the bridge does not support, error 7 for one that contradicts
+// itself or lacks something required (LPC TS V1.0.0 §3.2.2.2.2.2: limitId is
+// the identifier). Bites: approve all in the capture callback; hand the message
+// to approveLimits before the refusal is sent.
+func TestLimitWrite_Refused(t *testing.T) {
 	both := []cs.Kind{cs.LPC, cs.LPP}
 	lpc := []cs.Kind{cs.LPC}
+	named := func(id int) []obj { return []obj{activeLimit(1000, obj{"limitId": id})} }
+	unnamed := func(int) []obj { return []obj{activeLimit(1000, nil)} }
+	empty := func(int) []obj { return []obj{} }
+	valueOnly := func(id int) []obj { return []obj{{"limitId": id, "value": obj{"number": 1000, "scale": 0}}} }
+	whole := func(int) []obj { return nil }
+	partial := func(int) []obj { return partialFilter(nil) }
+	selects := func(id int) []obj { return partialFilter(obj{"limitId": id}) }
+	deletes := func(elements obj, selector func(id int) obj) func(int) []obj {
+		return func(id int) []obj { return append([]obj{deleteFilter(selector(id), elements)}, partialFilter(nil)...) }
+	}
+	this := func(id int) obj { return obj{"limitId": id} }
+	other := func(id int) obj { return obj{"limitId": 1 - id} }
+	unknown := func(int) obj { return obj{"limitId": 77} }
+	all := func(int) obj { return nil }
 	for _, tc := range []struct {
 		name    string
+		want    int
 		filter  func(id int) []obj
 		entries func(id int) []obj
 		rows    []cs.Kind
 	}{
-		{
-			"selector only, release", func(id int) []obj { return partialFilter(obj{"limitId": id}) },
-			func(int) []obj { return []obj{{"isLimitActive": false}} }, lpc,
-		},
-		{
-			"selector only, stricter", func(id int) []obj { return partialFilter(obj{"limitId": id}) },
-			func(int) []obj { return []obj{activeLimit(1000, nil)} }, lpc,
-		},
-		{
-			"no identifier", func(int) []obj { return partialFilter(nil) },
-			func(int) []obj { return []obj{activeLimit(900, nil)} }, both,
-		},
-		{
-			"no identifier, whole list", func(int) []obj { return nil },
-			func(int) []obj { return []obj{activeLimit(900, nil)} }, both,
-		},
-		{
-			"one entry without", func(int) []obj { return partialFilter(nil) },
-			func(id int) []obj { return []obj{activeLimit(1000, obj{"limitId": id}), activeLimit(900, nil)} }, lpc,
-		},
-		{
-			"another limit selected", func(id int) []obj { return partialFilter(obj{"limitId": 1 - id}) },
-			func(id int) []obj { return []obj{activeLimit(1000, obj{"limitId": id})} }, both,
-		},
-		{
-			"empty selector", func(int) []obj { return partialFilter(obj{}) },
-			func(id int) []obj { return []obj{activeLimit(1000, obj{"limitId": id})} }, lpc,
-		},
-		{
-			"the same limit twice", func(int) []obj { return partialFilter(nil) },
-			func(id int) []obj {
-				return []obj{activeLimit(4000, obj{"limitId": id}), activeLimit(1000, obj{"limitId": id})}
-			}, lpc,
-		},
-		{
-			"unknown limit, whole list", func(int) []obj { return nil },
-			func(int) []obj { return []obj{activeLimit(1000, obj{"limitId": 77})} }, both,
-		},
-		{
-			"whole list, not said whether active", func(int) []obj { return nil },
-			func(id int) []obj { return []obj{{"limitId": id, "value": obj{"number": 1000, "scale": 0}}} }, lpc,
-		},
-		{"identifier deleted", func(id int) []obj {
-			return append([]obj{{
-				"cmdControl":                        obj{"delete": obj{}},
-				"loadControlLimitListDataSelectors": obj{"limitId": id}, "loadControlLimitDataElements": obj{"limitId": obj{}},
-			}}, partialFilter(nil)...)
-		}, func(id int) []obj { return []obj{activeLimit(1000, obj{"limitId": id})} }, lpc},
-		{"activation deleted", func(id int) []obj {
-			return append([]obj{{
-				"cmdControl":                        obj{"delete": obj{}},
-				"loadControlLimitListDataSelectors": obj{"limitId": id}, "loadControlLimitDataElements": obj{"isLimitActive": obj{}},
-			}}, partialFilter(nil)...)
-		}, func(id int) []obj { return []obj{{"limitId": id, "value": obj{"number": 1000, "scale": 0}}} }, lpc},
+		{"selector only, release", 8, selects, func(int) []obj { return []obj{{"isLimitActive": false}} }, lpc},
+		{"selector only, stricter", 8, selects, unnamed, lpc},
+		{"no identifier", 8, partial, unnamed, both},
+		{"end deleted only", 8, func(id int) []obj { return []obj{deleteFilter(this(id), endTime)} }, empty, lpc},
+		{"end of all deleted only", 8, func(int) []obj { return []obj{deleteFilter(nil, endTime)} }, empty, both},
+		{"end of the other limit deleted", 8, deletes(endTime, other), named, lpc},
+		{"end of all deleted, one written", 8, deletes(endTime, all), named, lpc},
+		{"start deleted", 8, deletes(obj{"timePeriod": obj{"startTime": obj{}}}, this), named, lpc},
+
+		{"no identifier, whole list", 7, whole, unnamed, both},
+		{"one entry without", 7, partial, func(id int) []obj { return append(named(id), activeLimit(900, nil)) }, lpc},
+		{"two entries without", 7, partial, func(int) []obj { return []obj{activeLimit(1000, nil), activeLimit(900, nil)} }, both},
+		{"another limit selected", 7, func(id int) []obj { return partialFilter(other(id)) }, named, both},
+		{"empty selector", 7, func(int) []obj { return partialFilter(obj{}) }, named, lpc},
+		{"unknown limit selected", 7, func(id int) []obj { return partialFilter(unknown(id)) }, unnamed, both},
+		{"the same limit twice", 7, partial, func(id int) []obj { return append(named(id), named(id)...) }, lpc},
+		{"unknown limit, whole list", 7, whole, func(int) []obj { return named(77) }, both},
+		{"whole list, not said whether active", 7, whole, valueOnly, lpc},
+		{"nothing written", 7, partial, empty, both},
+		{"identifier deleted", 7, deletes(obj{"limitId": obj{}}, this), named, lpc},
+		{"activation deleted", 7, deletes(obj{"isLimitActive": obj{}}, this), valueOnly, lpc},
+		{"limit deleted", 7, func(id int) []obj { return []obj{deleteFilter(this(id), nil)} }, empty, lpc},
+		{"end of an unknown limit deleted", 7, deletes(endTime, unknown), named, lpc},
+		{"end deleted, empty selector", 7, deletes(endTime, func(int) obj { return obj{} }), named, lpc},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r, p, id := commissioned(t)
@@ -129,18 +132,28 @@ func TestLimitWrite_Ambiguous_Refused(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			reason := cs.ReasonAmbiguousLimit
+			if tc.want == 8 {
+				reason = cs.ReasonUnsupportedLimit
+			}
 			n := r.verdictCount()
-			p.result("write", p.writeEntries(r, tc.filter(id), tc.entries(id)...), 7)
+			counter := p.writeEntries(r, tc.filter(id), tc.entries(id)...)
+			if got := p.answer(counter).errorNumber(); got != tc.want {
+				t.Errorf("error %d, want %d", got, tc.want)
+			}
 			eventually(t, 3*time.Second, "the refusal is logged", func() bool { return r.verdictCount() >= n+len(tc.rows) })
-			time.Sleep(100 * time.Millisecond) // no further row
+			time.Sleep(100 * time.Millisecond) // no further row or answer
+			if got := p.answers(counter); len(got) != 1 {
+				t.Errorf("answers %v, want one", got)
+			}
 			r.mu.Lock()
 			rows := slices.Clone(r.verdicts[n:])
 			r.mu.Unlock()
 			kinds := make([]cs.Kind, 0, len(rows))
 			for _, v := range rows {
 				kinds = append(kinds, v.Kind)
-				if v.Verdict.Accept || v.Verdict.Reason != cs.ReasonAmbiguousLimit || v.SKI != p.ski {
-					t.Errorf("row %+v, want a refusal of %s: %s", v, p.ski, cs.ReasonAmbiguousLimit)
+				if v.Verdict.Accept || v.Verdict.Reason != reason || v.SKI != p.ski {
+					t.Errorf("row %+v, want a refusal of %s: %s", v, p.ski, reason)
 				}
 			}
 			slices.Sort(kinds)
@@ -157,7 +170,46 @@ func TestLimitWrite_Ambiguous_Refused(t *testing.T) {
 	}
 }
 
-// A selector that names the limit of the one entry is no contradiction.
+// Deleting the end of every limit is followed when the write has an entry for
+// each: both use cases are told.
+func TestLimitWrite_DeletesEveryEnd(t *testing.T) {
+	r, p, id := commissioned(t)
+	entries := func(more obj) []obj {
+		out := []obj{activeLimit(1000, obj{"limitId": id}), activeLimit(-900, obj{"limitId": 1 - id})}
+		for _, e := range out {
+			for k, v := range more {
+				e[k] = v
+			}
+		}
+		return out
+	}
+	p.result("with an end", p.writeEntries(r, partialFilter(nil), entries(obj{"timePeriod": obj{"endTime": "PT1H"}})...), 0)
+	eventually(t, 3*time.Second, "both ends stored", func() bool {
+		return r.ctl.Status(cs.LPC).Stored.HasDuration && r.ctl.Status(cs.LPP).Stored.HasDuration
+	})
+	p.result("ends deleted", p.writeEntries(r, append([]obj{deleteFilter(nil, endTime)}, partialFilter(nil)...), entries(nil)...), 0)
+	eventually(t, 3*time.Second, "no end left", func() bool {
+		return r.ctl.Status(cs.LPC).Stored == cs.Limit{Value: 1000, Active: true} &&
+			r.ctl.Status(cs.LPP).Stored == cs.Limit{Value: 900, Active: true}
+	})
+}
+
+// An entry next to a delete filter alone is merged like a partial one, and logged
+// so. Bite: look for the partial filter only.
+func TestLimitWrite_DeleteFilterWithEntry_IsPartial(t *testing.T) {
+	r, p, id := commissioned(t)
+	n := r.verdictCount()
+	p.result("write", p.writeEntries(r, []obj{deleteFilter(obj{"limitId": id}, endTime)},
+		obj{"limitId": id, "value": obj{"number": 1000, "scale": 0}}), 0)
+	if v := r.verdictAfter(n); v.Limit != (cs.Limit{Value: 1000, Active: true}) {
+		t.Errorf("logged %+v, want 1000 W active", v.Limit)
+	}
+	r.inForce("the new limit applies", 1000)
+}
+
+// A selector that names the limit of the one entry is tolerated: SPINE does not
+// allow it beside an identifier (Protocol Specification V1.3.0 §5.3.4.6 rule 2),
+// but it can't be misunderstood.
 func TestLimitWrite_SelectorAndIdentifier_Applies(t *testing.T) {
 	r, p, id := commissioned(t)
 	p.result("write", p.writeEntries(r, partialFilter(obj{"limitId": id}), activeLimit(1000, obj{"limitId": id})), 0)

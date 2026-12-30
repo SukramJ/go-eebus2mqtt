@@ -58,7 +58,7 @@ leads to `init`.
 | --- | --- |
 | a limit below 0 (feed-in: above 0 on the wire), NaN or infinite | refused; if it would have been evaluated it counts as a received limit for T2 and T7 |
 | an active feed-in limit while `PRODUCTION_NOMINAL_MAX` is 0 | refused; counts like the row above |
-| a limit write that does not say for every entry which limit it changes (`limitId`; with a selector, the one selected), names one twice, replaces an entry without saying whether it is active, or deletes more than the time period | refused with error 7; does not count as a received limit |
+| a limit write in a form the bridge does not follow, see [below](#the-form-of-a-limit-write) | refused with error 7 or 8; does not count as a received limit |
 | a limit in `limited` or `unlimited_controlled` | accepted |
 | a limit in another state, at most 65 s after a heartbeat | accepted |
 | a limit in another state otherwise | refused: no preceding heartbeat |
@@ -75,6 +75,21 @@ A refused write never changes the stored limit.
 Before it refuses a write for a missing heartbeat or a missing limit, the bridge
 waits up to 200 ms for one: the library reports every message on a goroutine of
 its own, so a write can overtake the heartbeat the box sent before it.
+
+## The form of a limit write
+
+Every entry carries its `limitId`. A selector, if there is one, names the same
+limit, and the entry is then the only one; SPINE wants no selector there, the
+bridge tolerates it. A delete filter deletes the end of the period, or the whole
+period, of limits the write has an entry for.
+
+| Refused with | Write |
+| --- | --- |
+| error 8: a form SPINE knows and the bridge does not support | one entry without `limitId` in a partial write, for the selected limit or for all; a delete filter without entries; a delete filter that reaches a limit without an entry, or deletes the start only |
+| error 7: contradicts itself or lacks something required | entries with and without `limitId`, or several without; one limit twice; a selector that is empty or names another limit than the entry; an unknown limit; a whole write without `limitId` or without `isLimitActive`; a partial write without entries; a delete filter for anything but the period |
+
+The box gets one answer. It is logged as `nack` for the use cases the write
+names, for both when it names none.
 
 ## Whose heartbeat counts
 
