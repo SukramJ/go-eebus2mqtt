@@ -11,7 +11,7 @@
   `nack` (`docs/state-machine.md`). Error 8, valid but not supported: an entry
   without a limit id, for the selected limit or for all; a write that only
   deletes the end of a limit; a deletion for a limit the write has no entry for.
-  Error 7, contradictory or incomplete: entries with and without an id, one limit
+  Error 7, contradictory, incomplete or not allowed by the use case: entries with and without an id, one limit
   twice, a selector for another limit than the entry, an unknown limit, a whole
   write without an id or without `isLimitActive`, a deletion of anything but the
   period. Until now all of these but a write without entries were acknowledged.

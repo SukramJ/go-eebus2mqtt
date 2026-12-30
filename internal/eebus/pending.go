@@ -122,7 +122,8 @@ type refusal struct {
 }
 
 var (
-	// the write contradicts itself or lacks something required
+	// the write contradicts itself, lacks something required, or asks for what
+	// the use case does not allow
 	ambiguousWrite = &refusal{model.ErrorNumberTypeCommandRejected, cs.ReasonAmbiguousLimit}
 	// a form of SPINE (Protocol Specification V1.3.0 §5.3.4.2 Table 6) that the
 	// bridge does not support

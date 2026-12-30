@@ -162,7 +162,8 @@ func (c *Controller) captureWrite(f spineapi.FeatureLocalInterface, msg *spineap
 	// All callbacks must approve; the first denial is the answer, and what comes
 	// after it is dropped (spine-go: spine/feature_local.go, ApproveOrDenyWrite).
 	// approveLimits waits for the message and denies with error 7 only, so the
-	// refusal goes out before the message is handed over.
+	// refusal goes out before the message is handed over. Only a callback held up
+	// for longer than captureWait could still lose to an error 7.
 	if r := c.refuse(msg); r != nil {
 		c.recordRefusal(msg, r)
 		f.ApproveOrDenyWrite(msg, *model.NewErrorType(r.number, r.reason))

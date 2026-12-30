@@ -86,7 +86,7 @@ period, of limits the write has an entry for.
 | Refused with | Write |
 | --- | --- |
 | error 8: a form SPINE knows and the bridge does not support | one entry without `limitId` in a partial write, for the selected limit or for all; a delete filter without entries; a delete filter that reaches a limit without an entry, or deletes the start only |
-| error 7: contradicts itself or lacks something required | entries with and without `limitId`, or several without; one limit twice; a selector that is empty or names another limit than the entry; an unknown limit; a whole write without `limitId` or without `isLimitActive`; a partial write without entries; a delete filter for anything but the period |
+| error 7: contradicts itself, lacks something required, or asks for what the use case does not allow | entries with and without `limitId`, or several without; one limit twice; a selector that is empty or names another limit than the entry; an unknown limit; a whole write without `limitId` or without `isLimitActive`; a partial write without entries; a delete filter for anything but the period |
 
 The box gets one answer. It is logged as `nack` for the use cases the write
 names, for both when it names none.
