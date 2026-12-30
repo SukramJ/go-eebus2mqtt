@@ -5,6 +5,7 @@ package config
 
 import (
 	"errors"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -191,6 +192,53 @@ func TestShipInterfacesFromYAML(t *testing.T) {
 	c := mustLoad(t, minimumYAML+"SHIP_INTERFACES:\n  - eth0\n  - \" br0 \"\n", nil)
 	if !slices.Equal(c.ShipInterfaces, []string{"eth0", "br0"}) {
 		t.Errorf("SHIP_INTERFACES = %q", c.ShipInterfaces)
+	}
+}
+
+// The keys that say who may open the page load from the file and from the
+// environment; a bare address is a prefix of one address, and unset means none.
+func TestWebAccessKeys(t *testing.T) {
+	t.Parallel()
+	prefixes := func(in ...string) []netip.Prefix {
+		out := make([]netip.Prefix, 0, len(in))
+		for _, s := range in {
+			out = append(out, netip.MustParsePrefix(s))
+		}
+		return out
+	}
+	yaml := "WEB_ENABLE: true\nWEB_ALLOWED_HOSTS: [nas.local, \" bridge \"]\n" +
+		"WEB_TRUSTED_PROXIES: [172.30.32.2, \"2001:db8::/64\"]\nWEB_ALLOWED_PEERS: [127.0.0.0/8, \"::ffff:192.0.2.1\"]\n"
+	env := map[string]string{
+		"EEBUS_WEB_ENABLE": "true", "EEBUS_WEB_ALLOWED_HOSTS": "nas.local, bridge",
+		"EEBUS_WEB_TRUSTED_PROXIES": "172.30.32.2,2001:db8::/64", "EEBUS_WEB_ALLOWED_PEERS": "127.0.0.0/8 , 192.0.2.1",
+	}
+	for name, c := range map[string]*Config{"file": mustLoad(t, minimumYAML+yaml, nil), "env": mustLoad(t, minimumYAML, env)} {
+		if !slices.Equal(c.WebAllowedHosts, []string{"nas.local", "bridge"}) {
+			t.Errorf("%s: hosts %q", name, c.WebAllowedHosts)
+		}
+		if got := c.TrustedProxies(); !slices.Equal(got, prefixes("172.30.32.2/32", "2001:db8::/64")) {
+			t.Errorf("%s: proxies %v", name, got)
+		}
+		if got := c.AllowedPeers(); !slices.Equal(got, prefixes("127.0.0.0/8", "192.0.2.1/32")) {
+			t.Errorf("%s: peers %v", name, got)
+		}
+	}
+	if c := mustLoad(t, minimumYAML, nil); c.WebAllowedHosts != nil || c.TrustedProxies() != nil || c.AllowedPeers() != nil {
+		t.Errorf("unset: %q %v %v", c.WebAllowedHosts, c.TrustedProxies(), c.AllowedPeers())
+	}
+}
+
+// The template lists the keys.
+func TestWebAccessKeysInTheTemplate(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile("../../config-template.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"WEB_ALLOWED_HOSTS", "WEB_TRUSTED_PROXIES", "WEB_ALLOWED_PEERS"} {
+		if !strings.Contains(string(b), "\n# "+key+":") {
+			t.Errorf("config-template.yaml lacks %s", key)
+		}
 	}
 }
 

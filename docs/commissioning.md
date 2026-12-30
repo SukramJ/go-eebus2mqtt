@@ -7,7 +7,7 @@ and the last ten answers to the box.
 
 The event log, the trace switch and the downloads need `WEB_USER` and
 `WEB_PASSWORD`, or access from the host itself or through Home Assistant
-Ingress.
+Ingress. With a reverse proxy on the same host, set both keys.
 
 ## Limitation log
 

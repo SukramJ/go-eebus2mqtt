@@ -29,6 +29,7 @@ var notInAddon = map[string]string{
 	"HASS_BIRTH_GRACETIME": "default",
 	"WEB_USER":             "Home Assistant's login guards the page",
 	"WEB_PASSWORD":         "Home Assistant's login guards the page",
+	"WEB_ALLOWED_HOSTS":    "only Ingress opens the page",
 	"SHIP_ID":              "generated once, kept in /data",
 	"MDNS_PROVIDER":        "avahi needs the host's D-Bus, which the add-on does not have",
 	"CERT_FILE":            "in /data",

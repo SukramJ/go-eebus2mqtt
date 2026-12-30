@@ -138,6 +138,9 @@ func applyDefaults(c *Config, raw map[string]any) {
 	if c.WebBind == "" {
 		c.WebBind = DefaultWebBind
 	}
+	c.WebAllowedHosts = normalizeList(c.WebAllowedHosts)
+	c.WebTrustedProxies = normalizeList(c.WebTrustedProxies)
+	c.WebAllowedPeers = normalizeList(c.WebAllowedPeers)
 	if c.Language == "" {
 		c.Language = DefaultLanguage
 	}

@@ -6,6 +6,7 @@ package main
 import (
 	"bytes"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -60,6 +61,55 @@ func TestRunWithLostIdentityStopsBeforeTheBroker(t *testing.T) {
 	}
 	if l := reports.List(diagreport.KindStartup); len(l) != 1 || l[0].Code != diag.CodeIdentityLost {
 		t.Errorf("stored start reports = %+v, want one identity-lost", l)
+	}
+}
+
+// The report of a failed start, as it goes into an issue, names neither the
+// broker nor a user; no form of it holds a password.
+// Bite: drop IdentifyConfig or AddSecret from run.
+func TestFailedStartReport(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	// The log names the path of the configuration.
+	path := filepath.Join(dir, "sentinel-login", "config.yaml")
+	if err := os.Mkdir(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	cfg := "MQTT_SERVER: sentinel-broker\nMQTT_LOGIN: sentinel-login\nMQTT_PASSWORD: secret-mqtt-1\n" +
+		"MQTT_TLS: true\nMQTT_TLS_CA: /none/sentinel-broker/sentinel-login/sentinel-user/secret-mqtt-1/secret-web-2.crt\n" +
+		"WEB_USER: sentinel-user\nWEB_PASSWORD: secret-web-2\n" +
+		"CONTRACTUAL_CONSUMPTION_NOMINAL_MAX: 11000\nFAILSAFE_CONSUMPTION_ACTIVE_POWER_LIMIT: 4200\nDATA_DIR: " + dir + "\n"
+	if err := os.WriteFile(path, []byte(cfg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := run([]string{"--config", path}, io.Discard, io.Discard); err == nil {
+		t.Fatal("the start did not fail")
+	}
+	reports, err := diagreport.Open(diagreport.Options{Dir: filepath.Join(dir, diag.ReportDir)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	heads := reports.List(diagreport.KindStartup)
+	if len(heads) != 1 {
+		t.Fatalf("%d start reports, want 1", len(heads))
+	}
+	r, err := reports.Get(heads[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	full, _ := r.JSON(diagreport.Full)
+	public, _ := r.JSON(diagreport.Public)
+	if !strings.Contains(string(full), "/none/sentinel-broker/sentinel-login/sentinel-user") || strings.Count(string(full), "sentinel-login") < 2 {
+		t.Errorf("the full report lacks a path:\n%s", full)
+	}
+	for name, text := range map[string]string{"full": string(full), "public": string(public), "issue": r.Issue()} {
+		if strings.Contains(text, "secret-") {
+			t.Errorf("%s holds a password", name)
+		}
+		if i := strings.Index(text, "sentinel"); i >= 0 && name != "full" {
+			t.Errorf("%s: …%s…", name, text[max(0, i-80):min(len(text), i+80)])
+		}
 	}
 }
 

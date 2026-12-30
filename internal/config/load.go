@@ -215,7 +215,7 @@ var envKeyKinds = sync.OnceValue(func() map[string]envKeyKind {
 // subsequently fails to decode.
 //
 // String fields are stored verbatim, duration fields trimmed, list
-// fields (SHIP_INTERFACES) split on commas with every entry trimmed and
+// fields (SHIP_INTERFACES, WEB_ALLOWED_HOSTS, …) split on commas with every entry trimmed and
 // empty entries dropped. All other keys go through the coercion ladder:
 //
 //  1. "true"/"false" (case-insensitive, surrounding whitespace ignored) → bool

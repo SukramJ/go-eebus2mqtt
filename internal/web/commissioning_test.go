@@ -381,6 +381,7 @@ func TestDownloadsRenewTheDeadline(t *testing.T) {
 	big := `{"data":"` + strings.Repeat("x", 800<<10) + `"}`
 	r.traceOn(big, big, big, big)
 	req := httptest.NewRequest(http.MethodGet, "/api/commissioning/trace.jsonl", http.NoBody)
+	req.Host = r.host
 	req.RemoteAddr = fromLoopback
 	w := &deadlines{ResponseRecorder: httptest.NewRecorder()}
 	r.srv.Handler().ServeHTTP(w, req)

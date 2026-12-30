@@ -41,6 +41,11 @@ func TestValidationRules(t *testing.T) {
 		{"WEB_BIND host:port", minimumYAML, "WEB_ENABLE: true\nWEB_BIND: nope\n", "WEB_BIND must be host:port"},
 		{"WEB_BIND port", minimumYAML, "WEB_ENABLE: true\nWEB_BIND: 127.0.0.1:99999\n", "WEB_BIND port"},
 		{"WEB auth paired", minimumYAML, "WEB_ENABLE: true\nWEB_USER: admin\n", "WEB_USER and WEB_PASSWORD"},
+		{"WEB_ALLOWED_HOSTS port", minimumYAML, "WEB_ENABLE: true\nWEB_ALLOWED_HOSTS: [\"nas.local:8080\"]\n", `WEB_ALLOWED_HOSTS takes names without scheme, port or wildcard, got "nas.local:8080"`},
+		{"WEB_ALLOWED_HOSTS URL", minimumYAML, "WEB_ENABLE: true\nWEB_ALLOWED_HOSTS: [\"http://nas.local\"]\n", `got "http://nas.local"`},
+		{"WEB_ALLOWED_HOSTS wildcard", minimumYAML, "WEB_ENABLE: true\nWEB_ALLOWED_HOSTS: [\"*.local\"]\n", `got "*.local"`},
+		{"WEB_TRUSTED_PROXIES name", minimumYAML, "WEB_ENABLE: true\nWEB_TRUSTED_PROXIES: [127.0.0.1, proxy.lan]\n", `WEB_TRUSTED_PROXIES takes addresses and CIDR prefixes such as 192.0.2.10 or 192.0.2.0/24, got "proxy.lan"`},
+		{"WEB_ALLOWED_PEERS prefix", minimumYAML, "WEB_ENABLE: true\nWEB_ALLOWED_PEERS: [192.0.2.0/33]\n", `WEB_ALLOWED_PEERS takes addresses and CIDR prefixes such as 192.0.2.10 or 192.0.2.0/24, got "192.0.2.0/33"`},
 		{"LANGUAGE allowed", minimumYAML, "LANGUAGE: fr\n", "LANGUAGE must be one of"},
 
 		// --- SHIP / mDNS ---
@@ -123,6 +128,8 @@ func TestValidationAcceptsRangeEdges(t *testing.T) {
 		"MQTT_TOPIC: home/eebus\n",
 		"DEVICE_SERIAL: \"\"\n",
 		"WEB_ENABLE: false\nWEB_BIND: garbage\n",
+		"WEB_ENABLE: false\nWEB_ALLOWED_PEERS: [garbage]\n",
+		"WEB_ENABLE: true\nWEB_ALLOWED_HOSTS: [nas.local, bridge, \"2001:db8::1\"]\n",
 	} {
 		if _, err := Load(strings.NewReader(minimumYAML+yaml), nil); err != nil {
 			t.Errorf("%q refused: %v", yaml, err)

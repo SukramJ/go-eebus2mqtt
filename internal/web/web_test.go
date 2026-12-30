@@ -99,7 +99,9 @@ type rig struct {
 	limits *limitlog.Log
 	trace  *trace.Recorder
 	// events is what the daemon's log holds; eventsN the count last asked for.
-	events  []diagreport.LogRecord
+	events []diagreport.LogRecord
+	// host is the Host header of the requests.
+	host    string
 	eventsN int
 }
 
@@ -110,6 +112,7 @@ type rigOpts struct {
 	openRows                            limitlog.OpenFunc
 	report                              func(io.Writer) error
 	reports                             *diagreport.Store
+	cfg                                 func(*config.Config)
 }
 
 func newRig(t *testing.T, o rigOpts) *rig {
@@ -121,6 +124,9 @@ func newRig(t *testing.T, o rigOpts) *rig {
 		ContractualConsumptionNominalMax: 30000, FailsafeConsumptionActivePowerLimit: 4200,
 		ProductionNominalMax: 10000, TestLimitTTL: 15 * time.Minute, RemoteSKI: o.remoteSKI,
 		MQTTServer: "broker", MQTTPort: 1883, MQTTTopic: "eebus",
+	}
+	if o.cfg != nil {
+		o.cfg(cfg)
 	}
 	id, err := identity.LoadOrCreate(identity.Options{
 		DataDir: dir, CertPath: cfg.CertPath(), KeyPath: cfg.KeyPath(), Brand: "go-eebus2mqtt", DeviceCode: "EEBUS2MQTT_TEST",
@@ -143,7 +149,7 @@ func newRig(t *testing.T, o rigOpts) *rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &rig{t: t, cfg: cfg, id: id, store: store, mgr: mgr, src: &fakeSource{ski: id.SKI}}
+	r := &rig{t: t, cfg: cfg, id: id, store: store, mgr: mgr, src: &fakeSource{ski: id.SKI}, host: "localhost"}
 	if o.brokenLimitLog {
 		// A file where the directory belongs: no row can be written.
 		if err := os.WriteFile(filepath.Join(dir, "limitlog"), nil, 0o600); err != nil {
@@ -217,6 +223,7 @@ func (r *rig) do(method, path, from, body string, hdr ...string) *httptest.Respo
 		rd = strings.NewReader(body)
 	}
 	req := httptest.NewRequest(method, path, rd)
+	req.Host = r.host
 	req.RemoteAddr = from
 	if method == http.MethodPost {
 		req.Header.Set("Content-Type", "application/json")
@@ -357,6 +364,7 @@ func TestCredentialRoutesNeedAuth(t *testing.T) {
 			method, path = http.MethodPost, route
 		}
 		req := httptest.NewRequest(method, path, strings.NewReader(`{}`))
+		req.Host = "localhost"
 		req.RemoteAddr = fromLAN
 		req.Header.Set("Content-Type", "application/json")
 		req.SetBasicAuth("admin", "pw")
