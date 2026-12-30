@@ -29,6 +29,17 @@
   page, and the page shows when it is connected. Its SKI is stored when it
   connects; if you had also typed that SKI, the two entries become one, and
   removing it ends the trust for good.
+- A trusted control box is connected also when many other devices wait for trust,
+  and what is kept about announced devices is limited (ship-go
+  v0.7.0-sukramj.3).
+- Removing a control box also ends a connection attempt in progress (ship-go
+  v0.7.0-sukramj.3).
+- An end of a limit with a UTC offset (`+01:00`) is read. Limit writes that wait
+  for a decision at the same time no longer make each other time out (spine-go
+  v0.8.0-sukramj.4).
+- A device can change its own bindings and subscriptions only. A device that
+  reports the address of another connected one is refused until it connects
+  again (spine-go v0.8.0-sukramj.4).
 
 # Version 0.1.6 (2026-12-30)
 
