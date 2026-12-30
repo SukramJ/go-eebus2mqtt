@@ -39,9 +39,7 @@ type eebusSide struct {
 	id *identity.Identity
 	// store is the trust store, read here for the Pairing Service secret.
 	store *trust.Store
-	// failsafe holds what the box wrote.
-	failsafe *failsafe.Store
-	stop     func()
+	stop  func()
 }
 
 // identityBase is what exists before the eeBUS service: who the bridge is
@@ -122,10 +120,9 @@ func newEEBus(cfg *config.Config, base *identityBase, logger *slog.Logger) (*eeb
 		return nil, err
 	}
 
-	written := failsafe.NewStore(cfg.DataDir)
 	ctrl, err := eebus.NewController(eebus.ControllerOptions{
 		Service: svc,
-		Store:   written,
+		Store:   failsafe.NewStore(cfg.DataDir),
 		Preset: failsafe.Values{
 			ConsumptionLimit: cfg.FailsafeConsumptionActivePowerLimit,
 			ProductionLimit:  cfg.FailsafeProductionActivePowerLimit,
@@ -156,7 +153,7 @@ func newEEBus(cfg *config.Config, base *identityBase, logger *slog.Logger) (*eeb
 		ctrl.Close()
 		svc.Shutdown()
 	}
-	return &eebusSide{ctrl: ctrl, trust: mgr, svc: svc, shipID: id.ShipID, id: id, store: store, failsafe: written, stop: stop}, nil
+	return &eebusSide{ctrl: ctrl, trust: mgr, svc: svc, shipID: id.ShipID, id: id, store: store, stop: stop}, nil
 }
 
 // gridServe is what the bridge serves to the box as its grid connection

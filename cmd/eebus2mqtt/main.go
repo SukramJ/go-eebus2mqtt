@@ -297,12 +297,15 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 		Logger:   logger,
 		LimitLog: limits,
 		Trace:    recorder,
-		Written:  side.failsafe.Load,
-		Events:   capture.Records,
-		Reports:  reports,
+		Written:  src.FailsafeWritten,
+		// the button of the commissioning page
+		ResetFailsafe: src.ResetFailsafe,
+
+		Events:  capture.Records,
+		Reports: reports,
 		Report: func(w io.Writer) error {
 			return diag.WriteReport(w, diag.ReportOptions{
-				Inputs:    diag.Inputs{Source: src, LimitLog: limits, Trace: recorder, Written: side.failsafe.Load},
+				Inputs:    diag.Inputs{Source: src, LimitLog: limits, Trace: recorder, Written: src.FailsafeWritten},
 				Cfg:       cfg,
 				Identity:  side.id,
 				TraceFile: recorder,

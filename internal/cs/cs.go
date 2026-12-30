@@ -346,8 +346,8 @@ func (m *Machine) ApproveConfig(w ConfigWrite, now time.Time) ConfigVerdict {
 	return out
 }
 
-// SetFailsafe replaces the failsafe values in force, after the adapter has
-// stored what the box wrote. In init and failsafe the new limit applies at
+// SetFailsafe replaces the failsafe values in force: the ones the box wrote, or
+// the configured ones again. In init and failsafe the new limit applies at
 // once. Invalid values are refused and change nothing. evcc drops an invalid
 // limit here too, but takes the duration unchecked (hems/eebus/events.go:363-423).
 func (m *Machine) SetFailsafe(consumption float64, production *float64, duration time.Duration, now time.Time) bool {

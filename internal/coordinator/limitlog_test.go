@@ -286,6 +286,11 @@ func TestRecords(t *testing.T) {
 	limit := eebus.VerdictRecord{Limit: cs.Limit{Value: -5, Active: true, Duration: time.Minute, HasDuration: true}}
 	noDuration := eebus.VerdictRecord{Limit: cs.Limit{Value: 6000}}
 	config := eebus.VerdictRecord{Config: true, Write: cs.ConfigWrite{Consumption: ptr(3000), Production: ptr(2000), Duration: &d}}
+	reset := func(k cs.Kind) eebus.VerdictRecord {
+		v := verdict(k, true, config)
+		v.SKI, v.Reset = "", true
+		return v
+	}
 	durationOnly := eebus.VerdictRecord{Config: true, Write: cs.ConfigWrite{Duration: &d}}
 
 	change := func(k cs.Kind, cause cs.Cause, ch cs.Change) eebus.LimitChange {
@@ -306,6 +311,8 @@ func TestRecords(t *testing.T) {
 		{"nack", verdictRow("lpp", "nack", "6000", "false", "", "why", ""), verdictRecord(verdict(cs.LPP, false, noDuration))},
 		{"config ack LPC", verdictRow("lpc", "config_ack", "3000", "", "2h0m0s", "", ""), verdictRecord(verdict(cs.LPC, true, config))},
 		{"config ack LPP", verdictRow("lpp", "config_ack", "2000", "", "2h0m0s", "", ""), verdictRecord(verdict(cs.LPP, true, config))},
+		{"config reset LPC", row(at, "lpc", "config_reset", "3000", "", "2h0m0s", "limited", "limited", "4200", "", "user", ""), verdictRecord(reset(cs.LPC))},
+		{"config reset LPP", row(at, "lpp", "config_reset", "2000", "", "2h0m0s", "limited", "limited", "4200", "", "user", ""), verdictRecord(reset(cs.LPP))},
 		{"config nack LPC", verdictRow("lpc", "config_nack", "3000", "", "2h0m0s", "why", ""), verdictRecord(verdict(cs.LPC, false, config))},
 		{"config nack LPP, duration only", verdictRow("lpp", "config_nack", "", "", "2h0m0s", "why", ""), verdictRecord(verdict(cs.LPP, false, durationOnly))},
 		{

@@ -72,6 +72,7 @@ func TestCSV_Header(t *testing.T) {
 		verdict(KindNack, "lpp", "invalid limit", ""),
 		config(KindConfigAck, ""),
 		config(KindConfigNack, "invalid"),
+		config(KindConfigReset, ReasonUser),
 		Record{Time: t0, Kind: KindGap, Reason: "976 rows lost"},
 	)
 

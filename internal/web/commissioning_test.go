@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -24,6 +25,7 @@ import (
 	"github.com/SukramJ/go-bridgeui/diagreport"
 
 	"github.com/SukramJ/go-eebus2mqtt/internal/cs"
+	"github.com/SukramJ/go-eebus2mqtt/internal/diag"
 	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
 	"github.com/SukramJ/go-eebus2mqtt/internal/failsafe"
 	"github.com/SukramJ/go-eebus2mqtt/internal/hass"
@@ -110,7 +112,7 @@ func TestCommissioningView(t *testing.T) {
 				"stored": nil, "failsafe_w": nil, "test_limit_w": nil,
 			},
 		},
-		"failsafe": map[string]any{"duration_s": 7200.0, "written_by_box": []any{"duration"}},
+		"failsafe": map[string]any{"duration_s": 7200.0, "written_by_box": []any{"duration"}, "updated": at(t0)},
 		"limitlog": map[string]any{"ok": true, "lost": 0.0, "since": at(t0)},
 	}
 	for k, v := range want {
@@ -213,6 +215,70 @@ func TestCommissioningLabels(t *testing.T) {
 				t.Errorf("%s lacks %s", lang, k)
 			}
 		}
+	}
+}
+
+// The route hands on what the page showed and tells a value that is in force
+// from one that is also saved.
+func TestFailsafeResetRoute(t *testing.T) {
+	const path = "/api/commissioning/failsafe/reset"
+	seen := t0.Add(-time.Hour + 123456789*time.Nanosecond)
+	body := `{"updated":"` + seen.Format(time.RFC3339Nano) + `"}`
+	for _, tc := range []struct {
+		name string
+		err  error
+		code int
+		want string
+	}{
+		{"done", nil, http.StatusOK, `{"ok":true}`},
+		{"not saved", fmt.Errorf("%w: %w", eebus.ErrFailsafeNotSaved, errors.New("disk full")), http.StatusOK, `disk full`},
+		{"the box was faster", eebus.ErrFailsafeChanged, http.StatusConflict, `failsafe values have changed`},
+		{"failed", errors.New("no feature"), http.StatusInternalServerError, `no feature`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var got []time.Time
+			r := newRig(t, rigOpts{resetFailsafe: func(ctx context.Context, at time.Time) error {
+				if _, ok := ctx.Deadline(); !ok {
+					t.Error("the wait for the disk has no end")
+				}
+				got = append(got, at)
+				return tc.err
+			}})
+			if rec := r.do(http.MethodPost, path, fromLAN, body); rec.Code != http.StatusForbidden || len(got) != 0 {
+				t.Errorf("from the network without a password: %d, %d calls; want 403 and none", rec.Code, len(got))
+			}
+			rec := r.do(http.MethodPost, path, fromLoopback, body)
+			if rec.Code != tc.code || !strings.Contains(rec.Body.String(), tc.want) {
+				t.Errorf("%d %s, want %d with %s", rec.Code, rec.Body, tc.code, tc.want)
+			}
+			if len(got) != 1 || !got[0].Equal(seen) {
+				t.Errorf("called with %v, want once with %v", got, seen)
+			}
+		})
+	}
+	r := newRig(t, rigOpts{})
+	if code := r.do(http.MethodPost, path, fromLoopback, `{}`).Code; code != http.StatusServiceUnavailable {
+		t.Errorf("without a controller: %d, want 503", code)
+	}
+	if code := r.do(http.MethodPost, path, fromLoopback, `{"updated":"yesterday"}`).Code; code != http.StatusBadRequest {
+		t.Errorf("no time: %d, want 400", code)
+	}
+}
+
+// Values that are in force but not on the disk are shown as such, with the
+// source they have now.
+func TestCommissioningView_FailsafeNotSaved(t *testing.T) {
+	r := newRig(t, rigOpts{written: func() (failsafe.Written, error) {
+		return failsafe.Written{Updated: t0}, errors.New("disk full")
+	}})
+	var got struct {
+		Failsafe diag.Failsafe `json:"failsafe"`
+	}
+	if err := json.Unmarshal(r.do(http.MethodGet, "/api/commissioning", fromLoopback, "").Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if f := got.Failsafe; f.NotSaved != "disk full" || len(f.WrittenByBox) != 0 || !f.Updated.Equal(t0) {
+		t.Errorf("failsafe = %+v, want nothing written by the box, not saved", f)
 	}
 }
 

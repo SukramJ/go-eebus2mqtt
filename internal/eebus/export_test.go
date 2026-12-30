@@ -39,3 +39,17 @@ func (c *Controller) HoldState() (release func()) {
 	c.stateMu.Lock()
 	return c.stateMu.Unlock
 }
+
+// StoreFailsafeConsumption leaves w stored in the library as a write does that
+// has not been taken over yet.
+func (c *Controller) StoreFailsafeConsumption(w float64) {
+	if err := c.lpc.SetFailsafeConsumptionActivePowerLimit(w, true); err != nil {
+		panic(err)
+	}
+}
+
+// Settle waits until the write being answered is done with, its list completed.
+func (c *Controller) Settle() {
+	c.stateMu.Lock()
+	c.stateMu.Unlock() //nolint:gocritic,staticcheck // nothing to do but wait
+}

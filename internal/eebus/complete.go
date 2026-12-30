@@ -192,6 +192,7 @@ func (w writeWatcher) HandleEvent(p spineapi.EventPayload) {
 	configs, ok := p.Data.(*model.DeviceConfigurationKeyValueListDataType)
 	if ok && configs != nil {
 		c.failsafeWritten(configs)
+		delete(c.untaken, p.Data)
 	}
 	c.stateMu.Unlock()
 	if ok {

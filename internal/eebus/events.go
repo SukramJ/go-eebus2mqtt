@@ -451,6 +451,8 @@ func (c *Controller) answerConfig(k cs.Kind, kinds []cs.Kind, ski string, counte
 		if !c.approveStored(f, msg, msg.Cmd.DeviceConfigurationKeyValueListData, answer) {
 			c.log.Warn("eebus: configuration write approved but not stored by the library", "ski", ski, "msg", uint64(counter))
 			v.Verdict = cs.Verdict{Reason: cs.ReasonNotStored}
+		} else {
+			c.untaken[msg.Cmd.DeviceConfigurationKeyValueListData] = struct{}{}
 		}
 	} else {
 		answer()

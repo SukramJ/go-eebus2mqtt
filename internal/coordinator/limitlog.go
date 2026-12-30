@@ -55,7 +55,8 @@ func changeRecord(ch eebus.LimitChange) limitlog.Record {
 }
 
 // verdictRecord is the row of one verdict. An ACK rests on the limit being
-// published to MQTT, and says so.
+// published to MQTT, and says so. The return to the configured failsafe values
+// comes the same way.
 func verdictRecord(v eebus.VerdictRecord) limitlog.Record {
 	r := limitlog.Record{
 		Time: v.At, UseCase: v.Kind.String(),
@@ -64,6 +65,8 @@ func verdictRecord(v eebus.VerdictRecord) limitlog.Record {
 		BoxSKI:    v.SKI, Reason: v.Verdict.Reason,
 	}
 	switch {
+	case v.Reset:
+		r.Kind, r.Reason = limitlog.KindConfigReset, limitlog.ReasonUser
 	case v.Config && v.Verdict.Accept:
 		r.Kind = limitlog.KindConfigAck
 	case v.Config:

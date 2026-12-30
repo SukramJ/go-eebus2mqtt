@@ -1,3 +1,18 @@
+# [Unreleased]
+
+## Added
+
+- The commissioning page returns the failsafe values the control box wrote to the
+  configured ones: "Use the configured failsafe values", also in the Home
+  Assistant add-on. They apply at once, without a restart, and the box sees them.
+  It is meant for a replaced box and for values kept from version 0.1.7 or
+  earlier. If the box set its values on purpose, changing them may breach your
+  agreement with the grid operator or energy supplier; the page says so before it
+  acts. The limitation log gets rows of the new kind `config_reset`
+  (`docs/commissioning.md`).
+- The commissioning page says so when the failsafe values in force could not be
+  saved.
+
 # Version 0.1.8 (2026-12-30)
 
 ## Fixed
