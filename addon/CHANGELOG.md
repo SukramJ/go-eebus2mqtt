@@ -24,7 +24,7 @@
 - The public form of a stored report also hides the names in
   `WEB_ALLOWED_HOSTS`, host names in connection errors, and more forms of
   addresses and identifiers.
-- Library updates: go-bridgeui v0.10.0, go-hamqtt v0.46.0, go-mqtt v1.10.0.
+- Library updates: go-bridgeui v0.11.0, go-hamqtt v0.46.0, go-mqtt v1.10.0.
 
 # Version 0.1.5 (2026-12-30)
 
