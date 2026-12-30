@@ -21,6 +21,7 @@ import (
 	shipapi "github.com/enbility/ship-go/api"
 	"github.com/enbility/ship-go/cert"
 	"github.com/enbility/ship-go/hub"
+	"github.com/enbility/ship-go/logging"
 	"github.com/enbility/ship-go/mdns"
 )
 
@@ -218,6 +219,9 @@ func NewSpsListener(tb testing.TB) *SpsListener {
 		[]shipapi.DeviceCategoryType{shipapi.DeviceCategoryTypeEnergyManagementSystem},
 		id.shipID, id.shipID, id.port, nil, mdns.MdnsProviderSelectionTestSetup)
 	m.SetMdnsProvider(l.provider)
+	// Set by every listener: a test of the package's own logger, which runs
+	// in no parallel test, puts the discarding one back.
+	logging.SetLogging(shipTraceLog)
 	h, err := hub.NewHub(l, m, id.port, id.cert, id.local,
 		shipapi.NewPairingConfig(shipapi.PairingModeListener, secret), &spsRing{})
 	if err != nil {
