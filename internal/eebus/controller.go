@@ -74,10 +74,14 @@ type Controller struct {
 	gridRd   gridReader
 	gcp      *gridServer // nil: serving off
 
-	// stateMu is held around {ApproveLimit + ApproveOrDeny…} and around
+	// stateMu is held around {approve + store + complete} of a write and around
 	// the flush, so a statement cannot overwrite a limit just ACKed
-	// (evcc f8b532c8a: hems/eebus/events.go:200-217, eebus.go:443-444).
+	// (evcc f8b532c8a: hems/eebus/events.go:200-217, eebus.go:443-444), and one
+	// write cannot come between another and its completion (complete.go).
+	// Taken before fsMu.
 	stateMu sync.Mutex
+	known   lists
+	stores  stores
 
 	fsMu      sync.Mutex
 	written   failsafe.Written
@@ -243,6 +247,24 @@ func NewController(opts ControllerOptions) (*Controller, error) {
 		return nil, fmt.Errorf("eebus: capture callback: %w", err)
 	}
 
+	// the same for the failsafe values
+	fc := c.entity.FeatureOfTypeAndRole(model.FeatureTypeTypeDeviceConfiguration, model.RoleTypeServer)
+	if fc == nil {
+		return nil, errors.New("eebus: no DeviceConfiguration server feature")
+	}
+	if err := fc.AddWriteApprovalCallback(func(msg *spineapi.Message) {
+		if msg != nil {
+			c.capture(fc, msg)
+		}
+	}); err != nil {
+		return nil, fmt.Errorf("eebus: capture callback: %w", err)
+	}
+	c.known = lists{limits: c.storedLimits(), configs: c.storedConfigs()}
+
+	if err := c.svc.LocalDevice().Events().Subscribe(writeWatcher{c}); err != nil {
+		return nil, fmt.Errorf("eebus: write watcher: %w", err)
+	}
+
 	if err := c.svc.LocalDevice().Events().Subscribe(limitWatcher{c}); err != nil {
 		return nil, fmt.Errorf("eebus: limit watcher: %w", err)
 	}
@@ -395,6 +417,7 @@ func (c *Controller) Close() {
 		c.closed = true
 		c.lifeMu.Unlock()
 		c.inflight.Wait()
+		_ = c.svc.LocalDevice().Events().Unsubscribe(writeWatcher{c})
 		_ = c.svc.LocalDevice().Events().Unsubscribe(limitWatcher{c})
 		_ = c.svc.LocalDevice().Events().Unsubscribe(boxWatcher{c})
 		c.notify() // what a Status call changed since the last event

@@ -24,8 +24,10 @@ const captureWait = 2 * time.Second
 // captureTTL drops captured messages nobody asked for.
 const captureTTL = 30 * time.Second
 
+// captureKey names a write: a box counts its messages anew after a reconnect,
+// and the library then has a new remote device for it.
 type captureKey struct {
-	ski     string
+	device  spineapi.DeviceRemoteInterface
 	counter model.MsgCounterType
 }
 
@@ -62,7 +64,7 @@ func (c *captures) put(msg *spineapi.Message) {
 	if msg == nil || msg.RequestHeader == nil || msg.RequestHeader.MsgCounter == nil || msg.DeviceRemote == nil {
 		return
 	}
-	k := captureKey{msg.DeviceRemote.Ski(), *msg.RequestHeader.MsgCounter}
+	k := captureKey{msg.DeviceRemote, *msg.RequestHeader.MsgCounter}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for key, e := range c.m {
@@ -77,10 +79,10 @@ func (c *captures) put(msg *spineapi.Message) {
 	}
 }
 
-// get waits up to wait for the message of (ski, counter).
-func (c *captures) get(ski string, counter model.MsgCounterType, wait time.Duration) *spineapi.Message {
+// get waits up to wait for the message of (device, counter).
+func (c *captures) get(device spineapi.DeviceRemoteInterface, counter model.MsgCounterType, wait time.Duration) *spineapi.Message {
 	c.mu.Lock()
-	e := c.entry(captureKey{ski, counter})
+	e := c.entry(captureKey{device, counter})
 	c.mu.Unlock()
 	t := time.NewTimer(wait)
 	defer t.Stop()
@@ -140,9 +142,9 @@ var (
 // allow it (§5.3.4.6 rule 2), but it can't be misunderstood while it names the
 // one entry.
 //
-// A whole write replaces the list. The library then has no entry for a limit it
-// leaves out (spine-go: spine/function_data.go, UpdateData), and nothing tells
-// that limit's machine.
+// A whole write replaces the list (spine-go: spine/function_data.go,
+// UpdateData). A limit it leaves out is not changed by it: its machine keeps it,
+// and the bridge puts its entry back (complete.go).
 func refuseLimitWrite(msg *spineapi.Message, ids []model.LoadControlLimitIdType) *refusal {
 	if msg.Cmd.LoadControlLimitListData == nil {
 		return ambiguousWrite

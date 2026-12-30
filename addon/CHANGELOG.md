@@ -25,6 +25,18 @@
 
 ## Fixed
 
+- When a control box reconnects within half a minute and counts its messages anew,
+  its limit is no longer decided on and logged with the values of an earlier
+  write with the same number.
+- A write of the whole list of limits that leaves out one of the two limits, or
+  the mark that a limit can be changed, is completed by the bridge. Until now the
+  box could no longer read the omitted limit, though it stayed in force, and
+  without the mark every later change of a single limit was refused with error 1
+  and logged as `ack`. The same holds for the failsafe values.
+- A write that carries both limits and is refused for one of them is logged as
+  `nack` for both; the other one was logged as `ack`. A write counts as `ack`
+  only when it has been stored; that is not checked if its raw message did not
+  reach the bridge in time.
 - An active limit with a start time was acknowledged and then treated as expired,
   and so were later limits written without a period. It now applies at once.
 - An active limit whose end can't be read was treated as expired. It now

@@ -215,3 +215,17 @@ func TestLimitWrite_SelectorAndIdentifier_Applies(t *testing.T) {
 	p.result("write", p.writeEntries(r, partialFilter(obj{"limitId": id}), activeLimit(1000, obj{"limitId": id})), 0)
 	r.inForce("the new limit applies", 1000)
 }
+
+// A box counts its messages anew after a reconnect; its write is not taken for
+// the one with the same number before. Bite: key the captured writes by SKI.
+func TestWrite_SameNumberAfterReconnect(t *testing.T) {
+	r, p := rawRig(t, rawOptions{})
+	p.commission(r, 5000)
+	p.disconnect(r)
+	n := r.verdictCount()
+	p = newRawPeer(t, r, rawOptions{})
+	p.commission(r, 4500)
+	if v := r.verdictAfter(n); !v.Verdict.Accept || v.Limit.Value != 4500 {
+		t.Errorf("logged %+v, %+v, want 4500 W accepted", v.Verdict, v.Limit)
+	}
+}

@@ -27,7 +27,7 @@ import (
 
 // onEvent is the one event callback of both use cases (eebus-go:
 // usecases/cs/lpc/types.go:9-54, cs/lpp/types.go:9-54).
-func (c *Controller) onEvent(ski string, _ spineapi.DeviceRemoteInterface, _ spineapi.EntityRemoteInterface, event eebusapi.EventType) {
+func (c *Controller) onEvent(ski string, device spineapi.DeviceRemoteInterface, _ spineapi.EntityRemoteInterface, event eebusapi.EventType) {
 	if !c.enter() {
 		return
 	}
@@ -42,9 +42,9 @@ func (c *Controller) onEvent(ski string, _ spineapi.DeviceRemoteInterface, _ spi
 		}
 		c.m.Heartbeat(c.now())
 	case lpc.LimitWriteApprovalRequired:
-		c.approveLimits(cs.LPC, ski)
+		c.approveLimits(cs.LPC, ski, device)
 	case lpp.LimitWriteApprovalRequired:
-		c.approveLimits(cs.LPP, ski)
+		c.approveLimits(cs.LPP, ski, device)
 	case lpc.DataUpdateLimit:
 		c.limitReceived(cs.LPC)
 	case lpp.DataUpdateLimit:
@@ -52,15 +52,15 @@ func (c *Controller) onEvent(ski string, _ spineapi.DeviceRemoteInterface, _ spi
 	// both use cases raise it for a duration write and both must answer
 	// (notes/lpc-lpp-facts.md §3)
 	case lpc.ConfigurationWriteApprovalRequired:
-		c.approveConfigs(cs.LPC, ski, c.lpc.PendingDeviceConfigurations(), c.lpc.ApproveOrDenyDeviceConfiguration)
+		c.approveConfigs(cs.LPC, ski, device)
 	case lpp.ConfigurationWriteApprovalRequired:
-		c.approveConfigs(cs.LPP, ski, c.lpp.PendingDeviceConfigurations(), c.lpp.ApproveOrDenyDeviceConfiguration)
+		c.approveConfigs(cs.LPP, ski, device)
 	case lpc.DataUpdateFailsafeConsumptionActivePowerLimit:
-		c.takeOverFailsafe(failsafeConsumption)
+		c.failsafeReceived(failsafeConsumption)
 	case lpp.DataUpdateFailsafeProductionActivePowerLimit:
-		c.takeOverFailsafe(failsafeProduction)
+		c.failsafeReceived(failsafeProduction)
 	case lpc.DataUpdateFailsafeDurationMinimum, lpp.DataUpdateFailsafeDurationMinimum:
-		c.takeOverFailsafe(failsafeDuration)
+		c.failsafeReceived(failsafeDuration)
 	case lpc.UseCaseSupportUpdate, lpp.UseCaseSupportUpdate:
 		c.updateBox()
 		c.updateGrid()
@@ -170,8 +170,17 @@ func (c *Controller) captureWrite(f spineapi.FeatureLocalInterface, msg *spineap
 		c.caps.put(msg)
 		return
 	}
-	c.caps.put(msg)
+	c.capture(f, msg)
+}
+
+// capture approves msg and hands it over. The approval comes first, so whoever
+// has the message does not wait for it; it may be the last one, which stores the
+// write, so it is given under stateMu.
+func (c *Controller) capture(f spineapi.FeatureLocalInterface, msg *spineapi.Message) {
+	c.stateMu.Lock()
 	f.ApproveOrDenyWrite(msg, model.ErrorType{ErrorNumber: model.ErrorNumberTypeNoError})
+	c.stateMu.Unlock()
+	c.caps.put(msg)
 }
 
 // limitIDs are the ids of the two limits, by use case.
@@ -223,13 +232,14 @@ func (c *Controller) recordRefusal(msg *spineapi.Message, r *refusal) {
 // approveLimits answers the pending limit writes of k, oldest first. It
 // runs on the library's approval goroutine; the wait for the captured
 // message is bounded by captureWait.
-func (c *Controller) approveLimits(k cs.Kind, ski string) {
+func (c *Controller) approveLimits(k cs.Kind, ski string, device spineapi.DeviceRemoteInterface) {
 	c.boxMu.Lock()
 	c.guard = ski // the library passes on writes of the bound box only
 	c.boxMu.Unlock()
 	pending := c.pendingLimits(k)
 	for _, counter := range slices.Sorted(maps.Keys(pending)) {
-		msg := c.caps.get(ski, counter, captureWait)
+		msg := c.caps.get(device, counter, captureWait)
+		kinds := []cs.Kind{k}
 		if msg != nil {
 			if r := c.refuse(msg); r != nil {
 				// captureWrite has answered and logged it; this sends nothing and
@@ -237,28 +247,73 @@ func (c *Controller) approveLimits(k cs.Kind, ski string) {
 				c.approveOrDenyLimit(k, counter, cs.Verdict{Reason: r.reason})
 				continue
 			}
+			ids := c.limitIDs()
+			kinds = slices.DeleteFunc([]cs.Kind{cs.LPC, cs.LPP}, func(k cs.Kind) bool {
+				id, ok := ids[k]
+				return !ok || !namesLimit(msg, id)
+			})
 		}
-		l := c.pendingOf(k, msg, counter, pending[counter])
-		c.settle(func() bool { return c.m.AcceptsLimit(k, c.now()) })
+		// every use case the write names has it, and would take it now
+		c.settle(func() bool {
+			return !slices.ContainsFunc(kinds, func(k cs.Kind) bool {
+				_, ok := c.pendingLimits(k)[counter]
+				return !ok || !c.m.AcceptsLimit(k, c.now())
+			})
+		})
+		c.answerLimit(k, kinds, ski, counter, msg)
+	}
+}
 
-		c.stateMu.Lock()
-		// a concurrent event may have answered it already
-		if _, still := c.pendingLimits(k)[counter]; !still {
-			c.stateMu.Unlock()
-			continue
+// answerLimit decides on one write for all use cases it names, kinds; k is the
+// one that asks. The answer to the box is one, too, so the rows say the same.
+func (c *Controller) answerLimit(k cs.Kind, kinds []cs.Kind, ski string, counter model.MsgCounterType, msg *spineapi.Message) {
+	c.stateMu.Lock()
+	defer c.stateMu.Unlock()
+	// a concurrent event, or the other use case, may have answered it already
+	if _, still := c.pendingLimits(k)[counter]; !still {
+		return
+	}
+	now := c.now()
+	c.m.Tick(now)
+	c.flushLocked()
+	c.complete()
+
+	limits, before := map[cs.Kind]cs.Limit{}, map[cs.Kind]cs.Status{}
+	for _, k := range kinds {
+		limits[k] = c.pendingOf(k, msg, counter, c.pendingLimits(k)[counter])
+		before[k] = c.m.Status(k, now)
+	}
+	verdicts := c.m.ApproveLimits(limits, now)
+	answer := func() {
+		// the first denial is the answer: the one with the reason goes first
+		for _, other := range []bool{false, true} {
+			for _, k := range kinds {
+				if (verdicts[k].Reason == cs.ReasonOtherLimit) == other {
+					c.approveOrDenyLimit(k, counter, verdicts[k])
+				}
+			}
 		}
-		now := c.now()
-		st := c.m.Status(k, now)
-		v := c.m.ApproveLimit(k, l, now)
-		// before the answer: the library applies an accepted write as soon
-		// as it is approved, and the change it causes must follow its verdict
+	}
+	if verdicts[k].Accept && msg != nil {
+		f := c.entity.FeatureOfTypeAndRole(model.FeatureTypeTypeLoadControl, model.RoleTypeServer)
+		if !c.approveStored(f, msg, msg.Cmd.LoadControlLimitListData, answer) {
+			c.log.Warn("eebus: limit write approved but not stored by the library", "ski", ski, "msg", uint64(counter))
+			for _, k := range kinds {
+				verdicts[k] = c.m.RefuseLimit(k, cs.ReasonNotStored, now)
+			}
+		}
+	} else {
+		answer()
+	}
+	c.complete()
+
+	// The change a write causes follows its row: limitReceived waits for stateMu.
+	for _, k := range kinds {
+		l, v := limits[k], verdicts[k]
 		c.recordVerdict(VerdictRecord{
 			Kind: k, At: now, Verdict: v, Limit: l,
-			SKI: ski, State: st.State, Effective: st.Effective,
+			SKI: ski, State: before[k].State, Effective: before[k].Effective,
 		})
-		c.approveOrDenyLimit(k, counter, v)
-		c.stateMu.Unlock()
-
 		c.log.Debug("eebus: limit write answered", "kind", k.String(), "msg", uint64(counter),
 			"value", l.Value, "active", l.Active, "duration", l.Duration, "has_duration", l.HasDuration,
 			"accept", v.Accept, "reason", v.Reason)
@@ -301,6 +356,8 @@ func (c *Controller) pendingOf(k cs.Kind, msg *spineapi.Message, counter model.M
 // limitReceived stores the limit the box wrote, read with the tolerant
 // reader; an unreadable one is logged and not passed on.
 func (c *Controller) limitReceived(k cs.Kind) {
+	c.stateMu.Lock() // the list is complete, and the row of the write is recorded
+	defer c.stateMu.Unlock()
 	l, err := readLimit(c.entity, k)
 	if err != nil {
 		c.log.Error("eebus: limit received but unreadable", "kind", k.String(), "error", err)
@@ -315,6 +372,10 @@ func (c *Controller) limitReceived(k cs.Kind) {
 func (c *Controller) flush() {
 	c.stateMu.Lock()
 	defer c.stateMu.Unlock()
+	c.flushLocked()
+}
+
+func (c *Controller) flushLocked() {
 	deactivations := c.m.TakeDeactivations()
 	for _, k := range slices.Sorted(maps.Keys(deactivations)) {
 		l := ucapi.LoadLimit{Value: wire(k, deactivations[k]), IsChangeable: true}
@@ -331,34 +392,89 @@ func (c *Controller) flush() {
 	}
 }
 
+func (c *Controller) pendingConfigs(k cs.Kind) map[model.MsgCounterType][]ucapi.PendingDeviceConfiguration {
+	if k == cs.LPP {
+		return c.lpp.PendingDeviceConfigurations()
+	}
+	return c.lpc.PendingDeviceConfigurations()
+}
+
 // approveConfigs answers pending device configuration writes, oldest first
-// (evcc: hems/eebus/events.go:284-285), on the interface that raised them.
-func (c *Controller) approveConfigs(
-	k cs.Kind, ski string,
-	pending map[model.MsgCounterType][]ucapi.PendingDeviceConfiguration,
-	answer func(model.MsgCounterType, bool, string),
-) {
+// (evcc: hems/eebus/events.go:284-285), on every interface that raised them.
+func (c *Controller) approveConfigs(k cs.Kind, ski string, device spineapi.DeviceRemoteInterface) {
+	pending := c.pendingConfigs(k)
 	for _, counter := range slices.Sorted(maps.Keys(pending)) {
+		msg := c.caps.get(device, counter, captureWait)
 		w := configWrite(pending[counter])
-		c.settle(func() bool { return c.m.AcceptsConfig(w, c.now()) })
-		now := c.now()
-		st := c.m.Status(k, now)
-		v := c.m.ApproveConfig(w, now)
+		kinds := []cs.Kind{k}
+		if w.Duration != nil || w.Consumption != nil && w.Production != nil {
+			kinds = []cs.Kind{cs.LPC, cs.LPP} // both must answer
+		}
+		c.settle(func() bool {
+			return c.m.AcceptsConfig(w, c.now()) && !slices.ContainsFunc(kinds, func(k cs.Kind) bool {
+				_, ok := c.pendingConfigs(k)[counter]
+				return !ok
+			})
+		})
+		c.answerConfig(k, kinds, ski, counter, msg, w)
+	}
+}
+
+// answerConfig decides on one configuration write, as answerLimit does.
+func (c *Controller) answerConfig(k cs.Kind, kinds []cs.Kind, ski string, counter model.MsgCounterType, msg *spineapi.Message, w cs.ConfigWrite) {
+	c.stateMu.Lock()
+	defer c.stateMu.Unlock()
+	if _, still := c.pendingConfigs(k)[counter]; !still {
+		return
+	}
+	c.complete()
+	now := c.now()
+	before := map[cs.Kind]cs.Status{}
+	for _, k := range kinds {
+		before[k] = c.m.Status(k, now)
+	}
+	v := c.m.ApproveConfig(w, now)
+	if v.ClampDuration {
+		// above the maximum the maximum becomes the failsafe duration
+		// minimum (evcc: hems/eebus/events.go:304-309); persisted like
+		// a value the box wrote
+		c.clampDuration()
+	}
+	answer := func() {
+		for _, k := range kinds {
+			if k == cs.LPP {
+				c.lpp.ApproveOrDenyDeviceConfiguration(counter, v.Accept, v.Reason)
+			} else {
+				c.lpc.ApproveOrDenyDeviceConfiguration(counter, v.Accept, v.Reason)
+			}
+		}
+	}
+	if v.Accept && msg != nil {
+		f := c.entity.FeatureOfTypeAndRole(model.FeatureTypeTypeDeviceConfiguration, model.RoleTypeServer)
+		if !c.approveStored(f, msg, msg.Cmd.DeviceConfigurationKeyValueListData, answer) {
+			c.log.Warn("eebus: configuration write approved but not stored by the library", "ski", ski, "msg", uint64(counter))
+			v.Verdict = cs.Verdict{Reason: cs.ReasonNotStored}
+		}
+	} else {
+		answer()
+	}
+	c.complete()
+	for _, k := range kinds {
 		c.recordVerdict(VerdictRecord{
 			Kind: k, At: now, Verdict: v.Verdict,
-			SKI: ski, State: st.State, Effective: st.Effective,
+			SKI: ski, State: before[k].State, Effective: before[k].Effective,
 			Config: true, Write: w,
 		})
-		if v.ClampDuration {
-			// above the maximum the maximum becomes the failsafe duration
-			// minimum (evcc: hems/eebus/events.go:304-309); persisted like
-			// a value the box wrote
-			c.clampDuration()
-		}
-		answer(counter, v.Accept, v.Reason)
 		c.log.Debug("eebus: configuration write answered", "kind", k.String(), "msg", uint64(counter),
 			"accept", v.Accept, "reason", v.Reason, "clamp", v.ClampDuration)
 	}
+}
+
+// failsafeReceived takes over a failsafe value of a stored write.
+func (c *Controller) failsafeReceived(key failsafeKey) {
+	c.stateMu.Lock() // the list is complete, and the row of the write is recorded
+	defer c.stateMu.Unlock()
+	c.takeOverFailsafe(key)
 }
 
 // configWrite reads a pending configuration write; a duration key without
