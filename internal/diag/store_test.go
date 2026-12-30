@@ -72,7 +72,7 @@ func newStoreRig(t *testing.T) *storeRig {
 	r.cfg = &config.Config{
 		DataDir: filepath.Join(t.TempDir(), "sentinel-home"), MQTTServer: "sentinel-broker", MQTTPort: 1883, MQTTTopic: "sentinel-topic",
 		MQTTLogin: "sentinel-login", MQTTPassword: secretMQTT, WebUser: "sentinel-user", WebPassword: secretWeb,
-		RemoteIP: "192.0.2.77", GridPowerTopic: "sentinel-grid/power",
+		WebAllowedHosts: []string{"sentinel-nas"}, RemoteIP: "192.0.2.77", GridPowerTopic: "sentinel-grid/power",
 	}
 	red := diagreport.NewRedactor(secretMQTT, secretWeb)
 	capture := diagreport.NewCapture(slog.DiscardHandler, diagreport.CaptureOptions{Redactor: red})
@@ -179,7 +179,7 @@ func TestStoredReport_Masks(t *testing.T) {
 	r.log.Warn("connect "+strings.ToUpper(box)+" SENTINEL-BOX-ship SENTINEL-PENDING-ship at 192.0.2.78",
 		"err", "broker sentinel-broker refused sentinel-login with "+secretMQTT+", "+secretWeb,
 		"own", own, "other", pend, "topic", "sentinel-topic/cs/x", "path", filepath.Join(r.cfg.DataDir, "x"),
-		"reason", "serial SENTINEL-SERIAL, ship SENTINEL-OWN-ship, user sentinel-user, sentinel-grid/power, 192.0.2.77")
+		"reason", "serial SENTINEL-SERIAL, ship SENTINEL-OWN-ship, user sentinel-user, sentinel-nas, sentinel-grid/power, 192.0.2.77")
 	r.run(10*time.Minute, false)
 
 	heads := r.store.List(diagreport.KindConnection)

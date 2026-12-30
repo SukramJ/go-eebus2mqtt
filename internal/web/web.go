@@ -6,7 +6,7 @@
 // go-bridgeui's Backend, and the pairing and the commissioning page with their
 // routes, served through Options.Routes behind the same auth and headers. The
 // server, the API, the hardening and the single-page app are go-bridgeui's
-// (v0.9.0). The construction follows go-keba2mqtt's internal/web/web.go; the
+// (v0.10.0). The construction follows go-keba2mqtt's internal/web/web.go; the
 // own page and its routes follow go-daikin2mqtt's internal/web/web.go.
 package web
 
@@ -136,14 +136,18 @@ func New(d Deps) *bridgeui.Server {
 	p := &pairing{d: &d, access: guard}
 	c := &commissioning{d: &d, access: guard}
 	return bridgeui.New(bridgeui.Options{
-		Bind:         d.Cfg.WebBind,
-		User:         d.Cfg.WebUser,
-		Password:     d.Cfg.WebPassword,
-		Realm:        "eebus2mqtt",
-		Logger:       d.Logger,
-		Language:     d.Cfg.Language,
-		Layout:       layout,
-		Translations: tr,
+		Bind:     d.Cfg.WebBind,
+		User:     d.Cfg.WebUser,
+		Password: d.Cfg.WebPassword,
+		// Who may open the page (go-bridgeui README).
+		AllowedHosts:   d.Cfg.WebAllowedHosts,
+		TrustedProxies: d.Cfg.TrustedProxies(),
+		AllowedPeers:   d.Cfg.AllowedPeers(),
+		Realm:          "eebus2mqtt",
+		Logger:         d.Logger,
+		Language:       d.Cfg.Language,
+		Layout:         layout,
+		Translations:   tr,
 		Routes: func(mux *http.ServeMux) {
 			p.register(mux)
 			c.register(mux)

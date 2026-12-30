@@ -56,6 +56,28 @@ host must let in TCP port 4712 and UDP port 5353. The web page is off until
 you set `EEBUS_WEB_ENABLE=true`; it then listens on this computer only
 (`EEBUS_WEB_BIND`).
 
+Who may open the web page:
+
+- With `EEBUS_WEB_USER` and `EEBUS_WEB_PASSWORD` the page asks for them,
+  whatever name it is opened by.
+- Without them it answers its IP address and `localhost`. When you open it by a
+  name (`http://nas.local:8080`) or through a reverse proxy, put that name,
+  without the port, into `EEBUS_WEB_ALLOWED_HOSTS`. Any other name gets a 403.
+- `EEBUS_WEB_TRUSTED_PROXIES` holds the addresses of proxies that sign their
+  users in and may pass on any name, such as Home Assistant's Ingress. The
+  add-on sets it.
+- `EEBUS_WEB_ALLOWED_PEERS` limits the addresses that may connect at all. A
+  health check in the same container then needs `127.0.0.0/8` in it.
+
+The last three are lists, separated by commas; the last two take addresses and
+CIDR prefixes (`192.0.2.0/24`).
+
+The MQTT command `maintenance/set/restart` ends the program, so it is accepted
+only where something starts it again. A container counts as such; without a
+restart policy set `EEBUS_SUPERVISED=0`. A systemd unit needs both
+`Restart=always` and `Environment=EEBUS_SUPERVISED=1`. The add-on refuses the
+command.
+
 ## Reporting issues
 
 Use the issue forms and attach the raw data; see [AI_POLICY.md](AI_POLICY.md)

@@ -112,6 +112,7 @@ type Trust interface {
 func IdentifyConfig(rec *diagreport.Recorder, cfg *config.Config) {
 	host, _ := os.Hostname()
 	rec.Identify("host", particular(cfg.MQTTServer, cfg.RemoteIP, host)...)
+	rec.Identify("host", particular(slices.Clone(cfg.WebAllowedHosts)...)...)
 	rec.Identify("name", particular(cfg.MQTTLogin, cfg.WebUser)...)
 	// Paths in the log, --config among them, may name the user.
 	if home, err := os.UserHomeDir(); err == nil && home != "/root" && home != "/" {

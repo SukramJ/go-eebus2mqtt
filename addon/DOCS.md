@@ -85,7 +85,7 @@ What to check on the day the installer comes is in [commissioning.md](https://gi
 
 ## Access to the web page
 
-The page opens only through Home Assistant and only for administrators, because it shows the pairing secret and can export the private key. It cannot be reached from your network directly. It uses port 8471 inside the Home Assistant computer; if another program has that port, the add-on stops and says so in its log.
+The page opens only through Home Assistant and only for administrators, because it shows the pairing secret and can export the private key. It cannot be reached from your network directly, and it answers no other add-on and no other program of the Home Assistant computer. It uses port 8471 inside the Home Assistant computer; if another program has that port, the add-on stops and says so in its log.
 
 ## Data and backup
 

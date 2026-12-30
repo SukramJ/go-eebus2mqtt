@@ -1,3 +1,26 @@
+# Version unreleased
+
+## Added
+
+- `WEB_ALLOWED_HOSTS`, `WEB_TRUSTED_PROXIES` and `WEB_ALLOWED_PEERS` say who may
+  open the web page (README). All three are empty by default.
+
+## Changed
+
+- **You may have to act on this.** Without `WEB_USER` and `WEB_PASSWORD` the web
+  page answers its IP address and `localhost` only. If you open it by a name or
+  through a reverse proxy, put the name into `WEB_ALLOWED_HOSTS` or set both
+  credentials; until then it answers 403. The add-on needs nothing.
+- The add-on's page answers Home Assistant's Ingress only, no other add-on and
+  no other program of the Home Assistant computer.
+- **You may have to act on this.** If the bridge runs as a systemd unit of your
+  own, the MQTT command `maintenance/set/restart` is accepted only with
+  `Environment=EEBUS_SUPERVISED=1`; the unit also needs `Restart=always`.
+- The public form of a stored report also hides the names in
+  `WEB_ALLOWED_HOSTS`, host names in connection errors, and more forms of
+  addresses and identifiers.
+- Library updates: go-bridgeui v0.10.0, go-hamqtt v0.46.0, go-mqtt v1.10.0.
+
 # Version 0.1.5 (2026-12-30)
 
 ## Changed

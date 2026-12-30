@@ -21,7 +21,10 @@ var reportRoutes = []string{
 // registerReports puts the stored reports behind the credential guard, as
 // the ZIP report: they hold the log and the identifiers of the home.
 // Options.Reports would register the routes without it, so a server of
-// their own answers them. A refused list leaves the section hidden.
+// their own answers them. It needs no credentials, hosts or peers: the
+// dashboard around it has checked them, and go-bridgeui does not check the
+// Host header a second time (go-bridgeui v0.10.0: server.go, hostChecked). A
+// refused list leaves the section hidden.
 func registerReports(mux *http.ServeMux, d *Deps, guard access, tr map[string]map[string]string, b bridgeui.Backend) {
 	h := guard.credential(bridgeui.New(bridgeui.Options{
 		Logger: d.Logger, Language: d.Cfg.Language, Translations: tr, Reports: d.Reports,

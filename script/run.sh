@@ -133,6 +133,11 @@ export EEBUS_GRID_ENERGY_UNIT EEBUS_GRID_POWER_INVERT EEBUS_GRID_TIMEOUT
 # addon/config.yaml.
 export EEBUS_WEB_ENABLE=true
 export EEBUS_WEB_BIND="172.30.32.1:8471"
+# 172.30.32.2 is the Supervisor, from which the Ingress proxy connects
+# (internal/web/pairing.go, IngressProxy). It may pass on any host name, and
+# nothing else on this computer is served.
+export EEBUS_WEB_TRUSTED_PROXIES="172.30.32.2/32"
+export EEBUS_WEB_ALLOWED_PEERS="172.30.32.2/32"
 
 # --- Misc ---
 EEBUS_LANGUAGE="$(bashio::config 'language')"
