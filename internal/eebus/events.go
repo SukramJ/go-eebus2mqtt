@@ -104,13 +104,87 @@ func (c *Controller) approveOrDenyLimit(k cs.Kind, msg model.MsgCounterType, v c
 	c.lpc.ApproveOrDenyConsumptionLimit(msg, v.Accept, v.Reason)
 }
 
+// captureWrite is the third approval callback of the LoadControl server
+// feature: it keeps the raw write for approveLimits and refuses one that does
+// not say clearly what it changes. The use cases approve what they don't
+// recognise as theirs (eebus-go: usecases/cs/lpc/usecase.go, loadControlWriteCB)
+// and the library would store it, while the machine never hears of it.
+func (c *Controller) captureWrite(f spineapi.FeatureLocalInterface, msg *spineapi.Message) {
+	if msg == nil || msg.RequestHeader == nil || msg.RequestHeader.MsgCounter == nil || msg.DeviceRemote == nil {
+		// nothing to answer to: the write is neither approved nor applied
+		c.log.Warn("eebus: limit write without message counter ignored")
+		return
+	}
+	c.caps.put(msg)
+	// all callbacks must approve, one denial ends the write
+	// (spine-go: spine/feature_local.go, ApproveOrDenyWrite)
+	result := model.ErrorType{ErrorNumber: model.ErrorNumberTypeNoError}
+	if !c.unambiguous(msg) {
+		c.recordAmbiguous(msg)
+		result = *model.NewErrorType(model.ErrorNumberTypeCommandRejected, cs.ReasonAmbiguousLimit)
+	}
+	f.ApproveOrDenyWrite(msg, result)
+}
+
+// limitIDs are the ids of the two limits, by use case.
+func (c *Controller) limitIDs() map[cs.Kind]model.LoadControlLimitIdType {
+	ids := map[cs.Kind]model.LoadControlLimitIdType{}
+	for _, k := range []cs.Kind{cs.LPC, cs.LPP} {
+		if _, id, err := limitID(c.entity, k); err == nil {
+			ids[k] = id
+		}
+	}
+	return ids
+}
+
+func (c *Controller) unambiguous(msg *spineapi.Message) bool {
+	return unambiguousWrite(msg, slices.Collect(maps.Values(c.limitIDs())))
+}
+
+// recordAmbiguous logs the refusal for every use case the write names, for both
+// when it names none.
+func (c *Controller) recordAmbiguous(msg *spineapi.Message) {
+	if !c.enter() {
+		return
+	}
+	defer c.inflight.Done()
+	ids := c.limitIDs()
+	var kinds []cs.Kind
+	for _, k := range []cs.Kind{cs.LPC, cs.LPP} {
+		if id, ok := ids[k]; ok && namesLimit(msg, id) {
+			kinds = append(kinds, k)
+		}
+	}
+	if len(kinds) == 0 {
+		kinds = []cs.Kind{cs.LPC, cs.LPP}
+	}
+	ski, now := msg.DeviceRemote.Ski(), c.now()
+	c.stateMu.Lock()
+	for _, k := range kinds {
+		st := c.m.Status(k, now)
+		c.recordVerdict(VerdictRecord{
+			Kind: k, At: now, Verdict: c.m.RefuseLimit(k, cs.ReasonAmbiguousLimit, now), Limit: writtenLimit(k, msg, ids[k]),
+			SKI: ski, State: st.State, Effective: st.Effective,
+		})
+	}
+	c.stateMu.Unlock()
+	c.log.Warn("eebus: limit write refused", "ski", ski, "msg", uint64(*msg.RequestHeader.MsgCounter), "reason", cs.ReasonAmbiguousLimit)
+	c.notify()
+}
+
 // approveLimits answers the pending limit writes of k, oldest first. It
 // runs on the library's approval goroutine; the wait for the captured
 // message is bounded by captureWait.
 func (c *Controller) approveLimits(k cs.Kind, ski string) {
 	pending := c.pendingLimits(k)
 	for _, counter := range slices.Sorted(maps.Keys(pending)) {
-		l := c.pendingOf(k, ski, counter, pending[counter])
+		msg := c.caps.get(ski, counter, captureWait)
+		if msg != nil && !c.unambiguous(msg) {
+			// captureWrite refuses and logs it; this ends it in the use case
+			c.approveOrDenyLimit(k, counter, cs.Verdict{Reason: cs.ReasonAmbiguousLimit})
+			continue
+		}
+		l := c.pendingOf(k, msg, counter, pending[counter])
 		c.settle(func() bool { return c.m.AcceptsLimit(k, c.now()) })
 
 		c.stateMu.Lock()
@@ -139,14 +213,13 @@ func (c *Controller) approveLimits(k cs.Kind, ski string) {
 
 // pendingOf is the limit a pending write leaves stored, from the captured
 // raw message; without it, the upstream pending value.
-func (c *Controller) pendingOf(k cs.Kind, ski string, counter model.MsgCounterType, upstream ucapi.LoadLimit) cs.Limit {
+func (c *Controller) pendingOf(k cs.Kind, msg *spineapi.Message, counter model.MsgCounterType, upstream ucapi.LoadLimit) cs.Limit {
 	fallback := fallbackLimit(k, upstream.Value, upstream.IsActive, upstream.Duration)
 	lc, id, err := limitID(c.entity, k)
 	if err != nil {
 		c.log.Warn("eebus: pending limit: falling back to the upstream value", "kind", k.String(), "error", err)
 		return fallback
 	}
-	msg := c.caps.get(ski, counter, captureWait)
 	item, partial, deletesPeriod, ok := limitItem(msg, id)
 	if !ok {
 		c.log.Warn("eebus: pending limit: raw write not captured in time, falling back to the upstream value",

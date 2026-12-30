@@ -237,10 +237,7 @@ func NewController(opts ControllerOptions) (*Controller, error) {
 		return nil, errors.New("eebus: no LoadControl server feature")
 	}
 	if err := f.AddWriteApprovalCallback(func(msg *spineapi.Message) {
-		c.caps.put(msg)
-		// all callbacks must approve, one denial ends the write
-		// (spine-go: spine/feature_local.go:215-263); this one never denies
-		f.ApproveOrDenyWrite(msg, model.ErrorType{ErrorNumber: model.ErrorNumberTypeNoError})
+		c.captureWrite(f, msg)
 	}); err != nil {
 		return nil, fmt.Errorf("eebus: capture callback: %w", err)
 	}

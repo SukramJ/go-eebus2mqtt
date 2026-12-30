@@ -102,6 +102,8 @@ type rawOptions struct {
 	entity  int    // address of the guard entity; 0: 1
 	client  string // type of its client feature; "": Generic
 	version string // of every header; "": 1.3.0
+	peerSKI string // "": raw-peer
+	address string // of the device; "": d:_i:RAW_1
 	// discovery answers the bridge's discovery read; nil: the regular reply.
 	discovery func(p *rawPeer, read datagram)
 }
@@ -117,8 +119,14 @@ func newRawPeer(t *testing.T, r *rig, o rawOptions) *rawPeer {
 	if o.version == "" {
 		o.version = "1.3.0"
 	}
+	if o.peerSKI == "" {
+		o.peerSKI = "raw-peer"
+	}
+	if o.address == "" {
+		o.address = "d:_i:RAW_1"
+	}
 	p := &rawPeer{
-		t: t, ski: "raw-peer", dut: string(*r.svc.LocalDevice().Address()), rawOptions: o,
+		t: t, ski: o.peerSKI, dut: string(*r.svc.LocalDevice().Address()), rawOptions: o,
 		jobs: make(chan datagram, 256), done: make(chan struct{}), start: time.Now(),
 	}
 	p.known = make(chan struct{})
@@ -213,7 +221,7 @@ func featureAddress(device string, entity, feature int) obj {
 	return obj{"device": device, "entity": []int{entity}, "feature": feature}
 }
 
-func (p *rawPeer) device() string { return "d:_i:RAW_1" }
+func (p *rawPeer) device() string { return p.address }
 func (p *rawPeer) node() obj      { return featureAddress(p.device(), 0, 0) }
 func (p *rawPeer) dutNode() obj   { return featureAddress(p.dut, 0, 0) }
 func (p *rawPeer) guard() obj     { return featureAddress(p.device(), p.entity, 1) }
@@ -292,7 +300,8 @@ func (p *rawPeer) send(class string, from, to, extra, cmd obj) uint64 {
 		}()
 		p.in.HandleShipPayloadMessage(msg)
 	}()
-	return header["msgCounter"].(uint64) //nolint:forcetypeassert // set above or by the test
+	counter, _ := header["msgCounter"].(uint64) // 0: the test left it out
+	return counter
 }
 
 // read and call send to the bridge's NodeManagement.
@@ -428,11 +437,32 @@ func (p *rawPeer) heartbeat(extra obj) uint64 {
 	}})
 }
 
+const fnLimit = "loadControlLimitListData"
+
+// partialFilter is the filter of a partial write; selector nil: none.
+func partialFilter(selector obj) []obj {
+	f := obj{"cmdControl": obj{"partial": obj{}}}
+	if selector != nil {
+		f["loadControlLimitListDataSelectors"] = selector
+	}
+	return []obj{f}
+}
+
+// writeEntries is a write of limit entries as they are; filter nil: the
+// whole list.
+func (p *rawPeer) writeEntries(r *rig, filter []obj, entries ...obj) uint64 {
+	p.t.Helper()
+	cmd := obj{fnLimit: obj{"loadControlLimitData": entries}}
+	if filter != nil {
+		cmd["function"], cmd["filter"] = fnLimit, filter
+	}
+	return p.send("write", p.guard(), p.server(r, model.FeatureTypeTypeLoadControl), obj{"ackRequest": true}, cmd)
+}
+
 // writeLimit is a partial write of one consumption limit entry; beside is
 // put next to the entry list.
 func (p *rawPeer) writeLimit(r *rig, extra, entry, beside obj) uint64 {
 	p.t.Helper()
-	const fn = "loadControlLimitListData"
 	header := obj{"ackRequest": true}
 	for k, v := range extra {
 		header[k] = v
@@ -442,7 +472,7 @@ func (p *rawPeer) writeLimit(r *rig, extra, entry, beside obj) uint64 {
 		data[k] = v
 	}
 	return p.send("write", p.guard(), p.server(r, model.FeatureTypeTypeLoadControl), header, obj{
-		"function": fn, "filter": []obj{{"cmdControl": obj{"partial": obj{}}}}, fn: data,
+		"function": fnLimit, "filter": partialFilter(nil), fnLimit: data,
 	})
 }
 

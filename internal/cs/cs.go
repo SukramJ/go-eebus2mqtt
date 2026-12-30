@@ -95,6 +95,7 @@ const (
 	ReasonNoPrecedingHeartbeat = "no preceding heartbeat"
 	ReasonNotControlled        = "no heartbeat and limit received"
 	ReasonInvalidConfig        = "invalid"
+	ReasonAmbiguousLimit       = "ambiguous limit write"
 )
 
 // Config are the values in force at start: the failsafe values are the
@@ -243,6 +244,18 @@ func (m *Machine) ApproveLimit(k Kind, l Limit, now time.Time) Verdict {
 	}
 	uc.verdict = &v
 	m.evaluate(now)
+	return v
+}
+
+// RefuseLimit records the refusal of a write that does not say clearly what it
+// changes. Unlike a limit refused in ApproveLimit it does not count as written
+// for T2/T7: init and failsafe keep their limit.
+func (m *Machine) RefuseLimit(k Kind, reason string, now time.Time) Verdict {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.evaluate(now)
+	v := Verdict{Reason: reason}
+	m.uc[k].verdict = &v
 	return v
 }
 

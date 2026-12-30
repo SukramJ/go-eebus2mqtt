@@ -5,6 +5,7 @@ package eebus
 
 import (
 	"math"
+	"slices"
 	"sync"
 	"time"
 
@@ -110,6 +111,70 @@ func limitItem(msg *spineapi.Message, id model.LoadControlLimitIdType) (item mod
 		deletesPeriod = sel == nil || sel.LimitId == nil || *sel.LimitId == id
 	}
 	return item, partial, deletesPeriod, ok
+}
+
+// unambiguousWrite reports whether a write says for every entry which of the
+// limits ids it changes, and changes only that one:
+//
+//   - every entry carries the limitId, the primary identifier (LPC TS V1.0.0
+//     §3.2.2.2.2.2 Table 23), of a limit of ours, and none twice. Without one
+//     the library copies the entry to every limit, or to the one selected
+//     (spine-go: model/update.go, UpdateList).
+//   - a partial filter's selector, if there is one, names the only entry; the
+//     library copies the first entry to whatever it selects.
+//   - a delete filter deletes the time period, the one deletion the use case
+//     has (LPC TS §3.4.1.4), and no other element.
+//   - an entry that replaces a stored one says whether the limit is active.
+func unambiguousWrite(msg *spineapi.Message, ids []model.LoadControlLimitIdType) bool {
+	if msg.Cmd.LoadControlLimitListData == nil {
+		return false
+	}
+	items := msg.Cmd.LoadControlLimitListData.LoadControlLimitData
+	seen := map[model.LoadControlLimitIdType]bool{}
+	whole := msg.FilterPartial == nil && msg.FilterDelete == nil
+	for _, it := range items {
+		if it.LimitId == nil || seen[*it.LimitId] || !slices.Contains(ids, *it.LimitId) || whole && it.IsLimitActive == nil {
+			return false
+		}
+		seen[*it.LimitId] = true
+	}
+	if msg.FilterPartial != nil {
+		if sel := msg.FilterPartial.LoadControlLimitListDataSelectors; sel != nil &&
+			(len(items) != 1 || sel.LimitId == nil || !seen[*sel.LimitId]) {
+			return false
+		}
+	}
+	if msg.FilterDelete != nil {
+		el := msg.FilterDelete.LoadControlLimitDataElements
+		if el == nil || el.TimePeriod == nil ||
+			el.LimitId != nil || el.IsLimitActive != nil || el.IsLimitChangeable != nil || el.Value != nil {
+			return false
+		}
+	}
+	return len(items) > 0
+}
+
+// namesLimit reports whether an entry or the partial filter's selector names
+// limit id.
+func namesLimit(msg *spineapi.Message, id model.LoadControlLimitIdType) bool {
+	if _, _, _, ok := limitItem(msg, id); ok {
+		return true
+	}
+	if msg.FilterPartial == nil {
+		return false
+	}
+	sel := msg.FilterPartial.LoadControlLimitListDataSelectors
+	return sel != nil && sel.LimitId != nil && *sel.LimitId == id
+}
+
+// writtenLimit is what an ambiguous write carries for the log: its entry for
+// limit id, else its first one.
+func writtenLimit(k cs.Kind, msg *spineapi.Message, id model.LoadControlLimitIdType) cs.Limit {
+	item, _, _, ok := limitItem(msg, id)
+	if data := msg.Cmd.LoadControlLimitListData; !ok && data != nil && len(data.LoadControlLimitData) > 0 {
+		item = data.LoadControlLimitData[0]
+	}
+	return pendingLimit(k, item, false, false, cs.Limit{})
 }
 
 // mergeNumber is the scaled number a partial write leaves stored: an element

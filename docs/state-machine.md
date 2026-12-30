@@ -58,6 +58,7 @@ leads to `init`.
 | --- | --- |
 | a limit below 0 (feed-in: above 0 on the wire), NaN or infinite | refused; if it would have been evaluated it counts as a received limit for T2 and T7 |
 | an active feed-in limit while `PRODUCTION_NOMINAL_MAX` is 0 | refused; counts like the row above |
+| a limit write that does not say for every entry which limit it changes (`limitId`; with a selector, the one selected), names one twice, replaces an entry without saying whether it is active, or deletes more than the time period | refused with error 7; does not count as a received limit |
 | a limit in `limited` or `unlimited_controlled` | accepted |
 | a limit in another state, at most 65 s after a heartbeat | accepted |
 | a limit in another state otherwise | refused: no preceding heartbeat |

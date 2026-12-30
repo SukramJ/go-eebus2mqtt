@@ -1,3 +1,15 @@
+# [Unreleased]
+
+## Changed
+
+- A limit write that does not say clearly which limit it changes is refused with
+  error 7 and logged as `nack`. Until now it was acknowledged, but the limit in
+  force stayed as it was (`docs/state-machine.md`).
+
+## Fixed
+
+- A limit write without a message counter no longer ends the program.
+
 # Version 0.1.6 (2026-12-30)
 
 ## Added
