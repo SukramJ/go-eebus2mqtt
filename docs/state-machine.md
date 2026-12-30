@@ -97,14 +97,16 @@ A whole write, one without a filter, replaces the stored list. What it leaves
 out the bridge puts back as soon as the write is stored, before it takes another
 one: the entry of the other limit, as it was, with its value, state and end, and
 `isLimitChangeable`, which is the server's to state (LPC TS V1.0.0 §3.1.3.5,
-§3.2.1.3.1.1; the same in LPP TS). A `false` there counts as left out, as in a
+§3.2.1.3.1.1, §3.2.2.2.2.2 Table 23; the same in LPP TS). A `false` there counts as left out, as in a
 partial write. The other limit stays in force and does not count as received. A
 box that has subscribed gets two notifies, the second one with the complete
 list. The failsafe values and `isValueChangeable` are treated the same.
 
 `ack` is logged when the library has stored the write. If it has not done so
 within 2 s after the bridge approved it, for example because the connection
-ended, the bridge refuses the write with error 7 and logs `nack` (`not stored`).
+ended, the bridge denies the write, with error 7 if the library has not answered
+yet, and logs `nack` (`not stored`). Only when the bridge did not get the raw
+message in time is `ack` logged without this check.
 
 ## Whose heartbeat counts
 

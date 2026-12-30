@@ -35,7 +35,8 @@
   and logged as `ack`. The same holds for the failsafe values.
 - A write that carries both limits and is refused for one of them is logged as
   `nack` for both; the other one was logged as `ack`. A write counts as `ack`
-  only when it has been stored.
+  only when it has been stored; that is not checked if its raw message did not
+  reach the bridge in time.
 - An active limit with a start time was acknowledged and then treated as expired,
   and so were later limits written without a period. It now applies at once.
 - An active limit whose end can't be read was treated as expired. It now
