@@ -225,10 +225,7 @@ func pendingLimit(k cs.Kind, item model.LoadControlLimitDataType, partial, delet
 
 	switch {
 	case item.TimePeriod != nil && item.TimePeriod.EndTime != nil:
-		l.HasDuration = true
-		if d, err := item.TimePeriod.GetDuration(); err == nil {
-			l.Duration = d
-		}
+		l.Duration, l.HasDuration, _ = remaining(item.TimePeriod)
 	case partial && !deletesPeriod:
 		l.Duration, l.HasDuration = stored.Duration, stored.HasDuration
 	}

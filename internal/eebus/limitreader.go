@@ -6,6 +6,7 @@ package eebus
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/enbility/eebus-go/features/server"
 	spineapi "github.com/enbility/spine-go/api"
@@ -77,17 +78,32 @@ func limitOf(k cs.Kind, d model.LoadControlLimitDataType) (cs.Limit, error) {
 	case l.Active:
 		return cs.Limit{}, errNoValue
 	}
-	if d.TimePeriod != nil && d.TimePeriod.EndTime != nil {
-		l.HasDuration = true
-		if dur, err := d.TimePeriod.GetDuration(); err == nil {
-			l.Duration = dur
-			if dur == 0 {
-				// as upstream, eebus-go: usecases/cs/lpc/public.go:50-53
-				l.Active = false
-			}
-		}
+	l.Duration, l.HasDuration, _ = remaining(d.TimePeriod)
+	if l.HasDuration && l.Duration == 0 {
+		// as upstream, eebus-go: usecases/cs/lpc/public.go:50-53
+		l.Active = false
 	}
 	return l, nil
+}
+
+// remaining is the time left until the end of a limit's period; ok is false
+// without an end. An end that can't be read is an error and no end: the limit
+// then holds until the box changes it, never the other way round. One that has
+// passed is 0.
+//
+// A start is not looked at. The use case knows none (LPC TS V1.0.0 §3.2.2.2.2.2
+// Table 23) and lets a limit and its duration run from receipt (§2.6.1.1
+// [LPC-004]). So a box whose clock is ahead of ours is followed at once, too.
+func remaining(p *model.TimePeriodType) (left time.Duration, ok bool, err error) {
+	if p == nil || p.EndTime == nil {
+		return 0, false, nil
+	}
+	end := model.TimePeriodType{EndTime: p.EndTime}
+	left, err = end.GetDuration()
+	if err != nil {
+		return 0, false, err
+	}
+	return max(left, 0), true, nil
 }
 
 // magnitude turns a wire value into the machine's watts: LPP limits are

@@ -236,7 +236,12 @@ func (c *Controller) pendingOf(k cs.Kind, msg *spineapi.Message, counter model.M
 			item.Value = mergeNumber(item.Value, d.Value)
 		}
 	}
-	return pendingLimit(k, item, partial, deletesPeriod, stored)
+	l := pendingLimit(k, item, partial, deletesPeriod, stored)
+	if _, _, err := remaining(item.TimePeriod); err != nil && l.Active {
+		c.log.Warn("eebus: the end of the limit can't be read; it applies until the box changes it",
+			"kind", k.String(), "msg", uint64(counter), "error", err)
+	}
+	return l
 }
 
 // limitReceived stores the limit the box wrote, read with the tolerant

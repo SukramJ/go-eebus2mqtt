@@ -8,6 +8,10 @@
 
 ## Fixed
 
+- An active limit with a start time was acknowledged and then treated as expired,
+  and so were the limits after it. It now applies at once.
+- An active limit whose end can't be read was treated as expired. It now
+  applies until the box changes it.
 - A limit write without a message counter no longer ends the program.
 
 # Version 0.1.6 (2026-12-30)

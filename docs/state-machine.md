@@ -62,7 +62,9 @@ leads to `init`.
 | a limit in `limited` or `unlimited_controlled` | accepted |
 | a limit in another state, at most 65 s after a heartbeat | accepted |
 | a limit in another state otherwise | refused: no preceding heartbeat |
-| an active limit with a duration of 0 | accepted, stored as deactivated |
+| an active limit with a duration of 0, or an end that has passed | accepted, stored as deactivated |
+| an active limit whose end can't be read | accepted and in force without an expiry, until the box changes it or its heartbeat stops |
+| an active limit with a start time | accepted and in force at once; the start is not looked at |
 | failsafe values without a heartbeat, or while the use case is not in `limited` or `unlimited_controlled` | refused |
 | a failsafe limit below 0 | refused |
 | a failsafe duration minimum outside 2 h … 24 h | refused; above 24 h the bridge sets its own value to 24 h |
@@ -73,6 +75,16 @@ A refused write never changes the stored limit.
 Before it refuses a write for a missing heartbeat or a missing limit, the bridge
 waits up to 200 ms for one: the library reports every message on a goroutine of
 its own, so a write can overtake the heartbeat the box sent before it.
+
+## The period of a limit
+
+The use case gives a limit a duration that runs from receipt ([LPC-004]) and no
+start. The bridge therefore follows an active limit at once, also when it comes
+with a start time a little in the future because the clocks differ. When the end
+can't be read, refusing would be worse than following: in `init` and `failsafe`
+a refused limit ends the failsafe limit (T2, [LPC-918]), and the specification
+names the few reasons to refuse one, an unreadable end not among them (LPC TS
+V1.0.0 §2.2, our reading).
 
 ## Where the bridge differs
 
