@@ -224,7 +224,7 @@ binary. The forks keep upstream's licence.
 | Module | Pin | Beyond the upstream tag |
 | --- | --- | --- |
 | spine-go | `SukramJ/spine-go` `v0.8.0-sukramj.4` | the deferral of early requests (§4) and the kept features (§5): `668005b f9663e2 e23ab85 3757d61 cf9c890`; three fixes of our own (§10, §12), and the changes of §13 |
-| ship-go | `SukramJ/ship-go` `v0.7.0-sukramj.3` | a copy-on-write fix of an mDNS entry (§7) two fixes of the Pairing Service (§11), and the changes of §13 |
+| ship-go | `SukramJ/ship-go` `v0.7.0-sukramj.3` | a copy-on-write fix of an mDNS entry (§7), two fixes of the Pairing Service (§11), and the changes of §13 |
 | eebus-go | `SukramJ/eebus-go` `v0.8.0-sukramj.2` | four fixes (§8); not the change of evcc's fork, which the bridge's own limit reader replaces (§3) |
 
 `internal/eebus/spinefix_test.go` feeds early requests through a local device

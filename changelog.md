@@ -19,13 +19,14 @@
   `isLimitActive` was taken as a deactivation.
 - Only the heartbeat of the control box that holds the limit binding counts.
   With a second trusted device the failsafe could fail to come when the box fell
-  silent. A box that takes the place of another one may have to wait for its
-  next heartbeat, at most 60 s, until its limit is accepted.
+  silent. When a box takes the place of another one, the bridge can go to the
+  failsafe until the new box has sent its next heartbeat, at most 60 s later, and
+  written its limit again.
 
 ## Fixed
 
 - An active limit with a start time was acknowledged and then treated as expired,
-  and so were the limits after it. It now applies at once.
+  and so were later limits written without a period. It now applies at once.
 - An active limit whose end can't be read was treated as expired. It now
   applies until the box changes it.
 - A write of a failsafe limit without a readable value is refused; it was

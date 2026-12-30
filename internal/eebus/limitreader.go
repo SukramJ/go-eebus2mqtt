@@ -92,8 +92,8 @@ func limitOf(k cs.Kind, d model.LoadControlLimitDataType) (cs.Limit, error) {
 // passed is 0.
 //
 // A start is not looked at. The use case knows none (LPC TS V1.0.0 §3.2.2.2.2.2
-// Table 23) and lets a limit and its duration run from receipt (§2.6.1.1
-// [LPC-004]). So a box whose clock is ahead of ours is followed at once, too.
+// Table 23) and lets the duration of a limit run from receipt (§2.6.1.1). So a
+// box whose clock is ahead of ours is followed at once, too.
 func remaining(p *model.TimePeriodType) (left time.Duration, ok bool, err error) {
 	if p == nil || p.EndTime == nil {
 		return 0, false, nil

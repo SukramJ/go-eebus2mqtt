@@ -11,7 +11,9 @@ import (
 )
 
 // Only the heartbeat of the box that holds the binding counts, also after that
-// box is gone ([LPC-911], [LPC-912], [LPC-031]). Bite: drop the SKI again.
+// box is gone. That the binding tells who the Energy Guard of [LPC-911] and
+// [LPC-912] is, is our reading (LPC TS V1.0.0 §3.4.1.1, LPC IG V1.1.0 §3.5, §3.8
+// and §2.17). Bite: drop the SKI again.
 func TestHeartbeat_OfAnotherDevice_DoesNotCount(t *testing.T) {
 	for _, gone := range []bool{false, true} {
 		r, first, _ := commissioned(t)
