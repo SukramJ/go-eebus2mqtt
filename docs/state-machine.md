@@ -154,9 +154,10 @@ box. The file does not tell which ones the box really wrote, so the bridge keeps
 them all, and a change of the configured value has no effect on them. To return
 to the configured values, stop the bridge, delete `failsafe.json`, or only the
 line of one value, and start it again. That also drops a value the box did write,
-until it writes it again. Do not delete anything else in `DATA_DIR`: it holds the
-certificate the box knows the bridge by. The Home Assistant add-on has no way to
-do this from its options or its page.
+until it writes it again. If the file cannot be read afterwards, the bridge does
+not start and names the file in its log; delete it then. Do not delete anything
+else in `DATA_DIR`: it holds the certificate the box knows the bridge by. The
+Home Assistant add-on has no way to do this from its options or its page.
 
 ## Where the bridge differs
 
@@ -168,7 +169,7 @@ do this from its options or its page.
   published maximum as a limit that never ends.
 - **Failsafe values the box wrote survive a restart** and win over the
   configured ones. evcc keeps them in memory only. See
-  [below](#where-a-failsafe-value-comes-from).
+  [above](#where-a-failsafe-value-comes-from).
 - **Timer rules fire at their deadline.** evcc evaluates them on a loop of
   10 s, so T4 can come up to 10 s late there.
 - **`CONTRACTUAL_CONSUMPTION_NOMINAL_MAX` is required** and always stated to

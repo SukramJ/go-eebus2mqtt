@@ -110,7 +110,7 @@ func TestCommissioningView(t *testing.T) {
 				"stored": nil, "failsafe_w": nil, "test_limit_w": nil,
 			},
 		},
-		"failsafe": map[string]any{"duration_s": 7200.0, "written_by_box": true},
+		"failsafe": map[string]any{"duration_s": 7200.0, "written_by_box": []any{"duration"}},
 		"limitlog": map[string]any{"ok": true, "lost": 0.0, "since": at(t0)},
 	}
 	for k, v := range want {

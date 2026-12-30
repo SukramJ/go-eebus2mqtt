@@ -117,8 +117,9 @@ type Stored struct {
 // Failsafe is the failsafe duration in force and whether the box wrote any
 // of the failsafe values.
 type Failsafe struct {
-	DurationS    float64 `json:"duration_s"`
-	WrittenByBox bool    `json:"written_by_box"`
+	DurationS float64 `json:"duration_s"`
+	// WrittenByBox names the values the box wrote: lpc, lpp, duration.
+	WrittenByBox []string `json:"written_by_box"`
 }
 
 // Verdict is one answer to a write of the box.
@@ -166,13 +167,13 @@ func NewView(now time.Time, in Inputs) View {
 			OK:   !lpc.Heartbeat.IsZero() && now.Sub(lpc.Heartbeat) < cs.HeartbeatTimeout,
 		},
 		UseCases: []UseCase{newUseCase(&lpc), newUseCase(&lpp)},
-		Failsafe: Failsafe{DurationS: lpc.Duration.Seconds()},
+		Failsafe: Failsafe{DurationS: lpc.Duration.Seconds(), WrittenByBox: []string{}},
 		Verdicts: []Verdict{},
 	}
 	if in.Written != nil {
-		w, err := in.Written()
-		v.Failsafe.WrittenByBox = err == nil &&
-			(w.ConsumptionLimit != nil || w.ProductionLimit != nil || w.DurationMinimum != nil)
+		if w, err := in.Written(); err == nil {
+			v.Failsafe.WrittenByBox = writtenValues(&w)
+		}
 	}
 	if in.LimitLog != nil {
 		h := in.LimitLog.Health()
@@ -187,6 +188,20 @@ func NewView(now time.Time, in Inputs) View {
 		v.Trace = &Trace{On: s.On, Until: s.Until.UTC(), Source: s.Source, Bytes: s.Bytes, Failing: s.Failing, Dropped: s.Dropped}
 	}
 	return v
+}
+
+func writtenValues(w *failsafe.Written) []string {
+	names := []string{}
+	if w.ConsumptionLimit != nil {
+		names = append(names, "lpc")
+	}
+	if w.ProductionLimit != nil {
+		names = append(names, "lpp")
+	}
+	if w.DurationMinimum != nil {
+		names = append(names, "duration")
+	}
+	return names
 }
 
 func newUseCase(st *cs.Status) UseCase {
