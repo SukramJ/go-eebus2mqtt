@@ -6,7 +6,7 @@
 // go-bridgeui's Backend, and the pairing and the commissioning page with their
 // routes, served through Options.Routes behind the same auth and headers. The
 // server, the API, the hardening and the single-page app are go-bridgeui's
-// (v0.10.0). The construction follows go-keba2mqtt's internal/web/web.go; the
+// (v0.12.0). The construction follows go-keba2mqtt's internal/web/web.go; the
 // own page and its routes follow go-daikin2mqtt's internal/web/web.go.
 package web
 
@@ -113,6 +113,9 @@ var layout = bridgeui.Layout{
 	},
 }
 
+// Server serves the dashboard and the bridge's own pages.
+type Server = bridgeui.Server
+
 // New builds the dashboard with the pairing and the commissioning page
 // beside it. It does not
 // bind a socket — call Run on the result.
@@ -135,7 +138,7 @@ func New(d Deps) *Server {
 	guard := access{authOn: d.Cfg.WebUser != "" || d.Cfg.WebPassword != ""}
 	p := &pairing{d: &d, access: guard}
 	c := &commissioning{d: &d, access: guard}
-	ui := bridgeui.New(bridgeui.Options{
+	return bridgeui.New(bridgeui.Options{
 		Bind:     d.Cfg.WebBind,
 		User:     d.Cfg.WebUser,
 		Password: d.Cfg.WebPassword,
@@ -143,6 +146,9 @@ func New(d Deps) *Server {
 		AllowedHosts:   d.Cfg.WebAllowedHosts,
 		TrustedProxies: d.Cfg.TrustedProxies(),
 		AllowedPeers:   d.Cfg.AllowedPeers(),
+		// The dashboard's write sets and clears the test limit, so it needs the
+		// access the pairing page asks for.
+		AuthorizeWrite: guard.check,
 		Realm:          "eebus2mqtt",
 		Logger:         d.Logger,
 		Language:       d.Cfg.Language,
@@ -151,11 +157,9 @@ func New(d Deps) *Server {
 		Routes: func(mux *http.ServeMux) {
 			p.register(mux)
 			c.register(mux)
-			registerLocked(mux, guard)
 			if d.Reports != nil {
 				registerReports(mux, &d, guard, tr, a)
 			}
 		},
 	}, a)
-	return &Server{ui: ui, d: &d, open: guard}
 }

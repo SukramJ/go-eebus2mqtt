@@ -146,11 +146,22 @@ func forwarded(r *http.Request) bool {
 	return false
 }
 
+// errLocked is the answer to a request without access; the pages show it.
+var errLocked = errors.New("set WEB_USER and WEB_PASSWORD, or open the page on this computer as localhost or through Home Assistant Ingress")
+
+// check returns errLocked for an unprivileged request.
+func (p access) check(r *http.Request) error {
+	if p.privileged(r) {
+		return nil
+	}
+	return errLocked
+}
+
 // credential answers 403 to an unprivileged request.
 func (p access) credential(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !p.privileged(r) {
-			writeError(w, http.StatusForbidden, "set WEB_USER and WEB_PASSWORD, or open the page on this computer as localhost or through Home Assistant Ingress")
+		if err := p.check(r); err != nil {
+			writeError(w, http.StatusForbidden, err.Error())
 			return
 		}
 		next.ServeHTTP(w, r)
