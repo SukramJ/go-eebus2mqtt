@@ -224,7 +224,7 @@ binary. The forks keep upstream's licence.
 | Module | Pin | Beyond the upstream tag |
 | --- | --- | --- |
 | spine-go | `SukramJ/spine-go` `v0.8.0-sukramj.4` | the deferral of early requests (§4) and the kept features (§5): `668005b f9663e2 e23ab85 3757d61 cf9c890`; three fixes of our own (§10, §12), and the changes of §13 |
-| ship-go | `SukramJ/ship-go` `v0.7.0-sukramj.3` | a copy-on-write fix of an mDNS entry (§7), two fixes of the Pairing Service (§11), and the changes of §13 |
+| ship-go | `SukramJ/ship-go` `v0.7.0-sukramj.4` | a copy-on-write fix of an mDNS entry (§7), two fixes of the Pairing Service (§11), and the changes of §13 and §14 |
 | eebus-go | `SukramJ/eebus-go` `v0.8.0-sukramj.2` | four fixes (§8); not the change of evcc's fork, which the bridge's own limit reader replaces (§3) |
 
 `internal/eebus/spinefix_test.go` feeds early requests through a local device
@@ -338,7 +338,24 @@ fork's `FORK.md`. What the bridge relies on:
   and connection of a box, also of one without a SKI; what is kept about
   announced services is limited to 128 entries, a chosen number.
 
-`TestATC_TC_SPS_TXT_005_UnknownKeys` can miss its connection under load: once in
+`TestATC_TC_SPS_TXT_005_UnknownKeys` missed its connection under load once in
 320 runs with ship-go `v0.7.0-sukramj.2`, in none of 320 with
 `v0.7.0-sukramj.3` (2026-12-30, the two side by side), and once before that with
-the newer code. The cause is not found.
+the newer code; `TestATC_TC_SPS_DIGEST_001_ValidAndInvalidDigest` did in CI. §14
+fixes a cause that fits; there is no trace that proves it was this one.
+
+## 14. ship-go `v0.7.0-sukramj.4`
+
+Behaviour of our own, not reported upstream; `FORK.md` describes it.
+
+- The first SHIP message could be lost when it arrived before the handshake had
+  started, in upstream too. The connection then failed or both sides waited 10 s
+  for their timeout, and it came after another attempt. Measured on 2026-12-30
+  under load with the race detector, both versions alternating: 24 hangs in
+  159,779 handshakes with `v0.7.0-sukramj.3`, none in 159,012 with this one.
+- A failed connection attempt is always followed by another one, and one attempt
+  runs per SKI at a time. An approval and a prolongation request are ready for
+  the answer before they are sent. Neither gap was ever seen without forcing it.
+- Without a waiting time from the other side the wait for a prolongation reply is
+  66 s; it was 66 µs. The bridge does not reach this path, it allows waiting for
+  trust all the time.

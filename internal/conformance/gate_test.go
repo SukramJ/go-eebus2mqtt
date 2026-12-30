@@ -291,6 +291,8 @@ const module = "github.com/SukramJ/go-eebus2mqtt"
 var (
 	boundOutput string // what the bound tests printed, set by boundRun
 	testLine    = regexp.MustCompile(`(?m)^.*(?:_test\.go:\d+:|--- FAIL|panic: ).*$`)
+	// eebustest.ShipTraceMark
+	shipTraceLine = regexp.MustCompile(`(?m)^.*ship-go trace:.*$`)
 )
 
 var boundRun = sync.OnceValues(func() ([]event, error) {
@@ -404,6 +406,9 @@ func TestCoverage_BoundTestsPass(t *testing.T) {
 	}
 	if t.Failed() {
 		t.Logf("the bound tests said:\n%s", strings.Join(testLine.FindAllString(boundOutput, 40), "\n"))
+		if trace := shipTraceLine.FindAllString(boundOutput, 400); len(trace) > 0 {
+			t.Logf("ship-go logged about the missed connections:\n%s", strings.Join(trace, "\n"))
+		}
 	}
 }
 

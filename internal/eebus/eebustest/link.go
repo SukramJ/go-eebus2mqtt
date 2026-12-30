@@ -5,6 +5,7 @@ package eebustest
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"sync"
 	"testing"
@@ -166,20 +167,38 @@ func (l *Link) Unlink() {
 
 // FreePort is a TCP port that was free a moment ago, probed on the
 // wildcard address the hub binds (evcc f8b532c8a:
-// server/eebus/test/pairing_test.go:23-31).
+// server/eebus/test/pairing_test.go:23-31) and on 127.0.0.1, which the peers
+// dial. macOS hands out a wildcard port another program serves on 127.0.0.1;
+// the peer would then reach that program.
 func FreePort(tb testing.TB) int {
 	tb.Helper()
+	const attempts = 100
+	for range attempts {
+		port, err := probePort(":0")
+		if err != nil {
+			tb.Fatal(err)
+		}
+		if _, err := probePort(fmt.Sprintf("127.0.0.1:%d", port)); err == nil {
+			return port
+		}
+	}
+	tb.Fatalf("no port in %d attempts is free on 127.0.0.1", attempts)
+	return 0
+}
+
+// probePort listens on a TCP address for a moment and returns the port.
+func probePort(address string) (int, error) {
 	var lc net.ListenConfig
-	l, err := lc.Listen(context.Background(), "tcp", ":0") //nolint:gosec // the hub binds the wildcard address too
+	l, err := lc.Listen(context.Background(), "tcp", address)
 	if err != nil {
-		tb.Fatal(err)
+		return 0, err
 	}
 	defer func() { _ = l.Close() }()
 	addr, ok := l.Addr().(*net.TCPAddr)
 	if !ok {
-		tb.Fatalf("listener address %v is not TCP", l.Addr())
+		return 0, fmt.Errorf("listener address %v is not TCP", l.Addr())
 	}
-	return addr.Port
+	return addr.Port, nil
 }
 
 // LinkSHIP connects the bridge and the box over real SHIP: both services

@@ -41,11 +41,25 @@ const spsQuiet = 5 * time.Second
 // at it; nothing connects to it (TC_SPS_PARA_004).
 const spsPort = 4799
 
+// spsEventually is eventually within shipWithin; if cond does not come true,
+// it prints what ship-go logged about the two.
+func spsEventually(t *testing.T, l *eebustest.SpsListener, z *eebustest.SpsRequester, what string, cond func() bool) {
+	t.Helper()
+	missed := true
+	defer func() {
+		if missed {
+			t.Log("\n" + l.ShipTrace(z))
+		}
+	}()
+	eventually(t, shipWithin, what, cond)
+	missed = false
+}
+
 // spsConnected waits for data exchange on both sides and checks that the
 // connected peer is the one the request named.
 func spsConnected(t *testing.T, l *eebustest.SpsListener, z *eebustest.SpsRequester) {
 	t.Helper()
-	eventually(t, shipWithin, "SHIP connection with the box", func() bool {
+	spsEventually(t, l, z, "SHIP connection with the box", func() bool {
 		return l.Connected(z.SKI()) && z.Connected(l.SKI())
 	})
 	id, _ := l.Peer(z)
@@ -60,7 +74,7 @@ func spsNotConnected(t *testing.T, l *eebustest.SpsListener, z *eebustest.SpsReq
 	t.Helper()
 	up := func() bool { return l.Connected(z.SKI()) || z.Connected(l.SKI()) }
 	z.Connect(l)
-	eventually(t, shipWithin, "the box's connection attempt", func() bool { return l.Attempted(z) || up() })
+	spsEventually(t, l, z, "the box's connection attempt", func() bool { return l.Attempted(z) || up() })
 	never(t, quiet, "a box without an accepted request is connected", up)
 }
 
@@ -472,7 +486,7 @@ func TestATC_TC_SPS_TRUST_001_ConnectionAfterRequest(t *testing.T) {
 		l := eebustest.NewSpsListener(t)
 		z := eebustest.NewSpsRequester(t, l)
 		z.Connect(l)
-		eventually(t, shipWithin, "the box's connection attempt", func() bool { return l.Attempted(z) })
+		spsEventually(t, l, z, "the box's connection attempt", func() bool { return l.Attempted(z) })
 		spsAccepted(t, l, z, "devZ", spsPort, l.Request(t, z))
 		spsConnected(t, l, z)
 	})
