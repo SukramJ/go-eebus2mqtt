@@ -1,8 +1,8 @@
 # Commissioning and the limitation log
 
 The web page has a commissioning page (`/commissioning.html`, linked from the
-dashboard). It shows the box and its connection, the heartbeat, both use
-cases with the limit in force, the failsafe values and where they come from,
+dashboard). It shows both use cases with the limit in force, the box and its
+connection, the heartbeat, the failsafe values and where they come from,
 and the last ten answers to the box.
 
 The event log, the trace switch and the downloads need `WEB_USER` and

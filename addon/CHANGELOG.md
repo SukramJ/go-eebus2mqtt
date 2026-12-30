@@ -1,3 +1,16 @@
+# Version 0.1.5 (2026-12-30)
+
+## Changed
+
+- The pairing and the commissioning page look and work like the dashboard, with
+  its navigation. Open pairing requests come first, accepting and refusing look
+  different, every action says how it ended, and the pages fit a phone.
+
+## Fixed
+
+- The pairing and the commissioning page were unreadable in dark mode, in Home
+  Assistant and on their own (go-bridgeui v0.9.0).
+
 # Version 0.1.4 (2026-12-29)
 
 ## Fixed

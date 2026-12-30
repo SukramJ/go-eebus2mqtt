@@ -680,13 +680,46 @@ func TestPagesHaveNoInlineScript(t *testing.T) {
 // The pages are served, and the pairing link is in the layout.
 func TestPairingPageIsServed(t *testing.T) {
 	r := newRig(t, rigOpts{})
-	for _, p := range []string{"/pairing.html", "/pairing.js", "/pairing.css"} {
+	for _, p := range []string{"/pairing.html", "/pairing.js", "/commissioning.html", "/commissioning.js", "/page.js", "/page.css", "/app.css", "/theme.js"} {
 		if rec := r.do(http.MethodGet, p, fromLAN, ""); rec.Code != http.StatusOK || rec.Header().Get("ETag") == "" {
 			t.Errorf("GET %s: %d, ETag %q", p, rec.Code, rec.Header().Get("ETag"))
 		}
 	}
 	if !strings.Contains(r.do(http.MethodGet, "/api/ui", fromLAN, "").Body.String(), `"href":"pairing.html"`) {
 		t.Error("the layout does not link the pairing page")
+	}
+}
+
+// go-bridgeui's app.css has no colours without the mode theme.js sets: a page
+// that does not load it, in the head and without defer, is black on black in
+// dark mode. A colour of our own would not follow the theme.
+func TestPagesFollowTheTheme(t *testing.T) {
+	pages, err := fs.Glob(assetsFS, "assets/*.html")
+	if err != nil || len(pages) != 2 {
+		t.Fatalf("pages = %v, %v, want two", pages, err)
+	}
+	for _, page := range pages {
+		b, err := assetsFS.ReadFile(page)
+		if err != nil {
+			t.Fatal(err)
+		}
+		head, _, _ := strings.Cut(string(b), "</head>")
+		for _, tag := range []string{`<link rel="stylesheet" href="app.css" />`, `<script src="theme.js"></script>`} {
+			if !strings.Contains(head, tag) {
+				t.Errorf("%s: the head lacks %s", page, tag)
+			}
+		}
+		if bytes.Contains(b, []byte("style=")) {
+			t.Errorf("%s has an inline style", page)
+		}
+	}
+	css, err := assetsFS.ReadFile("assets/page.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(string(css), "")
+	if c := regexp.MustCompile(`:[^;{}]*(#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(|\b(?:white|black)\b)`).FindString(rules); c != "" {
+		t.Errorf("page.css hard-codes a colour (%q); use a token of app.css", c)
 	}
 }
 

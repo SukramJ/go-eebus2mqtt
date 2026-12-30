@@ -151,12 +151,17 @@ func TestCommissioningView(t *testing.T) {
 	}
 }
 
-// Every label commissioning.js and commissioning.html name, composed ones
+// slug is a reason as commissioning.js makes it the end of a label.
+func slug(reason string) string { return strings.ReplaceAll(reason, " ", "_") }
+
+// Every label the scripts and the commissioning page name, composed ones
 // included, is in both bundles.
 func TestCommissioningLabels(t *testing.T) {
 	keys := map[string]bool{}
 	for file, re := range map[string]*regexp.Regexp{
 		"assets/commissioning.js":   regexp.MustCompile(`"(com\.[a-z0-9_]*)"`),
+		"assets/pairing.js":         regexp.MustCompile(`"((?:pair|source)\.[a-z0-9_]*)"`),
+		"assets/page.js":            regexp.MustCompile(`"(page\.[a-z0-9_]*)"`),
 		"assets/commissioning.html": regexp.MustCompile(`data-i18n="([^"]*)"`),
 	} {
 		b, err := assetsFS.ReadFile(file)
@@ -174,9 +179,17 @@ func TestCommissioningLabels(t *testing.T) {
 	// A key ending in "_" is the prefix of a composed one.
 	composed := map[string][]string{
 		"com.state_": hass.States(),
-		"com.kind_":  {limitlog.KindAck, limitlog.KindNack, limitlog.KindConfigAck, limitlog.KindConfigNack},
+		"com.reason_": {
+			slug(cs.ReasonInvalidLimit), slug(cs.ReasonNoNominalMax), slug(cs.ReasonNoPrecedingHeartbeat),
+			slug(cs.ReasonNotControlled), slug(cs.ReasonInvalidConfig),
+		},
+		"com.kind_": {limitlog.KindAck, limitlog.KindNack, limitlog.KindConfigAck, limitlog.KindConfigNack},
 	}
 	for k := range keys {
+		if k == "source." { // its ends are the labels of the dashboard's table
+			delete(keys, k)
+			continue
+		}
 		if !strings.HasSuffix(k, "_") {
 			continue
 		}
