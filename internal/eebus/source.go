@@ -34,6 +34,10 @@ type VerdictRecord struct {
 
 	Config bool           // a write of failsafe values
 	Write  cs.ConfigWrite // what it carried
+	// Reset marks, with Config, the return to the configured failsafe values
+	// (ResetFailsafe): no write of a box, so there is no SKI. Write holds the
+	// configured values.
+	Reset bool
 }
 
 // LimitChange is one change of the state or the limit in force, with the

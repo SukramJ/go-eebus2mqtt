@@ -42,6 +42,8 @@ type rigOptions struct {
 	store   eebus.FailsafeStore // nil: failsafe.NewStore of dir
 	retry   time.Duration       // of a failed save; 0: the default
 	noRecv  bool                // register no receiver of the verdicts
+	exit    bool                // ExitAfterDuration
+	noFeed  bool                // no PRODUCTION_NOMINAL_MAX
 }
 
 type rig struct {
@@ -67,13 +69,18 @@ func newRig(t *testing.T, o rigOptions) *rig {
 	if o.store == nil {
 		o.store = failsafe.NewStore(r.dir)
 	}
+	production := productionNominalMax
+	if o.noFeed {
+		production = 0
+	}
 	r.svc = newBridgeService(t, func(op *eebus.Options) { op.GridConnectionPoint = o.serve != nil })
 	ctl, err := eebus.NewController(eebus.ControllerOptions{
 		Service:               r.svc,
 		Store:                 o.store,
 		Preset:                failsafe.Values{ConsumptionLimit: failsafeConsumption, ProductionLimit: o.produce, DurationMinimum: failsafeDuration},
 		ConsumptionNominalMax: nominalMax,
-		ProductionNominalMax:  productionNominalMax,
+		ProductionNominalMax:  production,
+		ExitAfterDuration:     o.exit,
 		GridServe:             o.serve,
 		Now:                   r.clock.Now,
 		Log:                   o.log,

@@ -43,7 +43,9 @@ type Inputs struct {
 	Source   Source
 	LimitLog LimitLog
 	Trace    TraceState
-	Written  func() (failsafe.Written, error) // what the box wrote
+	// Written is what the box wrote of the failsafe values, and why it is not
+	// saved, if it is not.
+	Written func() (failsafe.Written, error)
 }
 
 // Num is a number in JSON; a value JSON has no number for (a box may state
@@ -114,12 +116,16 @@ type Stored struct {
 	Until  time.Time `json:"until,omitzero"`
 }
 
-// Failsafe is the failsafe duration in force and whether the box wrote any
-// of the failsafe values.
+// Failsafe is the failsafe duration in force, whether the box wrote any of the
+// failsafe values, and whether that is saved.
 type Failsafe struct {
 	DurationS float64 `json:"duration_s"`
 	// WrittenByBox names the values the box wrote: lpc, lpp, duration.
 	WrittenByBox []string `json:"written_by_box"`
+	// Updated is when that last changed.
+	Updated time.Time `json:"updated,omitzero"`
+	// NotSaved says why the values in force are not on the disk.
+	NotSaved string `json:"not_saved,omitempty"`
 }
 
 // Verdict is one answer to a write of the box.
@@ -171,8 +177,10 @@ func NewView(now time.Time, in Inputs) View {
 		Verdicts: []Verdict{},
 	}
 	if in.Written != nil {
-		if w, err := in.Written(); err == nil {
-			v.Failsafe.WrittenByBox = writtenValues(&w)
+		w, err := in.Written()
+		v.Failsafe.WrittenByBox, v.Failsafe.Updated = writtenValues(&w), w.Updated
+		if err != nil {
+			v.Failsafe.NotSaved = err.Error()
 		}
 	}
 	if in.LimitLog != nil {

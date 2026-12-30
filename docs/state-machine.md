@@ -30,8 +30,8 @@ feed-in.
 
 A change of state carries the name of its row in the column `reason` of the
 [limitation log](commissioning.md). A change of the limit without a change of
-state carries `value`, `failsafe-value` or `test` there, and a refused write
-the reason for the refusal.
+state carries `value`, `failsafe-value` or `test` there, a refused write the reason
+for the refusal, and the return to the configured failsafe values `user`.
 
 | Row | From | Condition | To | Also |
 | --- | --- | --- | --- | --- |
@@ -152,12 +152,44 @@ not stored, changes nothing. Written values are kept in `failsafe.json` in
 Up to version 0.1.7 one accepted write marked all three values as written by the
 box. The file does not tell which ones the box really wrote, so the bridge keeps
 them all, and a change of the configured value has no effect on them. To return
-to the configured values, stop the bridge, delete `failsafe.json`, or only the
-line of one value, and start it again. That also drops a value the box did write,
-until it writes it again. If the file cannot be read afterwards, the bridge does
-not start and names the file in its log; delete it then. Do not delete anything
-else in `DATA_DIR`: it holds the certificate the box knows the bridge by. The
-Home Assistant add-on has no way to do this from its options or its page.
+to the configured values, use the button on the commissioning page, see
+[below](#returning-to-the-configured-failsafe-values). It returns all three. To
+return a single one, stop the bridge, delete the line of that value in
+`failsafe.json` and start it again. If the file cannot be read afterwards, the
+bridge does not start and names the file in its log; delete it then. Do not
+delete anything else in `DATA_DIR`: it holds the certificate the box knows the
+bridge by.
+
+## Returning to the configured failsafe values
+
+"Use the configured failsafe values" on the
+[commissioning page](commissioning.md#failsafe-values) returns all three values,
+also the ones the box did write. It is meant for a replaced box and for values
+kept from version 0.1.7 and earlier.
+
+- They are in force at once, without a restart. In `init` and `failsafe` the
+  limit in force becomes the configured one, higher or lower; the state and the
+  time it began stay. In the other states the limit in force does not change.
+- With `FAILSAFE_EXIT_AFTER_DURATION`, a `failsafe` without a heartbeat ends at
+  once when it has already lasted longer than the configured duration (T6b).
+- The box reads the configured values from then on, and gets a notify if it has
+  subscribed. It can write its own again, under the rules
+  [above](#answers-to-the-box). Without any feed-in value, neither
+  `FAILSAFE_PRODUCTION_ACTIVE_POWER_LIMIT` nor `PRODUCTION_NOMINAL_MAX`, it reads
+  0 W and the bridge limits no feed-in, as after a start.
+- A value the box writes at the same moment is kept: if the box has written one
+  since the page last showed the values, nothing is changed and the page says so.
+- If the file can't be written, the configured values are in force all the same.
+  The page says that they are not saved, and the bridge tries again every 30 s;
+  a restart before that brings the earlier values back.
+- The limitation log gets a row `config_reset` for each use case, the log of the
+  program a line with the values before and after.
+
+The specification advises against it: once the Energy Guard has changed a value,
+a user interface should no longer offer it for change, or should at least make
+clear that a change may breach the agreement with the energy supplier (LPC TS
+V1.0.0 §2.6.2.1, the same in LPP TS; our reading). The bridge takes the second
+way: the page says so beside the button and again before it acts.
 
 ## Where the bridge differs
 

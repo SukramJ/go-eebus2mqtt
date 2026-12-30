@@ -49,7 +49,7 @@ publishes the limit in force over MQTT for evcc and Home Assistant.
 | Grid meter topics | off (`GRID_POWER_TOPIC`) | number parsing, timeout | `internal/coordinator/gridmeter.go`, `grid.go` |
 | Web page and its API | standalone off and bound to loopback; add-on on, Ingress only | go-bridgeui: Basic auth, Host, peer and same-origin checks | `internal/web/web.go` |
 | Pairing API: trust, key export and import | with the page | additionally `access`: password, Ingress, or this computer as localhost | `internal/web/pairing.go` |
-| Commissioning API and downloads | with the page | the same | `internal/web/commissioning.go` |
+| Commissioning API: trace switch, return to the configured failsafe values, downloads | with the page | the same | `internal/web/commissioning.go` |
 | `POST /api/write` of the dashboard: test limit | with the page | the same | `AuthorizeWrite` in `internal/web/web.go`, `check` in `internal/web/pairing.go` |
 | Files of the data directory, imported key files | on | permissions, parsing | `internal/identity/`, `internal/trust/store.go`, `internal/failsafe/` |
 

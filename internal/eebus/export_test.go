@@ -39,3 +39,11 @@ func (c *Controller) HoldState() (release func()) {
 	c.stateMu.Lock()
 	return c.stateMu.Unlock
 }
+
+// StoreFailsafeConsumption leaves w stored in the library as a write does that
+// has not been taken over yet.
+func (c *Controller) StoreFailsafeConsumption(w float64) {
+	if err := c.lpc.SetFailsafeConsumptionActivePowerLimit(w, true); err != nil {
+		panic(err)
+	}
+}

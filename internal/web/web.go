@@ -11,6 +11,7 @@
 package web
 
 import (
+	"context"
 	"embed"
 	"io"
 	"log/slog"
@@ -85,8 +86,12 @@ type Deps struct {
 	// its download answers 503.
 	LimitLog LimitLog
 	Trace    Trace
-	// Written is what the box wrote of the failsafe values.
+	// Written is what the box wrote of the failsafe values, and why it is not
+	// saved, if it is not (eebus.Controller.FailsafeWritten).
 	Written func() (failsafe.Written, error)
+	// ResetFailsafe returns the failsafe values to the configured ones
+	// (eebus.Controller.ResetFailsafe).
+	ResetFailsafe func(ctx context.Context, seen time.Time) error
 	// Events are the newest n records of the daemon's log, redacted.
 	Events func(n int) []diagreport.LogRecord
 	// Report writes the diagnostic report, a zip.

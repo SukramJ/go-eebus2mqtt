@@ -461,6 +461,9 @@ func (c *Coordinator) onVerdict(v eebus.VerdictRecord) {
 	if c.deps.LimitLog != nil {
 		c.deps.LimitLog.Append(r)
 	}
+	if v.Reset {
+		return // no answer to the box; the controller has logged it
+	}
 	attrs := []slog.Attr{
 		slog.String("kind", v.Kind.String()),
 		slog.Bool("config", v.Config),

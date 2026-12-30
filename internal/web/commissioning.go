@@ -16,6 +16,7 @@ import (
 	"github.com/SukramJ/go-bridgeui/diagreport"
 
 	"github.com/SukramJ/go-eebus2mqtt/internal/diag"
+	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
 	"github.com/SukramJ/go-eebus2mqtt/internal/limitlog"
 	"github.com/SukramJ/go-eebus2mqtt/internal/trace"
 )
@@ -40,6 +41,9 @@ const (
 	eventsShown = 200
 	// flushTimeout bounds the wait for queued rows before a download.
 	flushTimeout = 2 * time.Second
+	// saveTimeout bounds the wait for the disk after the failsafe values were
+	// returned to the configured ones.
+	saveTimeout = 5 * time.Second
 	// A download may outlast the deadline go-bridgeui sets per request
 	// (server.go:312-327): each chunk gets its own.
 	chunkDeadline = 30 * time.Second
@@ -59,7 +63,17 @@ func (c *commissioning) register(mux *http.ServeMux) {
 	for path, h := range c.downloads() {
 		mux.Handle("GET "+path, c.credential(h))
 	}
-	mux.Handle("POST /api/commissioning/trace", bridgeui.SameOrigin(c.credential(http.HandlerFunc(c.handleTrace))))
+	for path, h := range c.mutating() {
+		mux.Handle("POST "+path, bridgeui.SameOrigin(c.credential(h)))
+	}
+}
+
+// mutating lists the POST routes; the tests walk it.
+func (c *commissioning) mutating() map[string]http.Handler {
+	return map[string]http.Handler{
+		"/api/commissioning/trace":          http.HandlerFunc(c.handleTrace),
+		"/api/commissioning/failsafe/reset": http.HandlerFunc(c.handleFailsafeReset),
+	}
 }
 
 // downloads lists the download routes; the tests walk it.
@@ -125,6 +139,43 @@ func (c *commissioning) handleTrace(w http.ResponseWriter, r *http.Request) {
 	}
 	c.d.Logger.Info("web.trace", slog.Bool("on", *req.On))
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// handleFailsafeReset returns the failsafe values to the configured ones. The
+// request names the state the page showed, so that a value the box has written
+// since is not lost.
+func (c *commissioning) handleFailsafeReset(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		// Updated is failsafe.updated of the view, absent when that has none.
+		Updated time.Time `json:"updated"`
+	}
+	if !decode(w, r, &req) {
+		return
+	}
+	if c.d.ResetFailsafe == nil {
+		writeError(w, http.StatusServiceUnavailable, "the failsafe values can't be changed here")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), saveTimeout)
+	defer cancel()
+	ans := struct {
+		OK bool `json:"ok"`
+		// NotSaved: the values are in force, but a restart brings the old ones back.
+		NotSaved string `json:"not_saved,omitempty"`
+	}{OK: true}
+	err := c.d.ResetFailsafe(ctx, req.Updated)
+	switch {
+	case errors.Is(err, eebus.ErrFailsafeNotSaved):
+		c.d.Logger.Warn("web.failsafe_reset_not_saved", slog.String("err", err.Error()))
+		ans.NotSaved = err.Error()
+	case errors.Is(err, eebus.ErrFailsafeChanged):
+		writeError(w, http.StatusConflict, err.Error())
+		return
+	case err != nil:
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, ans)
 }
 
 // handleLimitLog sends the stored rows, unchanged.

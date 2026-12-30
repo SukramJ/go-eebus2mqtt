@@ -33,12 +33,17 @@ const (
 	KindNack       = "nack"
 	KindConfigAck  = "config_ack"
 	KindConfigNack = "config_nack"
-	KindGap        = "gap" // rows that could not be written
+	// KindConfigReset is the return to the configured failsafe values.
+	KindConfigReset = "config_reset"
+	KindGap         = "gap" // rows that could not be written
 )
 
 // BasisMQTT is the basis of a limit the bridge accepted because it is
 // published on MQTT.
 const BasisMQTT = "mqtt"
+
+// ReasonUser is the reason of a row somebody at the page caused.
+const ReasonUser = "user"
 
 // MinRetention is the floor of [Options.Retention]. It repeats the bound of
 // internal/config on purpose: the log must not depend on the validation.

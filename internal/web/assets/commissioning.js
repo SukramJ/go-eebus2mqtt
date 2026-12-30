@@ -150,6 +150,9 @@ function render(v, changed) {
   set("announced", b.use_cases.join(", ") || t("com.none"));
   set("failsafe-duration", seconds(v.failsafe.duration_s));
   set("failsafe-source", failsafeSource(v.failsafe.written_by_box));
+  $("failsafe-reset").hidden = v.locked || !v.failsafe.written_by_box.length;
+  $("failsafe-not-saved").hidden = !v.failsafe.not_saved;
+  $("failsafe-not-saved").textContent = v.failsafe.not_saved ? t("com.failsafe_not_saved") + ": " + v.failsafe.not_saved : "";
 
   $("use-cases").replaceChildren(
     ...v.use_cases.map((u) =>
@@ -197,6 +200,22 @@ function wire() {
   });
   $("trace-download").addEventListener("click", () => download("api/commissioning/trace.jsonl"));
   $("report-download").addEventListener("click", () => download("api/commissioning/report.zip"));
+  $("failsafe-reset-button").addEventListener("click", async () => {
+    if (!view) return;
+    // what the question is about: the bridge refuses if the box writes meanwhile
+    const updated = view.failsafe.updated;
+    if (!window.confirm(t("com.failsafe_reset_confirm"))) return;
+    $("failsafe-reset-button").disabled = true;
+    try {
+      const done = await postJSON("api/commissioning/failsafe/reset", { updated });
+      if (done.not_saved) toast(t("com.failsafe_reset_not_saved"), "err");
+      else toast(t("com.failsafe_reset_done"), "ok");
+    } catch (e) {
+      failed(e.message);
+    }
+    $("failsafe-reset-button").disabled = false;
+    refresh();
+  });
   $("trace-switch").addEventListener("click", async () => {
     if (!view || !view.trace) return;
     $("trace-switch").disabled = true;

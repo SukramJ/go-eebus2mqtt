@@ -111,6 +111,8 @@ type rigOpts struct {
 	noLimitLog, brokenLimitLog, noTrace bool
 	openRows                            limitlog.OpenFunc
 	report                              func(io.Writer) error
+	written                             func() (failsafe.Written, error)
+	resetFailsafe                       func(context.Context, time.Time) error
 	reports                             *diagreport.Store
 	cfg                                 func(*config.Config)
 }
@@ -173,13 +175,16 @@ func newRig(t *testing.T, o rigOpts) *rig {
 		Version: "0.0.0-test", Logger: log,
 		Interfaces: func() []Interface { return []Interface{{Name: "eth0", Addresses: []string{"192.0.2.10"}}} },
 		Now:        func() time.Time { return t0 },
-		Written:    written.Load,
+		Written:    written.Load, ResetFailsafe: o.resetFailsafe,
 		Events: func(n int) []diagreport.LogRecord {
 			r.mu.Lock()
 			defer r.mu.Unlock()
 			r.eventsN = n
 			return r.events
 		},
+	}
+	if o.written != nil {
+		d.Written = o.written
 	}
 	// The collaborators are left out as interfaces, not as nil pointers.
 	in := diag.Inputs{Source: r.src, Written: written.Load}
@@ -257,7 +262,15 @@ func postRoutes(t *testing.T) []string {
 	if len(out) != 6 {
 		t.Fatalf("mutating routes = %v, want the six of the pairing page", out)
 	}
-	return append(out, "/api/commissioning/trace")
+	c := &commissioning{d: &Deps{}}
+	for path := range c.mutating() {
+		out = append(out, path)
+	}
+	slices.Sort(out[6:])
+	if want := []string{"/api/commissioning/failsafe/reset", "/api/commissioning/trace"}; !slices.Equal(out[6:], want) {
+		t.Fatalf("mutating routes of the commissioning page = %v, want %v", out[6:], want)
+	}
+	return out
 }
 
 // The private key and the secret leave only when asked; the export with the key

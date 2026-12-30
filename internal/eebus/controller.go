@@ -82,11 +82,19 @@ type Controller struct {
 	stateMu sync.Mutex
 	known   lists
 	stores  stores
+	// untaken are the failsafe writes the library has stored and
+	// failsafeWritten has not seen yet, by the written list; stated is what
+	// the library held when the bridge last read or set it.
+	untaken map[any]struct{}
+	stated  statedFailsafe
+	preset  failsafe.Values // the configured values; never changed
 
 	fsMu      sync.Mutex
 	written   failsafe.Written
 	values    failsafe.Values
 	unsaved   *failsafe.Written // the newest values the saver has not taken yet
+	waiting   []chan<- error    // who waits for the outcome of saving them
+	saveErr   error             // of the last save, nil once one succeeded
 	save      chan struct{}
 	saved     chan struct{} // closed when the saver has ended
 	drained   chan struct{} // closed when the dispatcher has ended
@@ -141,6 +149,7 @@ func NewController(opts ControllerOptions) (*Controller, error) {
 		save:      make(chan struct{}, 1),
 		saved:     make(chan struct{}),
 		drained:   make(chan struct{}),
+		untaken:   map[any]struct{}{},
 	}
 	if c.now == nil {
 		c.now = time.Now
@@ -167,6 +176,7 @@ func NewController(opts ControllerOptions) (*Controller, error) {
 		// our reading; notes/lpc-lpp-facts.md §3).
 		preset.ProductionLimit = &opts.ProductionNominalMax
 	}
+	c.preset = preset
 	c.values = failsafe.Resolve(preset, w)
 	c.m = cs.New(cs.Config{
 		FailsafeConsumption:  c.values.ConsumptionLimit,
@@ -217,17 +227,7 @@ func NewController(opts ControllerOptions) (*Controller, error) {
 	}{
 		{"SetConsumptionNominalMax", func() error { return c.lpc.SetConsumptionNominalMax(opts.ConsumptionNominalMax) }},
 		{"SetProductionNominalMax", func() error { return c.lpp.SetProductionNominalMax(opts.ProductionNominalMax) }},
-		{"SetFailsafeConsumptionActivePowerLimit", func() error {
-			return c.lpc.SetFailsafeConsumptionActivePowerLimit(c.values.ConsumptionLimit, true)
-		}},
-		{"SetFailsafeProductionActivePowerLimit", func() error {
-			if c.values.ProductionLimit == nil {
-				return nil
-			}
-			return c.lpp.SetFailsafeProductionActivePowerLimit(*c.values.ProductionLimit, true)
-		}},
-		{"LPC SetFailsafeDurationMinimum", func() error { return c.lpc.SetFailsafeDurationMinimum(c.values.DurationMinimum, true) }},
-		{"LPP SetFailsafeDurationMinimum", func() error { return c.lpp.SetFailsafeDurationMinimum(c.values.DurationMinimum, true) }},
+		{"failsafe values", func() error { return c.stateFailsafe(c.values) }},
 	}
 	for _, s := range steps {
 		if err := s.fn(); err != nil {
@@ -259,6 +259,7 @@ func NewController(opts ControllerOptions) (*Controller, error) {
 	}); err != nil {
 		return nil, fmt.Errorf("eebus: capture callback: %w", err)
 	}
+	c.stated = c.readFailsafe()
 	c.known = lists{limits: c.storedLimits(), configs: c.storedConfigs()}
 
 	if err := c.svc.LocalDevice().Events().Subscribe(writeWatcher{c}); err != nil {
