@@ -27,9 +27,9 @@ lines of `go.mod`. Short names used in the evidence columns:
 
 | Short | Module in the catalog's evidence form |
 | --- | --- |
-| `ship` | `github.com/SukramJ/ship-go@v0.7.0-sukramj.5` (import path `github.com/enbility/ship-go`) |
-| `spine` | `github.com/SukramJ/spine-go@v0.8.0-sukramj.4` (import path `github.com/enbility/spine-go`) |
-| `eebus` | `github.com/SukramJ/eebus-go@v0.8.0-sukramj.2` |
+| `ship` | `github.com/SukramJ/ship-go@v0.7.0-sukramj.6` (import path `github.com/enbility/ship-go`) |
+| `spine` | `github.com/SukramJ/spine-go@v0.8.0-sukramj.5` (import path `github.com/enbility/spine-go`) |
+| `eebus` | `github.com/SukramJ/eebus-go@v0.8.0-sukramj.3` |
 
 Go 1.27.5, host with 5 CPUs. Every statement is **measured** (read in the
 named file, or run) unless marked *inferred* or *unverified*. A summary in a
@@ -114,8 +114,8 @@ marks are `M`. Server test cases apply where the DUT offers the SHIP service
 | TC_SHIP_SEC_002 | S\|C | the same with the SKI of an already trusted peer forged | library | as SEC_001, subtest `sec_002_forged_trusted_ski` | as SEC_001 |
 | TC_SHIP_MSG_001 | S\|C | a frame with an empty message value is ignored or the connection closed; the DUT stays usable | test | `internal/eebus`: `TestATC_TC_SHIP_MSG_001_EmptyValue` | DUT is the bridge service; it closes the connection, the test also accepts ignoring as the test case does |
 | TC_SHIP_MSG_002 | S\|C | a frame with an unknown message type likewise | test | `internal/eebus`: `TestATC_TC_SHIP_MSG_002_UnknownType` | DUT is the bridge service; it ignores the message and answers the later request, the test also accepts closing |
-| TC_SHIP_MSG_003 | S\|C | JSON with space, tab, line feed and carriage return between tokens is parsed | library | `ship/helper_test.go:39` `TestJsonFromEEBUSJsonWhitespace`; `ship/hs_access_test.go:346` `AccessSuite.Test_AccessMethodsRequest_WithSpaces` | the converter test covers the four kinds; `parseMessage` uses it (`ship/connection_serialization.go:133-148`); the suite test answers a request with spaces |
-| TC_SHIP_CMI_001 | S | invalid CMI message type: the server answers and closes | library | `ship/hs_init_server_test.go:105` `InitServerSuite.Test_ServerWait_InvalidMsgType` | state error and the last message is the CMI reply; the close is `endHandshakeWithError` (`ship/handshake.go:258-272`), delivery before close in `ws/websocket_close_flush_test.go:22` |
+| TC_SHIP_MSG_003 | S\|C | JSON with space, tab, line feed and carriage return between tokens is parsed | library | `ship/helper_test.go:39` `TestJsonFromEEBUSJsonWhitespace`; `ship/hs_access_test.go:346` `AccessSuite.Test_AccessMethodsRequest_WithSpaces` | the converter test covers the four kinds; `parseMessage` uses it (`ship/connection_serialization.go:146-161`); the suite test answers a request with spaces |
+| TC_SHIP_CMI_001 | S | invalid CMI message type: the server answers and closes | library | `ship/hs_init_server_test.go:105` `InitServerSuite.Test_ServerWait_InvalidMsgType` | state error and the last message is the CMI reply; the close is `endHandshakeWithError` (`ship/handshake.go:264-278`), delivery before close in `ws/websocket_close_flush_test.go:22` |
 | TC_SHIP_CMI_002 | C | invalid CMI message type: the client closes without a message | library | `ship/hs_init_client_test.go:118` `InitClientSuite.Test_ClientWait_InvalidMsgType` | state error, nothing sent |
 | TC_SHIP_CMI_003 | S | CMI timeout: still open early, closed after the timeout | test | `internal/eebus`: `TestATC_TC_SHIP_CMI_003_ServerTimeout` | DUT is the bridge service; also asserts no close before 10 s |
 | TC_SHIP_CMI_004 | C | the same as client | test | `internal/eebus`: `TestATC_TC_SHIP_CMI_004_ClientTimeout` | DUT is the pinned ship-go hub, not the bridge service; also asserts no close before 10 s |
@@ -171,7 +171,7 @@ paths are relative to `spine`, package directory `spine/`.
 | TC_SPINE_ENTITY_002 | CS | after a reconnect with a shifted guard entity the CS subscribes again in time | test | `internal/eebus`: `TestATC_TC_SPINE_ENTITY_002_ShiftedGuard` | the SPINE half: the reconnect within 300 s is not in the test |
 | TC_SPINE_RTC_001 | EG | — | not-applicable | — | DUT actor Energy Guard (§3) |
 | TC_SPINE_RTC_002 | EG | — | not-applicable | — | DUT actor Energy Guard (§3) |
-| TC_SPINE_RTC_003 | EG | — | not-applicable | — | DUT actor Energy Guard (§3); `eebus: usecases/usecase/events_test.go:69` is the EG side |
+| TC_SPINE_RTC_003 | EG | — | not-applicable | — | DUT actor Energy Guard (§3); `eebus: usecases/usecase/events_test.go:70` is the EG side |
 | TC_SPINE_RTS_001 | CS | a known but unexpected client feature type at the guard does not stop commissioning | test | `internal/eebus`: `TestATC_TC_SPINE_RTS_001_KnownClientType` | §7.4 |
 | TC_SPINE_RTS_002 | CS | an unknown future feature type likewise | test | `internal/eebus`: `TestATC_TC_SPINE_RTS_002_UnknownClientType` | §7.4 |
 | TC_SPINE_RTS_003 | CS | with two guard entities the CS subscribes to the heartbeat of the one that bound only | test | `internal/eebus`: `TestATC_TC_SPINE_RTS_003_HeartbeatOnlyAtBindingEntity` | covers the subscription at the binding entity and none at the other, checked once instead of over the window |
@@ -190,9 +190,9 @@ The document has no M/O column. Evidence paths are relative to `ship`.
 | TC_SPS_TXT_003 | a request that lacks one mandatory key is rejected, for each key | test | `internal/eebus`: `TestATC_TC_SPS_TXT_003_MissingKey` | DUT is the pinned ship-go hub, not the bridge service; the eleven requests share one quiet window of 5 s instead of 5 min each |
 | TC_SPS_TXT_004 | malformed keys or values, digest over the correct input: rejected | test | `internal/eebus`: `TestATC_TC_SPS_TXT_004_MalformedKeyOrValue` | DUT is the pinned ship-go hub, not the bridge service; all requests of Table 4 share one quiet window of 5 s instead of 5 min each; subtest beyond_TS (digest over the malformed record) is ours |
 | TC_SPS_TXT_005 | unknown extra keys are ignored | test | `internal/eebus`: `TestATC_TC_SPS_TXT_005_UnknownKeys` | DUT is the pinned ship-go hub, not the bridge service; the positions of the unknown keys cannot be presented, the provider hands over a map (ship-go: api/mdns.go:184) |
-| TC_SPS_TXT_006 (if devA lacks a curve) | a request with an unsupported curve leads to no connection | library | `pairing/listener_test.go:357` `ListenerTestSuite.TestValidatePairingRequest_UnsupportedTrustCurve` | applies: only secp256r1 is supported (`pairing/listener.go:219`). Rejected before the digest is checked, failure reported, no trust; "no connection" follows from no trust (*inferred*) |
-| TC_SPS_TXT_007 | a duplicated key must not get an attacker's fingerprint trusted | library | `mdns/helper_test.go:42` `TestParseTXT` | duplicates, also in other case, make the record invalid; both providers drop it (`mdns/zeroconf.go:310-315`, `mdns/avahi.go:480`) |
-| TC_SPS_TXT_009 | malformed values with a digest that matches them: rejected by format | library | `api/shippairing_format_test.go:38` `TestShipPairingTXTValidate_MalformedValues` | id-tagged, 74 cases; samples the shortened lengths instead of all. The listener validates first (`pairing/listener.go:197-201`) |
+| TC_SPS_TXT_006 (if devA lacks a curve) | a request with an unsupported curve leads to no connection | library | `pairing/listener_test.go:357` `ListenerTestSuite.TestValidatePairingRequest_UnsupportedTrustCurve` | applies: only secp256r1 is supported (`pairing/listener.go:226`). Rejected before the digest is checked, failure reported, no trust; "no connection" follows from no trust (*inferred*) |
+| TC_SPS_TXT_007 | a duplicated key must not get an attacker's fingerprint trusted | library | `mdns/helper_test.go:42` `TestParseTXT` | duplicates, also in other case, make the record invalid; both providers drop it (`mdns/zeroconf.go:338-343`, `mdns/avahi.go:482`) |
+| TC_SPS_TXT_009 | malformed values with a digest that matches them: rejected by format | library | `api/shippairing_format_test.go:38` `TestShipPairingTXTValidate_MalformedValues` | id-tagged, 74 cases; samples the shortened lengths instead of all. The listener validates first (`pairing/listener.go:204-208`) |
 | TC_SPS_DIGEST_001 | valid digests accepted, invalid ones rejected | test | `internal/eebus`: `TestATC_TC_SPS_DIGEST_001_ValidAndInvalidDigest` | DUT is the pinned ship-go hub, not the bridge service; a rejected box is watched for 5 s instead of 5 min; trust removed between the boxes instead of waiting 18 min |
 | TC_SPS_DIGEST_002 | the digest history holds at least the required number, blocks a replay and overwrites the oldest | library | `pairing/ring_buffer_security_test.go:417` `RingBufferSecurityTestSuite.TestRingBufferMinimumSize`, `:26` `TestRingBufferReplayAttackProtection`; `pairing/ring_buffer_persistence_test.go:257` `TestRingBufferHistoryProviderPersistenceIntegration` (subtest `RingBufferWrapAround`); `ListenerTestSuite.TestValidatePairingRequest_ReplayAttack` (`:251`) | minimum of 10 enforced, seen digest reported, the eleventh entry overwrites the first, the listener rejects a seen digest |
 | TC_SPS_DIGEST_003 | the history survives a power cycle | test | `internal/trust`: `TestATC_TC_SPS_DIGEST_003_RingBufferSurvivesRestart`; also `pairing/ring_buffer_persistence_test.go:257` (subtest `RoundTripPersistence`) | the persistence is ours (the trust store); upstream shows the provider reloads from a persistence |
@@ -385,7 +385,7 @@ Classes of the 82: `test` 46, `library` 27, `not-applicable` 2, `open` 7.
   (TC_SPS_DIGEST_001), `pairing/hub_integration_test.go:232`
   (TC_SPS_PROC_006), `hub/addcu_replacement_tracker_test.go:314` (TC_SPS_PROC_002).
 - Why TC_SPS_PROC_002 and TC_SPS_PROC_009 stay `open`: the 15-minute window of
-  the pinned hub has no seam (`hub/hub.go:164`), so a run takes 13 to 15
+  the pinned hub has no seam (`hub/hub.go:167`), so a run takes 13 to 15
   minutes; the gate has 280 s.
 - TS-SPINE's conditions rest on the manufacturer's declaration; the values
   assumed here (the bridge reads detailed discovery and subscribes; no

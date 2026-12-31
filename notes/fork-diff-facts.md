@@ -223,9 +223,9 @@ binary. The forks keep upstream's licence.
 
 | Module | Pin | Beyond the upstream tag |
 | --- | --- | --- |
-| spine-go | `SukramJ/spine-go` `v0.8.0-sukramj.4` | the deferral of early requests (§4) and the kept features (§5): `668005b f9663e2 e23ab85 3757d61 cf9c890`; three fixes of our own (§10, §12), and the changes of §13 |
-| ship-go | `SukramJ/ship-go` `v0.7.0-sukramj.5` | a copy-on-write fix of an mDNS entry (§7), two fixes of the Pairing Service (§11), and the changes of §13 to §15 |
-| eebus-go | `SukramJ/eebus-go` `v0.8.0-sukramj.2` | four fixes (§8); not the change of evcc's fork, which the bridge's own limit reader replaces (§3) |
+| spine-go | `SukramJ/spine-go` `v0.8.0-sukramj.5` | the deferral of early requests (§4) and the kept features (§5): `668005b f9663e2 e23ab85 3757d61 cf9c890`; three fixes of our own (§10, §12), and the changes of §13 and §16 |
+| ship-go | `SukramJ/ship-go` `v0.7.0-sukramj.6` | a copy-on-write fix of an mDNS entry (§7), two fixes of the Pairing Service (§11), and the changes of §13 to §16 |
+| eebus-go | `SukramJ/eebus-go` `v0.8.0-sukramj.3` | four fixes (§8) and the changes of §16; not the change of evcc's fork, which the bridge's own limit reader replaces (§3) |
 
 `internal/eebus/spinefix_test.go` feeds early requests through a local device
 and fails with `invalid addresses` without the spine-go fork;
@@ -375,5 +375,24 @@ phase follows SHIP TS 1.1.0 §13.4.4.1.3 more closely.
   the number is chosen.
 - Left as it is: a hello that crosses our "ready" ends the connection with error
   2, which §13.4.4.2.3 and TC_SHIP_PROT_005 require. Another attempt follows.
+
+Tested with the library on both ends, not with a real box.
+
+## 16. ship-go `v0.7.0-sukramj.6`, spine-go `v0.8.0-sukramj.5`, eebus-go `v0.8.0-sukramj.3`
+
+Behaviour of our own, not reported upstream; `FORK.md` of each fork describes it
+and names what is chosen and what a specification asks for. What the bridge sees:
+
+- ship-go: a failed connection ends at once. A SHIP id is checked before it is
+  stored: a box with a new certificate under its old SHIP id is refused until the
+  old entry is removed; the Pairing Service replaces it itself. A pairing request
+  that contradicts a known service changes nothing, and one within the 15 minute
+  window is evaluated when the window ends. One connection attempt runs per SKI.
+  Nothing is announced during a shutdown.
+- spine-go: a verdict counts for the write it was given for, and a second write
+  with the message counter of one that waits is ignored. No lock is held while
+  handlers run. What one remote device can register is limited.
+- eebus-go: remote data with missing elements is accepted, and a write is decided
+  on with everything it changes.
 
 Tested with the library on both ends, not with a real box.

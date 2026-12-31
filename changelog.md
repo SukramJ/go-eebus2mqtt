@@ -10,9 +10,28 @@
   with error 7 and logged as `config_nack`: a value given twice, a selector for
   another value than the entry, an entry without an id, a write without entries, a
   deletion.
+- **You may have to act on this.** A control box that got a new certificate but
+  kept its SHIP id is refused until you remove its old entry on the
+  commissioning page. A box paired by the QR code replaces the old entry itself
+  (ship-go v0.7.0-sukramj.6).
+- A pairing request by QR code that arrives within 15 minutes after the
+  connection to the paired box was lost is evaluated when that time is over, and
+  is no longer lost (ship-go v0.7.0-sukramj.6).
+- One device can register 256 entities, 1024 features, 1024 subscriptions and
+  1024 bindings (spine-go v0.8.0-sukramj.5).
 
 ## Fixed
 
+- The end of a connection is noticed at once, also when a message could not be
+  sent, and the bridge connects again sooner (ship-go v0.7.0-sukramj.6).
+- Two devices that announce themselves under the same name are both found
+  (ship-go v0.7.0-sukramj.6).
+- Stopping the bridge while a connection ends no longer risks a crash (ship-go
+  v0.7.0-sukramj.6).
+- A device that leaves out optional elements in its data no longer disturbs the
+  bridge (eebus-go v0.8.0-sukramj.3).
+- A connection that ends while a write is answered no longer blocks later writes
+  (spine-go v0.8.0-sukramj.5).
 - The limitation log states the failsafe value that is in force after a partial
   write of a number without a scale; the scale of the stored value was left out.
   For a limit written that way with a selector, the log applied a scale that is
