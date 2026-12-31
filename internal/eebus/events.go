@@ -15,6 +15,7 @@ import (
 
 	eebusapi "github.com/enbility/eebus-go/api"
 	"github.com/enbility/eebus-go/features/client"
+	"github.com/enbility/eebus-go/features/server"
 	ucapi "github.com/enbility/eebus-go/usecases/api"
 	"github.com/enbility/eebus-go/usecases/cs/lpc"
 	"github.com/enbility/eebus-go/usecases/cs/lpp"
@@ -69,10 +70,11 @@ func (c *Controller) onEvent(ski string, device spineapi.DeviceRemoteInterface, 
 	c.notify()
 }
 
-// fromGuard reports whether a heartbeat of ski is the Energy Guard's: the box
-// that holds the binding to the limit server, also after it has left, until
-// another one binds. Before the first binding every guard counts, as a box may
-// send its heartbeat before it binds.
+// fromGuard reports whether a heartbeat or a configuration write of ski is the
+// Energy Guard's: the box that holds the binding to the limit server, also after
+// it has left, until another one binds. Before the first binding every guard
+// counts, as a box may send its heartbeat before it binds; a configuration write
+// is refused then in any case, as it needs a limit first (cs: ApproveConfig).
 func (c *Controller) fromGuard(ski string) bool {
 	holders := c.bindingHolders()
 	c.boxMu.Lock()
@@ -164,7 +166,34 @@ func (c *Controller) captureWrite(f spineapi.FeatureLocalInterface, msg *spineap
 	if r := c.refuse(msg); r != nil {
 		c.recordRefusal(msg, r)
 		f.ApproveOrDenyWrite(msg, *model.NewErrorType(r.number, r.reason))
-		c.caps.put(msg)
+		c.caps.put(msg, r)
+		return
+	}
+	c.capture(f, msg)
+}
+
+// captureConfig is captureWrite for the DeviceConfiguration server feature. It
+// also refuses a write that is not from the box that sets the limits, see
+// fromGuard: each server feature gives its own binding, so another trusted
+// device can hold this one. A box sets up both, in any order, so a write that is
+// ahead of the binding to the limits waits for it a moment.
+func (c *Controller) captureConfig(f spineapi.FeatureLocalInterface, msg *spineapi.Message) {
+	if msg == nil || msg.RequestHeader == nil || msg.RequestHeader.MsgCounter == nil || msg.DeviceRemote == nil {
+		c.log.Warn("eebus: configuration write without message counter ignored")
+		return
+	}
+	ski := msg.DeviceRemote.Ski()
+	r := refuseConfigWrite(msg)
+	if r == nil {
+		c.settle(func() bool { return c.fromGuard(ski) })
+		if !c.fromGuard(ski) {
+			r = notLimitHolder
+		}
+	}
+	if r != nil {
+		c.recordConfigRefusal(msg, r)
+		f.ApproveOrDenyWrite(msg, *model.NewErrorType(r.number, r.reason))
+		c.caps.put(msg, r)
 		return
 	}
 	c.capture(f, msg)
@@ -177,7 +206,7 @@ func (c *Controller) capture(f spineapi.FeatureLocalInterface, msg *spineapi.Mes
 	c.stateMu.Lock()
 	f.ApproveOrDenyWrite(msg, model.ErrorType{ErrorNumber: model.ErrorNumberTypeNoError})
 	c.stateMu.Unlock()
-	c.caps.put(msg)
+	c.caps.put(msg, nil)
 }
 
 // limitIDs are the ids of the two limits, by use case.
@@ -226,6 +255,33 @@ func (c *Controller) recordRefusal(msg *spineapi.Message, r *refusal) {
 	c.notify()
 }
 
+// recordConfigRefusal logs the refusal of a configuration write for every use
+// case it names, for both when it names none.
+func (c *Controller) recordConfigRefusal(msg *spineapi.Message, r *refusal) {
+	if !c.enter() {
+		return
+	}
+	defer c.inflight.Done()
+	ski, now := msg.DeviceRemote.Ski(), c.now()
+	c.stateMu.Lock()
+	w := configWrite(c.writtenConfigs(msg))
+	kinds := configKinds(w)
+	if len(kinds) == 0 {
+		kinds = []cs.Kind{cs.LPC, cs.LPP}
+	}
+	for _, k := range kinds {
+		st := c.m.Status(k, now)
+		c.recordVerdict(VerdictRecord{
+			Kind: k, At: now, Verdict: cs.Verdict{Reason: r.reason},
+			SKI: ski, State: st.State, Effective: st.Effective,
+			Config: true, Write: w,
+		})
+	}
+	c.stateMu.Unlock()
+	c.log.Warn("eebus: configuration write refused", "ski", ski, "msg", uint64(*msg.RequestHeader.MsgCounter), "reason", r.reason)
+	c.notify()
+}
+
 // approveLimits answers the pending limit writes of k, oldest first. It
 // runs on the library's approval goroutine; the wait for the captured
 // message is bounded by captureWait.
@@ -235,10 +291,10 @@ func (c *Controller) approveLimits(k cs.Kind, ski string, device spineapi.Device
 	c.boxMu.Unlock()
 	pending := c.pendingLimits(k)
 	for _, counter := range slices.Sorted(maps.Keys(pending)) {
-		msg := c.caps.get(device, counter, captureWait)
+		msg, r := c.caps.get(device, counter, captureWait)
 		kinds := []cs.Kind{k}
 		if msg != nil {
-			if r := c.refuse(msg); r != nil {
+			if r != nil {
 				// captureWrite has answered and logged it; this sends nothing and
 				// ends it in the use case
 				c.approveOrDenyLimit(k, counter, cs.Verdict{Reason: r.reason})
@@ -337,7 +393,7 @@ func (c *Controller) pendingOf(k cs.Kind, msg *spineapi.Message, counter model.M
 		c.log.Warn("eebus: pending limit: stored limit unreadable", "kind", k.String(), "error", err)
 		stored = cs.Limit{Value: math.NaN()}
 	}
-	if partial {
+	if mergesValues(msg) {
 		if d, err := lc.GetLimitDataForId(id); err == nil && d != nil {
 			item.Value = mergeNumber(item.Value, d.Value)
 		}
@@ -396,17 +452,70 @@ func (c *Controller) pendingConfigs(k cs.Kind) map[model.MsgCounterType][]ucapi.
 	return c.lpc.PendingDeviceConfigurations()
 }
 
+func (c *Controller) approveOrDenyConfig(k cs.Kind, msg model.MsgCounterType, v cs.Verdict) {
+	if k == cs.LPP {
+		c.lpp.ApproveOrDenyDeviceConfiguration(msg, v.Accept, v.Reason)
+		return
+	}
+	c.lpc.ApproveOrDenyDeviceConfiguration(msg, v.Accept, v.Reason)
+}
+
+// writtenConfigs are the entries of a write for keys the bridge has, with the
+// value each leaves stored; caller holds stateMu.
+func (c *Controller) writtenConfigs(msg *spineapi.Message) []ucapi.PendingDeviceConfiguration {
+	dc, err := server.NewDeviceConfiguration(c.entity)
+	if err != nil || msg.Cmd.DeviceConfigurationKeyValueListData == nil {
+		return nil
+	}
+	stored := c.storedConfigs()
+	var out []ucapi.PendingDeviceConfiguration
+	for _, e := range msg.Cmd.DeviceConfigurationKeyValueListData.DeviceConfigurationKeyValueData {
+		if e.KeyId == nil {
+			continue
+		}
+		d, err := dc.GetKeyValueDescriptionFoKeyId(*e.KeyId)
+		if err != nil || d == nil || d.KeyName == nil {
+			continue
+		}
+		value := e.Value
+		for _, s := range stored {
+			if value != nil && s.Value != nil && s.KeyId != nil && *s.KeyId == *e.KeyId && mergesValues(msg) {
+				merged := *value // the message stays as it was sent
+				merged.ScaledNumber = mergeNumber(value.ScaledNumber, s.Value.ScaledNumber)
+				value = &merged
+			}
+		}
+		out = append(out, ucapi.PendingDeviceConfiguration{KeyName: *d.KeyName, Value: value})
+	}
+	return out
+}
+
+// configKinds are the use cases a configuration write names; the duration is one
+// value of both.
+func configKinds(w cs.ConfigWrite) []cs.Kind {
+	var kinds []cs.Kind
+	if w.Duration != nil || w.Consumption != nil {
+		kinds = append(kinds, cs.LPC)
+	}
+	if w.Duration != nil || w.Production != nil {
+		kinds = append(kinds, cs.LPP)
+	}
+	return kinds
+}
+
 // approveConfigs answers pending device configuration writes, oldest first
 // (evcc: hems/eebus/events.go:284-285), on every interface that raised them.
 func (c *Controller) approveConfigs(k cs.Kind, ski string, device spineapi.DeviceRemoteInterface) {
 	pending := c.pendingConfigs(k)
 	for _, counter := range slices.Sorted(maps.Keys(pending)) {
-		msg := c.caps.get(device, counter, captureWait)
-		w := configWrite(pending[counter])
-		kinds := []cs.Kind{k}
-		if w.Duration != nil || w.Consumption != nil && w.Production != nil {
-			kinds = []cs.Kind{cs.LPC, cs.LPP} // both must answer
+		msg, r := c.caps.get(device, counter, captureWait)
+		if r != nil {
+			// captureConfig has answered and logged it, as in approveLimits
+			c.approveOrDenyConfig(k, counter, cs.Verdict{Reason: r.reason})
+			continue
 		}
+		w := configWrite(pending[counter])
+		kinds := configKinds(w) // all of them must answer
 		c.settle(func() bool {
 			return c.m.AcceptsConfig(w, c.now()) && !slices.ContainsFunc(kinds, func(k cs.Kind) bool {
 				_, ok := c.pendingConfigs(k)[counter]
@@ -419,18 +528,27 @@ func (c *Controller) approveConfigs(k cs.Kind, ski string, device spineapi.Devic
 
 // answerConfig decides on one configuration write, as answerLimit does.
 func (c *Controller) answerConfig(k cs.Kind, kinds []cs.Kind, ski string, counter model.MsgCounterType, msg *spineapi.Message, w cs.ConfigWrite) {
+	fromGuard := c.fromGuard(ski)
 	c.stateMu.Lock()
 	defer c.stateMu.Unlock()
 	if _, still := c.pendingConfigs(k)[counter]; !still {
 		return
 	}
 	c.complete()
+	if msg != nil {
+		if written := c.writtenConfigs(msg); len(written) > 0 {
+			w = configWrite(written)
+		}
+	}
 	now := c.now()
 	before := map[cs.Kind]cs.Status{}
 	for _, k := range kinds {
 		before[k] = c.m.Status(k, now)
 	}
 	v := c.m.ApproveConfig(w, now)
+	if !fromGuard { // captureConfig refuses it, too, but may come later
+		v = cs.ConfigVerdict{Verdict: cs.Verdict{Reason: cs.ReasonNotLimitHolder}}
+	}
 	if v.ClampDuration {
 		// above the maximum the maximum becomes the failsafe duration
 		// minimum (evcc: hems/eebus/events.go:304-309); persisted like
@@ -439,11 +557,7 @@ func (c *Controller) answerConfig(k cs.Kind, kinds []cs.Kind, ski string, counte
 	}
 	answer := func() {
 		for _, k := range kinds {
-			if k == cs.LPP {
-				c.lpp.ApproveOrDenyDeviceConfiguration(counter, v.Accept, v.Reason)
-			} else {
-				c.lpc.ApproveOrDenyDeviceConfiguration(counter, v.Accept, v.Reason)
-			}
+			c.approveOrDenyConfig(k, counter, v.Verdict)
 		}
 	}
 	if v.Accept && msg != nil {
@@ -469,7 +583,7 @@ func (c *Controller) answerConfig(k cs.Kind, kinds []cs.Kind, ski string, counte
 	}
 }
 
-// configWrite reads a pending configuration write; a duration key without
+// configWrite reads the entries of a configuration write; a duration key without
 // a readable value is 0 (evcc: hems/eebus/events.go:338-351), a limit key
 // without one NaN, so that cs refuses either.
 func configWrite(configs []ucapi.PendingDeviceConfiguration) cs.ConfigWrite {

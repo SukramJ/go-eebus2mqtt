@@ -253,9 +253,7 @@ func NewController(opts ControllerOptions) (*Controller, error) {
 		return nil, errors.New("eebus: no DeviceConfiguration server feature")
 	}
 	if err := fc.AddWriteApprovalCallback(func(msg *spineapi.Message) {
-		if msg != nil {
-			c.capture(fc, msg)
-		}
+		c.captureConfig(fc, msg)
 	}); err != nil {
 		return nil, fmt.Errorf("eebus: capture callback: %w", err)
 	}

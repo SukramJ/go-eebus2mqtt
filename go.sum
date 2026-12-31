@@ -1,11 +1,11 @@
-github.com/SukramJ/eebus-go v0.8.0-sukramj.2 h1:m6M71KLvujMha6a/8GnS8omwzVK066Ue7l4IyJwc5r0=
-github.com/SukramJ/eebus-go v0.8.0-sukramj.2/go.mod h1:NbQFabIQCS6ZuvssFN6IPR4nJnOeCsxbH926IHqwn8g=
+github.com/SukramJ/eebus-go v0.8.0-sukramj.3 h1:8jFCNtzB0mN94uVw8zlUevyocQpNraCxhaJRpGh5FW0=
+github.com/SukramJ/eebus-go v0.8.0-sukramj.3/go.mod h1:NbQFabIQCS6ZuvssFN6IPR4nJnOeCsxbH926IHqwn8g=
 github.com/SukramJ/go-bridgeui v0.12.0 h1:BYYvhWt49/h4ozs/888EW0YWTxpr5suGKWFKy8d+Z44=
 github.com/SukramJ/go-bridgeui v0.12.0/go.mod h1:bz2sZBs7mannDbTXXcvbgkQVDbn2JsVfRIGVNLP4qCE=
-github.com/SukramJ/ship-go v0.7.0-sukramj.5 h1:0paFd7TbJCPKqnjPMvmDdWItQiYjayUHczrkelPyZIE=
-github.com/SukramJ/ship-go v0.7.0-sukramj.5/go.mod h1:XEgnaOvLk9eSzP5z36ib9OLzCyUE1HPW0UiAgQ1ssMQ=
-github.com/SukramJ/spine-go v0.8.0-sukramj.4 h1:UVbAM+sIXdBNphjtZ3vcHPJwpDm5fh2+J/nAziOMz5w=
-github.com/SukramJ/spine-go v0.8.0-sukramj.4/go.mod h1:QF4faFQrc1bYnPYCTNCxgsPFqqNQxyel6otb9fui0E8=
+github.com/SukramJ/ship-go v0.7.0-sukramj.6 h1:RtX31PWcF4TC021oDEkkZS5uwDJR8Ov6mHqfhgADq+U=
+github.com/SukramJ/ship-go v0.7.0-sukramj.6/go.mod h1:XEgnaOvLk9eSzP5z36ib9OLzCyUE1HPW0UiAgQ1ssMQ=
+github.com/SukramJ/spine-go v0.8.0-sukramj.5 h1:89yuVPA3CQISv6YH2fzugPZfQPygFWoA+o1uGr7MNTU=
+github.com/SukramJ/spine-go v0.8.0-sukramj.5/go.mod h1:QF4faFQrc1bYnPYCTNCxgsPFqqNQxyel6otb9fui0E8=
 github.com/davecgh/go-spew v1.1.1 h1:vj9j/u1bqnvCEfJOwUhtlOARqs3+rkHYY13jYWTU97c=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/enbility/go-avahi v1.1.0 h1:b8N49/Sx4WU6pvvISEo6TFuEHgoUg+MEK5m9JhGg/EA=

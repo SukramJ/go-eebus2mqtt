@@ -499,11 +499,23 @@ func (p *rawPeer) writeDuration(r *rig, d string) uint64 {
 func (p *rawPeer) connect(r *rig) {
 	p.t.Helper()
 	p.discovered(r)
-	for _, typ := range []model.FeatureTypeType{model.FeatureTypeTypeLoadControl, model.FeatureTypeTypeDeviceConfiguration} {
+	p.bind(r, model.FeatureTypeTypeLoadControl, model.FeatureTypeTypeDeviceConfiguration)
+	p.subscribe(r)
+}
+
+// bind requires the bindings to the bridge's server features, in this order.
+func (p *rawPeer) bind(r *rig, types ...model.FeatureTypeType) {
+	p.t.Helper()
+	for _, typ := range types {
 		p.result("binding to "+string(typ), p.call(fnBind, "bindingRequest", obj{
 			"clientAddress": p.guard(), "serverAddress": p.server(r, typ), "serverFeatureType": string(typ),
 		}), 0)
 	}
+}
+
+// subscribe sets the subscriptions up in both directions.
+func (p *rawPeer) subscribe(r *rig) {
+	p.t.Helper()
 	for _, typ := range []model.FeatureTypeType{
 		model.FeatureTypeTypeLoadControl, model.FeatureTypeTypeDeviceConfiguration, model.FeatureTypeTypeDeviceDiagnosis,
 	} {
@@ -545,6 +557,12 @@ func (p *rawPeer) consumptionLimit(r *rig) int {
 func (p *rawPeer) commission(r *rig, watts float64) int {
 	p.t.Helper()
 	p.connect(r)
+	return p.control(r, watts)
+}
+
+// control is the part of commission after the set-up of the connection.
+func (p *rawPeer) control(r *rig, watts float64) int {
+	p.t.Helper()
 	p.result("heartbeat", p.heartbeat(nil), 0)
 	id := p.consumptionLimit(r)
 	p.result("limit write", p.writeLimit(r, nil, obj{
