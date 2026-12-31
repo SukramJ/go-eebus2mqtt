@@ -216,6 +216,21 @@ func TestLimitWrite_SelectorAndIdentifier_Applies(t *testing.T) {
 	r.inForce("the new limit applies", 1000)
 }
 
+// The library replaces the value a selector names, so a number without a scale
+// has none then, and the row says what is in force. Bite: merge the scale.
+func TestLimitWrite_SelectorAndNumberWithoutScale(t *testing.T) {
+	r, p, id := commissioned(t)
+	p.result("4200.5 W", p.writeEntries(r, partialFilter(nil),
+		obj{"limitId": id, "isLimitActive": true, "value": obj{"number": 42005, "scale": -1}}), 0)
+	r.inForce("the limit with a scale applies", 4200.5)
+	eventually(t, 3*time.Second, "it is logged", func() bool { return r.verdictCount() == 2 })
+	p.result("write", p.writeEntries(r, partialFilter(obj{"limitId": id}), obj{"limitId": id, "value": obj{"number": 3000}}), 0)
+	if v := r.verdictAfter(2); v.Limit.Value != 3000 {
+		t.Errorf("logged %v W, want 3000", v.Limit.Value)
+	}
+	r.inForce("the number alone applies", 3000)
+}
+
 // A box counts its messages anew after a reconnect; its write is not taken for
 // the one with the same number before. Bite: key the captured writes by SKI.
 func TestWrite_SameNumberAfterReconnect(t *testing.T) {

@@ -97,6 +97,8 @@ const (
 	ReasonInvalidConfig        = "invalid"
 	ReasonAmbiguousLimit       = "ambiguous limit write"
 	ReasonUnsupportedLimit     = "unsupported form of a limit write"
+	ReasonUnsupportedConfig    = "unsupported form of a configuration write"
+	ReasonNotLimitHolder       = "not from the device that sets the limits"
 	ReasonOtherLimit           = "refused with the other limit of the same write"
 	ReasonNotStored            = "not stored"
 )

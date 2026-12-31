@@ -34,10 +34,11 @@ type captureKey struct {
 type captured struct {
 	ready   chan struct{}
 	msg     *spineapi.Message
+	refused *refusal // the capture callback has refused it; nil: approved
 	created time.Time
 }
 
-// captures holds the raw pending limit writes. The upstream pending getter
+// captures holds the raw pending writes. The upstream pending getter
 // defaults absent fields (eebus-go: usecases/cs/lpc/public.go:121-137) and
 // the raw message map is private (usecase.go:23), so the adapter registers
 // its own write-approval callback on the LoadControl server feature
@@ -59,8 +60,8 @@ func (c *captures) entry(k captureKey) *captured {
 	return e
 }
 
-// put stores msg and releases its waiters.
-func (c *captures) put(msg *spineapi.Message) {
+// put stores msg, and why it was refused if it was, and releases its waiters.
+func (c *captures) put(msg *spineapi.Message, refused *refusal) {
 	if msg == nil || msg.RequestHeader == nil || msg.RequestHeader.MsgCounter == nil || msg.DeviceRemote == nil {
 		return
 	}
@@ -74,13 +75,13 @@ func (c *captures) put(msg *spineapi.Message) {
 	}
 	e := c.entry(k)
 	if e.msg == nil {
-		e.msg = msg
+		e.msg, e.refused = msg, refused
 		close(e.ready)
 	}
 }
 
-// get waits up to wait for the message of (device, counter).
-func (c *captures) get(device spineapi.DeviceRemoteInterface, counter model.MsgCounterType, wait time.Duration) *spineapi.Message {
+// get waits up to wait for the message of (device, counter); nil: it did not come.
+func (c *captures) get(device spineapi.DeviceRemoteInterface, counter model.MsgCounterType, wait time.Duration) (*spineapi.Message, *refusal) {
 	c.mu.Lock()
 	e := c.entry(captureKey{device, counter})
 	c.mu.Unlock()
@@ -88,9 +89,9 @@ func (c *captures) get(device spineapi.DeviceRemoteInterface, counter model.MsgC
 	defer t.Stop()
 	select {
 	case <-e.ready:
-		return e.msg
+		return e.msg, e.refused
 	case <-t.C:
-		return nil
+		return nil, nil
 	}
 }
 
@@ -117,7 +118,8 @@ func limitItem(msg *spineapi.Message, id model.LoadControlLimitIdType) (item mod
 	return item, partial, deletesPeriod, ok
 }
 
-// refusal is why the bridge does not follow the form of a limit write.
+// refusal is why the bridge does not follow a write, before its values are
+// looked at.
 type refusal struct {
 	number model.ErrorNumberType
 	reason string
@@ -130,6 +132,11 @@ var (
 	// a form of SPINE (Protocol Specification V1.3.0 §5.3.4.2 Table 6) that the
 	// bridge does not support
 	unsupportedWrite = &refusal{model.ErrorNumberTypeRestrictedFunctionExchangeCombinationNotSupported, cs.ReasonUnsupportedLimit}
+
+	// error 7 is the use case's answer to a failsafe value that can't be applied
+	// (LPC TS V1.0.0 §3.4.2.4)
+	unsupportedConfig = &refusal{model.ErrorNumberTypeCommandRejected, cs.ReasonUnsupportedConfig}
+	notLimitHolder    = &refusal{model.ErrorNumberTypeCommandRejected, cs.ReasonNotLimitHolder}
 )
 
 // refuseLimitWrite is nil for a write the bridge can follow. Such a write says
@@ -202,6 +209,36 @@ func refuseLimitWrite(msg *spineapi.Message, ids []model.LoadControlLimitIdType)
 	return nil
 }
 
+// refuseConfigWrite is nil for a configuration write the bridge can follow: every
+// entry has a keyId of its own, the primary identifier (LPC TS V1.0.0
+// §3.2.2.2.3.2 Table 25), and nothing else in the write says what it changes. The
+// use cases, and with them the machine, hear of the entries alone, while the
+// library also applies the filters (spine-go: model/update.go, UpdateList).
+//
+// A selector is tolerated under the rule of refuseLimitWrite. A deletion is not:
+// a written value replaces the stored one without it. Unknown keys are left to
+// the library and to complete.go.
+func refuseConfigWrite(msg *spineapi.Message) *refusal {
+	data := msg.Cmd.DeviceConfigurationKeyValueListData
+	if data == nil || len(data.DeviceConfigurationKeyValueData) == 0 || msg.FilterDelete != nil {
+		return unsupportedConfig
+	}
+	seen := map[model.DeviceConfigurationKeyIdType]bool{}
+	for _, it := range data.DeviceConfigurationKeyValueData {
+		if it.KeyId == nil || seen[*it.KeyId] {
+			return unsupportedConfig
+		}
+		seen[*it.KeyId] = true
+	}
+	if msg.FilterPartial != nil {
+		sel := msg.FilterPartial.DeviceConfigurationKeyValueListDataSelectors
+		if sel != nil && (sel.KeyId == nil || len(seen) != 1 || !seen[*sel.KeyId]) {
+			return unsupportedConfig
+		}
+	}
+	return nil
+}
+
 // namesLimit reports whether an entry or a filter's selector names limit id;
 // the selector of a delete filter counts only for a write without entries.
 func namesLimit(msg *spineapi.Message, id model.LoadControlLimitIdType) bool {
@@ -227,6 +264,18 @@ func writtenLimit(k cs.Kind, msg *spineapi.Message, id model.LoadControlLimitIdT
 		item = data.LoadControlLimitData[0]
 	}
 	return pendingLimit(k, item, false, false, cs.Limit{})
+}
+
+// mergesValues reports whether the library merges a written value into the stored
+// one. It does so in a partial write without a selector; the value of the entry a
+// selector names is replaced as a whole (spine-go: model/update.go,
+// copyToSelectedData).
+func mergesValues(msg *spineapi.Message) bool {
+	if msg.FilterPartial == nil {
+		return msg.FilterDelete != nil
+	}
+	return msg.FilterPartial.LoadControlLimitListDataSelectors == nil &&
+		msg.FilterPartial.DeviceConfigurationKeyValueListDataSelectors == nil
 }
 
 // mergeNumber is the scaled number a partial write leaves stored: an element

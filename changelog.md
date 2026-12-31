@@ -1,3 +1,23 @@
+# [Unreleased]
+
+## Changed
+
+- Failsafe values are taken only from the control box that sets the limits.
+  Writes of another trusted device are refused with error 7 and logged as
+  `config_nack`. The order in which a box connects to limits and configuration
+  does not matter (`docs/state-machine.md`).
+- A write of failsafe values that does not say clearly what it changes is refused
+  with error 7 and logged as `config_nack`: a value given twice, a selector for
+  another value than the entry, an entry without an id, a write without entries, a
+  deletion.
+
+## Fixed
+
+- The limitation log states the failsafe value that is in force after a partial
+  write of a number without a scale; the scale of the stored value was left out.
+  For a limit written that way with a selector, the log applied a scale that is
+  not in force.
+
 # Version 0.1.9 (2026-12-30)
 
 ## Added

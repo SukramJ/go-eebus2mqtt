@@ -65,6 +65,8 @@ leads to `init`.
 | an active limit with a duration of 0, or an end that has passed | accepted, stored as deactivated |
 | an active limit whose end can't be read | accepted and in force without an expiry, until the box changes it or its heartbeat stops |
 | an active limit with a start time | accepted and in force at once; the start is not looked at |
+| failsafe values from a device that does not set the limits, see [below](#whose-failsafe-values-count) | refused |
+| a write of failsafe values in a form the bridge does not follow, see [below](#the-form-of-a-write-of-failsafe-values) | refused with error 7 |
 | failsafe values without a heartbeat, or while the use case is not in `limited` or `unlimited_controlled` | refused |
 | a failsafe limit below 0, or a failsafe value that can't be read | refused |
 | a failsafe duration minimum outside 2 h … 24 h | refused; above 24 h the bridge sets its own value to 24 h, except for a duration too long to be read (over 292 years): that is refused only |
@@ -74,8 +76,9 @@ A refused write never changes the stored limit. A write that carries both limits
 gets one answer: if one of them is refused, the other one is refused with it and
 does not count as a received limit.
 
-Before it refuses a write for a missing heartbeat or a missing limit, the bridge
-waits up to 200 ms for one: the library reports every message on a goroutine of
+Before it refuses a write for a missing heartbeat, a missing limit or, for
+failsafe values, a missing binding to the limits, the bridge waits up to 200 ms
+for one: the library reports every message on a goroutine of
 its own, so a write can overtake the heartbeat the box sent before it.
 
 ## The form of a limit write
@@ -108,6 +111,20 @@ ended, the bridge denies the write, with error 7 if the library has not answered
 yet, and logs `nack` (`not stored`). Only when the bridge did not get the raw
 message in time is `ack` logged without this check.
 
+## The form of a write of failsafe values
+
+Every entry carries a `keyId` of its own. A selector, if there is one, names the
+same key, and the entry is then the only one. Refused are a value given twice, a
+selector that is empty or names another key than the entry, an entry without
+`keyId`, a write without entries, and every delete filter: a written value
+replaces the stored one without it.
+
+In a partial write without a selector, a number without a scale has the scale of
+the stored value; the limitation log states the value that results.
+
+The box gets one answer, error 7. It is logged as `config_nack` for the use cases
+the write names, for both when it names none.
+
 ## Whose heartbeat counts
 
 Only that of the box that holds the binding to the limits, also after it has
@@ -124,6 +141,23 @@ then run out before the next one of the new box, up to 60 s later. If the new
 box has written a limit in the meantime, it holds an acknowledgement for it, but
 the bridge goes to `failsafe` and follows the box only when it writes again after
 a heartbeat; without that write T5 applies.
+
+## Whose failsafe values count
+
+Those of the box whose heartbeat counts: the one that holds the binding to the
+limits, or, while no device holds it, the one that held it last. Limits and
+failsafe values are two features with a binding each, so another trusted device
+can hold the binding to the failsafe values (LPC IG V1.1.0 §3.5 describes the
+case). Its writes are refused, logged with its SKI, and change nothing. While it
+stays connected with that binding, the box itself can't write failsafe values,
+as the library gives one binding per feature.
+
+The order in which a box sets its bindings up does not matter, nor does a write
+before the binding to the limits is back after a reconnect. A box that takes the
+place of another one has to be bound to the limits before its failsafe values
+count. The limits of consumption and feed-in are one feature, so one box holds
+both. Before the first binding since the start of the process no failsafe value
+is taken from any device, because no limit has been received.
 
 ## The period of a limit
 
