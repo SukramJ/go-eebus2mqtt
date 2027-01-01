@@ -155,12 +155,13 @@ func (c RenderContext) ObjectID(_ *hamodel.Device, e hamodel.Entity) string {
 // level as `<name>/connected` available at 2 (go-hamqtt v0.45.0:
 // discovery/context.go:213-215, :284, :290-291); here 1 is enough, because
 // `connected` is 1 whenever no box is linked — exactly when the failsafe state
-// must be readable (ConnectedBroker, discovery/context.go:392-415). Every
+// must be readable (ConnectedBroker, discovery/context.go:392-415). The device
+// level is `<name>/status/<ski>/online`, by the SKI of the entity's topics. Every
 // other level is left as the library renders it, so an entity that names one
 // is caught by CheckBundleAvailability instead of being dropped here (override
 // pattern: go-unifi2mqtt internal/hass/hamqtt.go).
 func (c RenderContext) Availability(dev *hamodel.Device, e hamodel.Entity) []discovery.AvailabilityEntry {
-	out := c.StdContext.Availability(dev, e)
+	out := c.AvailabilityFrom(dev, e, discovery.BindingSlot)
 	bridge := c.Layout.Bridge()
 	// The grid values follow the box: they keep the library's level 2.
 	if strings.HasPrefix(e.Key(), EntityKey(GroupGrid, "")) {
@@ -187,11 +188,12 @@ func newRenderContext(root, lang, ski, slug string) RenderContext {
 	}
 }
 
-// PublishesAvailabilityTopic is the one availability topic this daemon
-// writes, `<name>/connected`, for discovery.CheckBundleAvailability.
-func PublishesAvailabilityTopic(root string) func(string) bool {
-	connected := ConnectedTopic(root)
-	return func(t string) bool { return t == connected }
+// PublishesAvailabilityTopic knows the availability topics this daemon writes
+// for the device ski, `<name>/connected` and its `online` item, for
+// discovery.CheckBundleAvailability.
+func PublishesAvailabilityTopic(root, ski string) func(string) bool {
+	connected, online := ConnectedTopic(root), OnlineTopic(root, ski)
+	return func(t string) bool { return t == connected || t == online }
 }
 
 // Origin is the `origin` block; sw is this bridge's build version.
@@ -255,7 +257,7 @@ func render(root string, ctx RenderContext, dev *hamodel.Device, entities []hamo
 	if err != nil {
 		return nil, err
 	}
-	if err := discovery.CheckBundleAvailability(b, PublishesAvailabilityTopic(root)); err != nil {
+	if err := discovery.CheckBundleAvailability(b, PublishesAvailabilityTopic(root, ctx.SKI)); err != nil {
 		return nil, fmt.Errorf("hass: %w", err)
 	}
 	return b, nil
@@ -329,7 +331,7 @@ func entityFor(ski string, s *spec) *Entity {
 		StateClass:   s.state,
 		Unit:         s.unit,
 		Category:     s.category,
-		Availability: hamodel.BridgeOnly(),
+		Availability: hamodel.Availability{}, // the bridge and the device's `online`
 	}
 	if s.template != "" {
 		desc.ValueTemplate = s.template

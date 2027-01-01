@@ -18,7 +18,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -192,12 +191,24 @@ type Coordinator struct {
 	discWake      chan struct{}
 	bridgeBundle  *discovery.Bundle
 	box           *boxDocument
+	// retracting is the boxes that are gone and the broker may still have,
+	// each with its document's topic.
+	retracting map[string]string
 
 	// wake is the coalesced change signal (capacity 1).
 	wake chan struct{}
 
+	// The broker connection (link.go).
+	link link
+
+	// foreign is the SKIs the broker holds as online and the bridge neither
+	// has nor trusts (foreign.go).
+	foreignMu sync.Mutex
+	foreign   map[string]bool
+
 	// pubMu serialises snapshots, so two of them cannot interleave their
-	// writes of one topic, and orders the graceful stop after the last one.
+	// writes of one topic, and orders the graceful stop after the last one
+	// and after the last PublishOnline.
 	pubMu   sync.Mutex
 	stopped bool
 	grid    gridState // under pubMu
@@ -233,6 +244,8 @@ func New(d Deps) *Coordinator {
 
 		hassStatus: rt.BirthTopic(),
 		discWake:   make(chan struct{}, 1),
+		retracting: map[string]string{},
+		foreign:    map[string]bool{},
 	}
 	c.haRuntime.Store(rt)
 	// The router subscribes and dispatches, never publishes.
@@ -247,15 +260,17 @@ func New(d Deps) *Coordinator {
 	return c
 }
 
-// Run executes the daemon loop until ctx is cancelled: it routes the commands,
-// publishes the first snapshot — before any box is linked, so evcc finds its
-// topics on its first read — and then runs the Source and republishes on every
-// change signal.
+// Run executes the daemon loop until ctx is cancelled: it takes what the Source
+// reports, publishes the first snapshot — before any box is linked, so evcc
+// finds its topics on its first read — and then runs the Source and
+// republishes on every change signal. None of it waits for the broker: without
+// one the answers to the box still go into the limitation log, and a filter
+// the broker refuses is subscribed again beside the rest.
 func (c *Coordinator) Run(ctx context.Context) error {
 	c.log.Info("coordinator.starting",
 		slog.String("ski", c.own),
 		slog.Bool("hass", c.deps.Cfg.HASSEnable))
-	if err := c.installInbound(ctx); err != nil {
+	if err := c.routeCommands(); err != nil {
 		return err
 	}
 	if err := c.checkCommandDisjoint(); err != nil {
@@ -275,6 +290,9 @@ func (c *Coordinator) Run(ctx context.Context) error {
 	g, runCtx := errgroup.WithContext(ctx)
 	g.Go(func() error { return c.deps.Source.Run(runCtx) })
 	g.Go(func() error { return c.loop(runCtx) })
+	for _, in := range c.inbound() {
+		g.Go(func() error { c.subscribe(runCtx, in); return nil })
+	}
 	if c.deps.Cfg.HASSEnable {
 		g.Go(func() error { return c.discoveryLoop(runCtx) })
 	}
@@ -315,21 +333,9 @@ func (c *Coordinator) loop(ctx context.Context) error {
 	}
 }
 
-// installInbound subscribes the Home Assistant birth topic and routes
-// `<name>/set/+/+/+` and the maintenance commands through the library's
-// command router.
-func (c *Coordinator) installInbound(ctx context.Context) error {
-	if c.deps.Cfg.HASSEnable {
-		if err := c.retryWithBackoff(ctx, "coordinator.subscribe_retry", func(ctx context.Context) error {
-			_, err := c.deps.MQTT.Subscribe(ctx, c.hassStatus, mqtt.QoS1, c.onBirth)
-			return err
-		}, slog.String("filter", c.hassStatus)); err != nil {
-			return fmt.Errorf("coordinator: subscribe %s: %w", c.hassStatus, err)
-		}
-	}
-	if err := c.subscribeGridMeter(ctx); err != nil {
-		return err
-	}
+// routeCommands routes `<name>/set/+/+/+` and the maintenance commands through
+// the library's command router.
+func (c *Coordinator) routeCommands() error {
 	filter := hass.CommandFilter(c.root)
 	if err := c.commands.HandleSet(filter, c.onSet); err != nil {
 		return fmt.Errorf("coordinator: route %s: %w", filter, err)
@@ -339,11 +345,30 @@ func (c *Coordinator) installInbound(ctx context.Context) error {
 			return fmt.Errorf("coordinator: route maintenance: %w", err)
 		}
 	}
-	if err := c.retryWithBackoff(ctx, "coordinator.subscribe_retry", c.commands.Start,
-		slog.String("filter", filter)); err != nil {
-		return fmt.Errorf("coordinator: subscribe %s: %w", filter, err)
-	}
 	return nil
+}
+
+// inbound is everything the daemon subscribes.
+func (c *Coordinator) inbound() []subscription {
+	direct := func(filter string, h mqtt.MessageHandler) subscription {
+		return subscription{filter, func(ctx context.Context) error {
+			_, err := c.deps.MQTT.Subscribe(ctx, filter, mqtt.QoS1, h)
+			return err
+		}}
+	}
+	out := []subscription{{hass.CommandFilter(c.root), c.commands.Start}}
+	if c.deps.Cfg.HASSEnable {
+		out = append(out, direct(c.hassStatus, c.onBirth))
+	}
+	if c.deps.Cfg.GridServing() {
+		for _, in := range gridInputs(c.deps.Cfg) {
+			out = append(out, direct(in.topic, c.gridMeterHandler(in)))
+		}
+	}
+	if c.deps.TrustedBoxes != nil {
+		out = append(out, direct(hass.OnlineFilter(c.root), c.onOnline))
+	}
+	return out
 }
 
 // checkCommandDisjoint refuses a boot in which anything this daemon
@@ -356,45 +381,21 @@ func (c *Coordinator) checkCommandDisjoint() error {
 	return nil
 }
 
-// startupBackoff / startupMaxBackoff bound retryWithBackoff. Vars so
-// tests can shorten them.
-var (
-	startupBackoff    = time.Second
-	startupMaxBackoff = 30 * time.Second
-)
-
-// retryWithBackoff runs fn until it succeeds or ctx is cancelled.
-func (c *Coordinator) retryWithBackoff(ctx context.Context, event string, fn func(context.Context) error, attrs ...slog.Attr) error {
-	backoff := startupBackoff
-	for {
-		err := fn(ctx)
-		if err == nil {
-			return nil
-		}
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		c.log.LogAttrs(ctx, slog.LevelWarn, event, slices.Concat(attrs, []slog.Attr{
-			slog.String("err", err.Error()),
-			slog.Duration("retry_in", backoff),
-		})...)
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(backoff):
-		}
-		backoff = min(2*backoff, startupMaxBackoff)
-	}
-}
-
 // ha returns the Home Assistant plane of the current broker connection.
 func (c *Coordinator) ha() *publisher.Runtime { return c.haRuntime.Load() }
 
 // PublishOnline (re)announces this daemon on a broker connection. Wired to the
 // main connection's OnConnect hook: a fresh Home Assistant plane and the
 // discovery documents re-sent, `<name>/connected` at 2 (box connected) or 1,
-// `<name>/info`, every cached status object re-sent, then a snapshot.
+// `<name>/info`, every cached status object re-sent, then a snapshot. After
+// PublishOffline it does nothing.
 func (c *Coordinator) PublishOnline(ctx context.Context) {
+	c.link.set(true)
+	c.pubMu.Lock()
+	defer c.pubMu.Unlock()
+	if c.stopped {
+		return
+	}
 	fresh := c.deps.NewHARuntime()
 	if fresh != nil {
 		if old := c.haRuntime.Swap(fresh); old != nil {
@@ -436,8 +437,9 @@ func (c *Coordinator) Republish(ctx context.Context) {
 // PublishOffline is the clean stop: the evcc failsafe row first — a clean
 // DISCONNECT suppresses every Will, so evcc would otherwise keep the last
 // values ("graceful stop") — then `<name>/connected` 0. No snapshot runs after
-// it.
-func (c *Coordinator) PublishOffline(ctx context.Context) {
+// it. An error means that evcc's row did not go out: then the guards must not
+// disconnect cleanly, their Wills are what is left to say it.
+func (c *Coordinator) PublishOffline(ctx context.Context) error {
 	c.pubMu.Lock()
 	defer c.pubMu.Unlock()
 	c.stopped = true
@@ -445,19 +447,24 @@ func (c *Coordinator) PublishOffline(ctx context.Context) {
 	lpp := c.deps.Source.Status(cs.LPP)
 	now := c.deps.Now()
 	row := c.failsafeRow(lpc, lpp)
+	var errs []error
+	if !c.link.up() {
+		errs = append(errs, mqtt.ErrNotConnected)
+	}
 	for _, k := range hemsOrder(row) {
-		c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupEVCCHEMS, k), row[k])
+		errs = append(errs, c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupEVCCHEMS, k), row[k]))
 	}
 	c.gridOffline(ctx)
 	if err := c.ha().AnnounceOffline(ctx); err != nil {
-		c.log.Warn("coordinator.offline_failed", slog.String("err", err.Error()))
+		c.log.Log(ctx, c.sendLevel(), "coordinator.offline_failed", slog.String("err", err.Error()))
 	}
+	return errors.Join(errs...)
 }
 
 // onVerdict records every answer to a write of the box: in the limitation
 // log and in the daemon's log.
 func (c *Coordinator) onVerdict(v eebus.VerdictRecord) {
-	r := verdictRecord(v)
+	r := verdictRecord(v, c.link.up())
 	if c.deps.LimitLog != nil {
 		c.deps.LimitLog.Append(r)
 	}

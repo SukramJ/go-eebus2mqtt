@@ -18,8 +18,9 @@ The profile is always on: its topics exist from the bridge's first start.
 ```
 
 `<name>` is `MQTT_TOPIC` (`eebus`), `<own SKI>` the bridge's own SKI — it
-exists from the first start, before any control box is paired, and never
-changes. evcc reads every value with `jq: .val`.
+exists from the first start, before any control box is paired, and changes
+only when you import another certificate or delete the bridge's identity. evcc
+reads every value with `jq: .val`.
 
 | Key | Unit | Meaning |
 | --- | --- | --- |
@@ -122,6 +123,15 @@ hems:
   that publishes nothing and holds a retained Last Will with the failsafe
   value. When the bridge is killed or its host goes down, the broker
   writes the failsafe values and evcc limits.
+
+**After the import of another certificate** the bridge has a new SKI, and every
+topic a new path. evcc would go on reading the old one, which no longer changes:
+put the new SKI into every `topic` of evcc.yaml. The bridge sets
+`<name>/status/<old SKI>/online` to `false`, so the old device turns unavailable
+in Home Assistant; you can delete it there. That works for an SKI with which
+this version, or a later one, has run. The old topics themselves stay on the
+broker. The same goes for a changed `MQTT_TOPIC`, where nothing turns
+unavailable but what reads `<old name>/connected`.
 
 What this does not cover: a broker that is down or loses its retained
 store leaves evcc with its last values; the Last Will arrives only after

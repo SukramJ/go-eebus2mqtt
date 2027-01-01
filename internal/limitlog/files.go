@@ -240,6 +240,9 @@ func jumped(months []string) bool {
 	return err1 == nil && err2 == nil && last.Sub(before) > clockJump
 }
 
+// firstMonth is the month of the first release. No row is older.
+var firstMonth = time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC)
+
 // prune deletes the files whose month ended longer ago than the retention.
 func (w *writer) prune(now time.Time) {
 	w.lastPrune = now
@@ -254,6 +257,9 @@ func (w *writer) prune(now time.Time) {
 		start, err := time.Parse(monthLayout, m)
 		if err != nil || now.Sub(start.AddDate(0, 1, 0)) <= w.retention {
 			continue
+		}
+		if start.Before(firstMonth) {
+			continue // written before the clock was set: the rows' age is unknown
 		}
 		path := w.l.monthPath(m)
 		if w.path == path {

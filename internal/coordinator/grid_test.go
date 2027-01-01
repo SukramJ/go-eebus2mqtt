@@ -194,7 +194,7 @@ func TestGridOffline(t *testing.T) {
 		t.Fatalf("evcc power before the stop = %v, want 4200", v)
 	}
 
-	f.c.PublishOffline(ctx)
+	_ = f.c.PublishOffline(ctx)
 	f.c.publishAll(ctx) // must not publish after the stop
 	for _, k := range []string{"power", "energy"} {
 		if v, ok := f.broker.val(f.evccGrid(k)); !ok || v != evcc.NotAvailable {

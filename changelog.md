@@ -1,10 +1,48 @@
 # Unreleased
 
+## Changed
+
+- **Without the MQTT broker the web page and the control box work.** The page
+  starts first and says that the broker is missing; the answers to the box are
+  written to the limitation log. `/api/health` stays at `200`.
+- **Limitation log:** the new basis `mqtt_unreachable` marks a limit accepted
+  while the broker was not connected.
+- Another program on the web page's port no longer ends the bridge. It logs the
+  error and tries again.
+- **A missing `trust.json` stops the start**, instead of silently forgetting every
+  control box, once this version has run. The message says how to restore it or to
+  pair again.
+- **Home Assistant:** every device has a new item `online`. After the import of
+  another certificate the old device turns unavailable. Entity ids and history
+  stay. evcc needs the new topics then (`docs/evcc.md`).
+
 ## Fixed
 
+- A stop while the broker is not reachable, or one cut short, no longer leaves
+  evcc with the last limit: the broker publishes the failsafe values.
+- One subscription the broker refuses no longer keeps every value back. It is
+  made again.
+- Values of a removed box, or of a grid meter value that ended, are cleared as soon
+  as the broker takes it.
+- A control box that pairs while the disk is full is stored as soon as there is
+  room, and the page says that it is not stored yet.
+- The import of a certificate that fails half-way leaves the old one in place. One
+  cut off by a power cut is undone or finished at the next start.
+- A lost or empty `ship-id` comes back from `identity.json`.
+- A first start cut off by a full disk no longer stops the next one.
+- A confirmed pairing is on the disk before the page confirms it, so a power cut
+  right after it does not undo it.
+- Files of the limitation log written before the clock was set are not deleted.
 - **The add-on waits for Home Assistant's MQTT service** when `mqtt_server` is
   empty and the service is not there yet, as after a power cut. It used to go on
   with `core-mosquitto` and no login until somebody restarted it.
+
+## Added
+
+- The page and the log warn in the last 90 days of the certificate.
+- The log names settings the bridge does not know, and says when the control box
+  has written no failsafe values.
+- `README.md`: backup, update and way back.
 
 # Version 0.1.10 (2026-12-31)
 

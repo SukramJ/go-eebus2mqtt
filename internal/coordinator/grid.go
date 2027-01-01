@@ -37,8 +37,8 @@ type gridState struct {
 // box prefix).
 func (c *Coordinator) publishGrid(ctx context.Context, now time.Time, box eebus.BoxState, g eebus.Grid) {
 	st := &c.grid
-	if st.ski != "" && st.ski != box.SKI {
-		c.evictGrid(ctx)
+	if st.ski != "" && st.ski != box.SKI && !c.evictGrid(ctx) {
+		return // the old box's values first; tried again with the next snapshot
 	}
 	if box.SKI == "" {
 		return
@@ -55,17 +55,15 @@ func (c *Coordinator) publishGrid(ctx context.Context, now time.Time, box eebus.
 		switch {
 		case v.Valid:
 			valid[k] = v.Value
-			c.status(ctx, now, topic, v.Value)
+			_ = c.status(ctx, now, topic, v.Value)
 			st.raw[k] = true
-		case st.raw[k]:
-			c.evict(ctx, topic)
+		case st.raw[k] && c.evict(ctx, topic):
 			delete(st.raw, k)
 		}
 	}
 	// keys gone from the snapshot: disconnect, or no longer offered
 	for _, k := range slices.Sorted(mapsKeys(st.raw)) {
-		if _, ok := g[k]; !ok {
-			c.evict(ctx, hass.StateTopic(c.root, box.SKI, hass.GroupGrid, k))
+		if _, ok := g[k]; !ok && c.evict(ctx, hass.StateTopic(c.root, box.SKI, hass.GroupGrid, k)) {
 			delete(st.raw, k)
 		}
 	}
@@ -74,7 +72,7 @@ func (c *Coordinator) publishGrid(ctx context.Context, now time.Time, box eebus.
 	for _, k := range evcc.GridKeys() {
 		topic := hass.StateTopic(c.root, c.own, hass.GroupEVCCGrid, k)
 		if v, ok := derived[k]; ok {
-			c.status(ctx, now, topic, v)
+			_ = c.status(ctx, now, topic, v)
 			st.evcc[k] = true
 			continue
 		}
@@ -107,29 +105,39 @@ func (c *Coordinator) gridOffline(ctx context.Context) {
 	}
 }
 
-// evictGrid clears every grid topic of the current box and the evcc keys.
-func (c *Coordinator) evictGrid(ctx context.Context) {
+// evictGrid clears every grid topic of the current box and the evcc keys, and
+// reports whether all are cleared; the rest stays in the state.
+func (c *Coordinator) evictGrid(ctx context.Context) bool {
 	st := &c.grid
 	for _, k := range slices.Sorted(mapsKeys(st.raw)) {
-		c.evict(ctx, hass.StateTopic(c.root, st.ski, hass.GroupGrid, k))
-	}
-	for _, k := range evcc.GridKeys() {
-		if st.evcc[k] {
-			c.evict(ctx, hass.StateTopic(c.root, c.own, hass.GroupEVCCGrid, k))
+		if c.evict(ctx, hass.StateTopic(c.root, st.ski, hass.GroupGrid, k)) {
+			delete(st.raw, k)
 		}
 	}
+	for _, k := range evcc.GridKeys() {
+		if st.evcc[k] && c.evict(ctx, hass.StateTopic(c.root, c.own, hass.GroupEVCCGrid, k)) {
+			delete(st.evcc, k)
+		}
+	}
+	if len(st.raw)+len(st.evcc) > 0 {
+		return false
+	}
 	*st = gridState{}
+	return true
 }
 
-func (c *Coordinator) evict(ctx context.Context, topic string) {
-	if err := c.deps.StatePlane.Evict(ctx, topic); err != nil {
-		c.log.Warn("coordinator.state_evict", slog.String("topic", topic), slog.String("err", err.Error()))
+// evict clears one topic and reports whether the broker took it.
+func (c *Coordinator) evict(ctx context.Context, topic string) bool {
+	err := c.deps.StatePlane.Evict(ctx, topic)
+	if err != nil {
+		c.log.Log(ctx, c.sendLevel(), "coordinator.state_evict", slog.String("topic", topic), slog.String("err", err.Error()))
 	}
+	return err == nil
 }
 
 func (c *Coordinator) notAvailable(ctx context.Context, topic string) {
 	if _, err := c.deps.StatePlane.Publish(ctx, topic, []byte(evcc.NotAvailable)); err != nil {
-		c.log.Warn("coordinator.publish_failed", slog.String("topic", topic), slog.String("err", err.Error()))
+		c.log.Log(ctx, c.sendLevel(), "coordinator.publish_failed", slog.String("topic", topic), slog.String("err", err.Error()))
 	}
 }
 

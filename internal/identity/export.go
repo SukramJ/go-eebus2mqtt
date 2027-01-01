@@ -9,11 +9,15 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/SukramJ/go-eebus2mqtt/internal/atomicfile"
 	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
 )
 
@@ -90,7 +94,7 @@ func Inspect(certPEM, keyPEM []byte) (string, error) {
 
 // Import replaces the bridge's certificate and key: validated, the new
 // SKI typed as confirmation, the old files kept as 0600 backups, the marker
-// rewritten. The trust store is kept (the box's SKI does not change; what
+// rewritten. When it fails, the old files are in place again. The trust store is kept (the box's SKI does not change; what
 // changes is the SKI the box must trust). The running service still uses
 // the old certificate — the caller restarts.
 func Import(o ImportOptions) (string, error) {
@@ -101,32 +105,145 @@ func Import(o ImportOptions) (string, error) {
 	if !strings.EqualFold(strings.TrimSpace(o.ConfirmSKI), ski) {
 		return "", ErrConfirmation
 	}
+	// One at a time: two would mix their files.
+	importing.Lock()
+	defer importing.Unlock()
 	now := time.Now
 	if o.Now != nil {
 		now = o.Now
 	}
-	suffix := ".bak-" + now().UTC().Format("20060102T150405Z")
+	// The marker names both SKIs while the files are replaced, so the next
+	// start can tell an import that was cut off from a lost identity.
+	old, err := readMarker(o.DataDir)
+	if err != nil {
+		return "", err
+	}
+	if old == nil {
+		old = &marker{Created: now().UTC()}
+	}
+	suffix := backupSuffix + now().UTC().Format("20060102T150405Z")
+	// A copy of this very second is of the identity before the last import.
+	if there, err := exists(o.KeyPath + suffix); err != nil {
+		return "", err
+	} else if there {
+		return "", errors.New("identity: import: another import has just been made")
+	}
+	var kept []string // the files with a copy
 	for _, p := range []string{o.KeyPath, o.CertPath} {
 		b, err := os.ReadFile(p) // #nosec G304 -- the configured CERT_FILE / KEY_FILE
-		switch {
-		case errors.Is(err, os.ErrNotExist):
+		if errors.Is(err, os.ErrNotExist) {
 			continue
-		case err != nil:
+		}
+		if err == nil {
+			err = atomicfile.Write(p+suffix, b, 0o600)
+		}
+		if err != nil {
+			dropCopies(kept, suffix)
 			return "", fmt.Errorf("identity: import: back up %s: %w", p, err)
 		}
-		if err := WriteFileAtomic(p+suffix, b, 0o600); err != nil {
-			return "", fmt.Errorf("identity: import: back up %s: %w", p, err)
+		kept = append(kept, p)
+	}
+	if old.SKI == "" && len(kept) == 2 {
+		old.SKI = pairSKI(o.CertPath, o.KeyPath)
+	}
+	during, after := *old, *old
+	during.Importing = ski
+	after.SKI, after.Importing = ski, ""
+	if old.SKI != "" {
+		if err := writeMarker(o.DataDir, during); err != nil {
+			dropCopies(kept, suffix)
+			return "", fmt.Errorf("identity: import: %w", err)
 		}
 	}
 	// Key first, as create does.
-	if err := WriteFileAtomic(o.KeyPath, o.KeyPEM, 0o600); err != nil {
-		return "", fmt.Errorf("identity: import: %w", err)
+	err = atomicfile.Write(o.KeyPath, o.KeyPEM, 0o600)
+	if err == nil {
+		err = atomicfile.Write(o.CertPath, o.CertPEM, 0o644)
 	}
-	if err := WriteFileAtomic(o.CertPath, o.CertPEM, 0o644); err != nil {
-		return "", fmt.Errorf("identity: import: %w", err)
+	if err == nil {
+		err = replaceMarker(o.DataDir, after)
 	}
-	if err := writeMarker(o.DataDir, ski); err != nil {
-		return "", err
+	if err == nil {
+		return ski, nil
 	}
-	return ski, nil
+	err = fmt.Errorf("identity: import: %w", err)
+	// The running service goes on with the old certificate, and so must the
+	// next start. A rename needs no room on a full disk. The key goes last:
+	// by its copy the next start finds what is not back yet.
+	for _, p := range slices.Backward(kept) {
+		if merr := atomicfile.Move(p+suffix, p); merr != nil {
+			err = errors.Join(err, fmt.Errorf("the old file stays at %s: %w", p+suffix, merr))
+		}
+	}
+	if old.SKI != "" {
+		// Importing may stay: with the old files it means nothing.
+		_ = writeMarker(o.DataDir, *old)
+	}
+	return "", err
+}
+
+var importing sync.Mutex
+
+// pairSKI is the SKI of the certificate in place, "" when it and the key are
+// no pair.
+func pairSKI(certPath, keyPath string) string {
+	cert, err := os.ReadFile(certPath) // #nosec G304 -- the configured CERT_FILE
+	if err != nil {
+		return ""
+	}
+	key, err := os.ReadFile(keyPath) // #nosec G304 -- the configured KEY_FILE
+	if err != nil {
+		return ""
+	}
+	ski, err := Inspect(cert, key)
+	if err != nil {
+		return ""
+	}
+	return ski
+}
+
+// replaceMarker writes the marker of a finished import. A var so a test can
+// have it fail.
+var replaceMarker = writeMarker
+
+// backupSuffix is followed by the time of the import.
+const backupSuffix = ".bak-"
+
+func dropCopies(paths []string, suffix string) {
+	for _, p := range paths {
+		_ = os.Remove(p + suffix)
+	}
+}
+
+// undoImport puts back the newest certificate and key with this SKI that an
+// import has kept, and names the key's copy; "" when there are none. Only the
+// key is missing when the import was cut off before the certificate.
+func undoImport(certPath, keyPath, ski string) (string, error) {
+	copies, _ := filepath.Glob(keyPath + backupSuffix + "*")
+	slices.Sort(copies) // the time sorts as text
+	for _, keyCopy := range slices.Backward(copies) {
+		key, err := os.ReadFile(keyCopy) // #nosec G304 -- beside the configured KEY_FILE
+		if err != nil {
+			continue
+		}
+		for _, certFrom := range []string{certPath, certPath + strings.TrimPrefix(keyCopy, keyPath)} {
+			cert, err := os.ReadFile(certFrom) // #nosec G304 -- the configured CERT_FILE or its copy
+			if err != nil {
+				continue
+			}
+			if got, err := Inspect(cert, key); err != nil || !strings.EqualFold(got, ski) {
+				continue
+			}
+			if err := atomicfile.Write(keyPath, key, 0o600); err != nil {
+				return "", fmt.Errorf("the certificate and key from before an import are in %s, not put back: %w", keyCopy, err)
+			}
+			if certFrom != certPath {
+				if err := atomicfile.Write(certPath, cert, 0o644); err != nil {
+					return "", fmt.Errorf("the certificate and key from before an import are in %s, not put back: %w", keyCopy, err)
+				}
+			}
+			return keyCopy, nil
+		}
+	}
+	return "", nil
 }

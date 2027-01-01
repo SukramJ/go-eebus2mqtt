@@ -23,7 +23,7 @@ func TestRunVersionPrintsBanner(t *testing.T) {
 	t.Parallel()
 
 	var stdout, stderr bytes.Buffer
-	if err := run([]string{"--version"}, &stdout, &stderr); err != nil {
+	if err := run(t.Context(), []string{"--version"}, &stdout, &stderr); err != nil {
 		t.Fatalf("run --version: %v", err)
 	}
 	if got, want := strings.TrimSpace(stdout.String()), version.String(); got != want {
@@ -47,7 +47,7 @@ func TestRunWithLostIdentityStopsBeforeTheBroker(t *testing.T) {
 		t.Fatal(err)
 	}
 	var stdout, stderr bytes.Buffer
-	err := run([]string{"--config", path}, &stdout, &stderr)
+	err := run(t.Context(), []string{"--config", path}, &stdout, &stderr)
 	if !errors.Is(err, identity.ErrIdentityLost) {
 		t.Fatalf("run = %v, want identity.ErrIdentityLost", err)
 	}
@@ -83,7 +83,7 @@ func TestFailedStartReport(t *testing.T) {
 	if err := os.WriteFile(path, []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := run([]string{"--config", path}, io.Discard, io.Discard); err == nil {
+	if err := run(t.Context(), []string{"--config", path}, io.Discard, io.Discard); err == nil {
 		t.Fatal("the start did not fail")
 	}
 	reports, err := diagreport.Open(diagreport.Options{Dir: filepath.Join(dir, diag.ReportDir)})
@@ -117,7 +117,7 @@ func TestRunRejectsUnknownFlag(t *testing.T) {
 	t.Parallel()
 
 	var stdout, stderr bytes.Buffer
-	if err := run([]string{"--nope"}, &stdout, &stderr); err == nil {
+	if err := run(t.Context(), []string{"--nope"}, &stdout, &stderr); err == nil {
 		t.Fatal("run --nope: want an error")
 	}
 }

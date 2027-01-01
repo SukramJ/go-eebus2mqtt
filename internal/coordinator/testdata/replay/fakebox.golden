@@ -25,10 +25,12 @@ eebus/status/<own>/lpp/limit_active q0 r=true {"val":false,"lc":1797847200000}
 eebus/status/<own>/lpp/limit_until q0 r=true {"val":"","lc":1797847200000}
 eebus/status/<own>/lpp/nominal_max q0 r=true {"val":10000,"lc":1797847200000}
 eebus/status/<own>/lpp/state q0 r=true {"val":"init","lc":1797847200000}
+eebus/status/<own>/online q0 r=true {"val":true,"lc":1797847200000}
 == line 15
 eebus/connected q0 r=true 2
 eebus/status/<own>/cs/paired q0 r=true {"val":true,"lc":1797847200000}
 eebus/status/e247f038ffce8aef8910e05848e596691c539d35/device/connected q0 r=true {"val":true,"lc":1797847200000}
+eebus/status/e247f038ffce8aef8910e05848e596691c539d35/online q0 r=true {"val":true,"lc":1797847200000}
 == line 39
 eebus/status/e247f038ffce8aef8910e05848e596691c539d35/device/brand q0 r=true {"val":"Demo","lc":1797847210000}
 eebus/status/e247f038ffce8aef8910e05848e596691c539d35/device/model q0 r=true {"val":"ControlBox","lc":1797847210000}

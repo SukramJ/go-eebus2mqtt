@@ -5,6 +5,11 @@ package hass
 
 // Item keys of the status topics. The evcc keys live in internal/evcc.
 
+// KeyOnline is the one key directly under a SKI, the bridge's own and the
+// box's: the bridge publishes this device (coordinator/foreign.go). Whether
+// the box is connected is [KeyConnected].
+const KeyOnline = "online" // bool
+
 // Keys under [GroupCS] of the bridge's own SKI.
 const (
 	KeyPaired                  = "paired"                    // bool, at least one trusted identity

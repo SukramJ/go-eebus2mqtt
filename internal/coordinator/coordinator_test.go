@@ -193,7 +193,9 @@ func TestPublishOfflineWritesTheFailsafeRow(t *testing.T) {
 		t.Fatalf("unlimited maxconsumptionpower = %v, want 0", v)
 	}
 	f.broker.take()
-	f.c.PublishOffline(ctx)
+	if err := f.c.PublishOffline(ctx); err == nil {
+		t.Error("without a connection the row counts as sent")
+	}
 	f.c.publishAll(ctx) // must not overwrite the row any more
 	log := f.broker.take()
 	topics := make([]string, 0, len(log))

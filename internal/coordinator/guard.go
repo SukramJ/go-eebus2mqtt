@@ -50,6 +50,9 @@ type GuardConfig struct {
 // it with `jq: .val`. ts and lc are the instant the Will was built — the
 // broker publishes the bytes as given, so they cannot be the instant it
 // fires.
+//
+// The guards outlive the run: on a stop they hold their Wills until evcc's row
+// is out, and only Stop ends them.
 type Guards struct {
 	cfg GuardConfig
 	ctx context.Context
@@ -61,7 +64,7 @@ type Guards struct {
 }
 
 // NewGuards returns an empty set; Hold starts the connections. ctx bounds
-// their life.
+// their life; one that ends with the run would withdraw the Wills too early.
 func NewGuards(ctx context.Context, cfg GuardConfig) *Guards {
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
@@ -175,6 +178,7 @@ func (g *Guards) run(ctx context.Context, s *guardSlot) {
 		// the new connection would publish it.
 		stop()
 		backoff := g.cfg.Backoff
+		level := slog.LevelWarn
 		for lc == nil {
 			next, err := g.connect(ctx, s.topic, val)
 			if err == nil {
@@ -184,7 +188,8 @@ func (g *Guards) run(ctx context.Context, s *guardSlot) {
 			if ctx.Err() != nil {
 				return
 			}
-			g.cfg.Logger.Warn("coordinator.guard_connect_retry", slog.String("topic", s.topic), slog.String("err", err.Error()))
+			g.cfg.Logger.Log(ctx, level, "coordinator.guard_connect_retry", slog.String("topic", s.topic), slog.String("err", err.Error()))
+			level = slog.LevelDebug // the main connection goes on reporting a missing broker
 			select {
 			case <-ctx.Done():
 				return

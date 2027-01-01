@@ -38,9 +38,14 @@ const (
 	KindGap         = "gap" // rows that could not be written
 )
 
-// BasisMQTT is the basis of a limit the bridge accepted because it is
-// published on MQTT.
-const BasisMQTT = "mqtt"
+// The basis of a limit the bridge accepted.
+const (
+	// BasisMQTT: it is published on MQTT.
+	BasisMQTT = "mqtt"
+	// BasisNoBroker: it is in force here and is published as soon as the MQTT
+	// broker, which was not connected, is back.
+	BasisNoBroker = "mqtt_unreachable"
+)
 
 // ReasonUser is the reason of a row somebody at the page caused.
 const ReasonUser = "user"

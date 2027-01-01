@@ -23,6 +23,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -43,6 +49,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -61,6 +73,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -82,6 +100,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -103,6 +127,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -123,6 +153,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -148,6 +184,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -167,6 +209,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -192,6 +240,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -213,6 +267,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -233,6 +293,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -253,6 +319,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -271,6 +343,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -291,6 +369,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -310,6 +394,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -328,6 +418,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -348,6 +444,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -373,6 +475,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -392,6 +500,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -412,6 +526,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -432,6 +552,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -450,6 +576,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -470,6 +602,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -489,6 +627,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -507,6 +651,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -527,6 +677,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -572,6 +728,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -612,6 +774,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -632,6 +800,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -652,6 +826,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -672,6 +852,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -692,6 +878,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -712,6 +904,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -732,6 +930,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -752,6 +956,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -772,6 +982,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -791,6 +1007,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -811,6 +1033,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -831,6 +1059,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -851,6 +1085,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -871,6 +1111,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -891,6 +1137,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 2 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/fedcba9876543210fedcba9876543210fedcba98/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -931,6 +1183,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -951,6 +1209,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -969,6 +1233,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -990,6 +1260,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1011,6 +1287,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1031,6 +1313,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1056,6 +1344,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1075,6 +1369,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1100,6 +1400,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1121,6 +1427,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1141,6 +1453,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1165,6 +1483,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1185,6 +1509,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1205,6 +1535,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1223,6 +1559,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1243,6 +1585,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1262,6 +1610,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1280,6 +1634,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1300,6 +1660,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1325,6 +1691,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1344,6 +1716,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1364,6 +1742,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1384,6 +1768,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1402,6 +1792,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1422,6 +1818,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1441,6 +1843,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1459,6 +1867,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",
@@ -1479,6 +1893,12 @@
           "payload_not_available": "offline",
           "topic": "eebus/connected",
           "value_template": "{{ 'online' if value | int(0) \u003e= 1 else 'offline' }}"
+        },
+        {
+          "payload_available": "true",
+          "payload_not_available": "false",
+          "topic": "eebus/status/0123456789abcdef0123456789abcdef01234567/online",
+          "value_template": "{{ value_json.val | lower }}"
         }
       ],
       "availability_mode": "all",

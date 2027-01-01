@@ -27,6 +27,7 @@ import (
 
 	shipapi "github.com/enbility/ship-go/api"
 
+	"github.com/SukramJ/go-eebus2mqtt/internal/atomicfile"
 	"github.com/SukramJ/go-eebus2mqtt/internal/identity"
 )
 
@@ -72,9 +73,26 @@ type Store struct {
 	path string
 	mu   sync.Mutex
 	f    file
+	// unsaved is why the file does not hold the list yet, nil when it does.
+	unsaved error
 }
 
+// ErrStoreLost is returned when the trust store is missing although the
+// identity has had one.
+var ErrStoreLost = errors.New("trust: the list of trusted control boxes is missing")
+
 var _ shipapi.RingBufferPersistence = (*Store)(nil)
+
+// CheckPresent refuses a data directory whose trust store is gone: Open would
+// make an empty one in its place, and no box would be trusted any more.
+func CheckPresent(dataDir string) error {
+	path := filepath.Join(dataDir, identity.TrustStoreFile)
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		return nil // what Open cannot read it reports itself
+	}
+	return fmt.Errorf("%w: restore %s from a backup, or delete %s to pair every control box again "+
+		"(the certificate and the SKI stay)", ErrStoreLost, path, filepath.Join(dataDir, identity.MarkerFile))
+}
 
 // Open loads <dataDir>/trust.json or, when it does not exist, creates it
 // with a new secret. Call it only after identity.LoadOrCreate succeeded: a
@@ -178,6 +196,11 @@ func (s *Store) take(id shipapi.ServiceIdentity, shipID bool) []Entry {
 // empty on the pairing page replaces the old one. A failed save leaves the
 // store as it was.
 func (s *Store) Upsert(e Entry) error {
+	return s.upsert(e, false)
+}
+
+// upsert is Upsert; with keep a failed save keeps the change, see keepOr.
+func (s *Store) upsert(e Entry, keep bool) error {
 	if e.SKI == "" && e.ShipID == "" {
 		return errors.New("trust: identity without SKI and SHIP id")
 	}
@@ -195,12 +218,12 @@ func (s *Store) Upsert(e Entry) error {
 		}
 	}
 	s.f.Identities = append(s.f.Identities, e)
-	return s.saveOr(old)
+	return s.keepOr(old, keep)
 }
 
 // Learn completes the stored entry of box id with what its connection has
 // shown, and makes several entries of the box one. It adds no box. It reports
-// whether the store has changed.
+// whether the store has changed; a failed save keeps the change.
 func (s *Store) Learn(id shipapi.ServiceIdentity) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -221,12 +244,17 @@ func (s *Store) Learn(id shipapi.ServiceIdentity) (bool, error) {
 		return false, nil
 	}
 	s.f.Identities = append(s.f.Identities, e)
-	return true, s.saveOr(old)
+	return true, s.keepOr(old, true)
 }
 
 // Remove deletes every entry of box id and saves; it returns them, none when
 // the box is not stored.
 func (s *Store) Remove(id shipapi.ServiceIdentity) ([]Entry, error) {
+	return s.remove(id, false)
+}
+
+// remove is Remove; with keep a failed save keeps the change, see keepOr.
+func (s *Store) remove(id shipapi.ServiceIdentity, keep bool) ([]Entry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	old := slices.Clone(s.f.Identities)
@@ -235,19 +263,50 @@ func (s *Store) Remove(id shipapi.ServiceIdentity) ([]Entry, error) {
 		s.f.Identities = old
 		return nil, nil
 	}
-	if err := s.saveOr(old); err != nil {
+	if err := s.keepOr(old, keep); err != nil {
+		if keep {
+			return removed, err
+		}
 		return nil, err
 	}
 	return removed, nil
 }
 
-// saveOr saves, or puts the old identities back; callers hold mu.
-func (s *Store) saveOr(old []Entry) error {
-	if err := s.save(); err != nil {
+// keepOr saves. When that fails, a change the user asked for is undone, and
+// they get the error. One the library has made already is in force whatever
+// the disk does: it stays, and every later save holds it (Flush). Callers
+// hold mu.
+func (s *Store) keepOr(old []Entry, keep bool) error {
+	err := s.save()
+	switch {
+	case err == nil:
+	case keep:
+		s.unsaved = err
+	default:
 		s.f.Identities = old
-		return err
 	}
-	return nil
+	return err
+}
+
+// Flush saves what an earlier save could not, and returns why it still can't.
+func (s *Store) Flush() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.unsaved == nil {
+		return nil
+	}
+	if err := s.save(); err != nil {
+		s.unsaved = err
+	}
+	return s.unsaved
+}
+
+// Unsaved is why the file does not hold the trusted boxes as they are in
+// force, nil when it does.
+func (s *Store) Unsaved() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.unsaved
 }
 
 // LoadRingBuffer implements shipapi.RingBufferPersistence: no data is
@@ -278,8 +337,9 @@ func (s *Store) save() error {
 	if err != nil {
 		return fmt.Errorf("trust: encode: %w", err)
 	}
-	if err := identity.WriteFileAtomic(s.path, append(b, '\n'), 0o600); err != nil {
+	if err := atomicfile.Write(s.path, append(b, '\n'), 0o600); err != nil {
 		return fmt.Errorf("trust: save %s: %w", s.path, err)
 	}
+	s.unsaved = nil
 	return nil
 }

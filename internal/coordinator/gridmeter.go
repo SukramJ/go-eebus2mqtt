@@ -4,9 +4,7 @@
 package coordinator
 
 import (
-	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"math"
 	"sync"
@@ -60,24 +58,6 @@ func gridInputs(cfg *config.Config) []gridInput {
 	return out
 }
 
-// subscribeGridMeter subscribes the grid meter's topics, directly and not
-// through the command router: they are foreign status topics.
-func (c *Coordinator) subscribeGridMeter(ctx context.Context) error {
-	if !c.deps.Cfg.GridServing() {
-		return nil
-	}
-	for _, in := range gridInputs(c.deps.Cfg) {
-		h := c.gridMeterHandler(in)
-		if err := c.retryWithBackoff(ctx, "coordinator.subscribe_retry", func(ctx context.Context) error {
-			_, err := c.deps.MQTT.Subscribe(ctx, in.topic, mqtt.QoS1, h)
-			return err
-		}, slog.String("filter", in.topic)); err != nil {
-			return fmt.Errorf("coordinator: subscribe %s: %w", in.topic, err)
-		}
-	}
-	return nil
-}
-
 // maxWireValue is the largest magnitude every value below it can be stated
 // with on the wire: spine-go scales by up to 10^4 and converts to int64
 // (spine-go: model/commondatatypes_additions.go:357-383).
@@ -85,7 +65,8 @@ const maxWireValue = float64(1<<63) / 1e4
 
 var errNotStatable = errors.New("the value is too large to be stated to the control box")
 
-// gridMeterHandler reads one topic's messages. A payload that is no number
+// gridMeterHandler reads one topic's messages, subscribed directly and not
+// through the command router: they are foreign status topics. A payload that is no number
 // changes nothing and does not count as input; it is logged once per topic
 // until a good one arrives.
 func (c *Coordinator) gridMeterHandler(in gridInput) func(*mqtt.Message) {
