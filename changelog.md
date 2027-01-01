@@ -1,3 +1,11 @@
+# Unreleased
+
+## Fixed
+
+- **The add-on waits for Home Assistant's MQTT service** when `mqtt_server` is
+  empty and the service is not there yet, as after a power cut. It used to go on
+  with `core-mosquitto` and no login until somebody restarted it.
+
 # Version 0.1.10 (2026-12-31)
 
 ## Changed
