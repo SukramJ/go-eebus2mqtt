@@ -165,8 +165,8 @@ J delivery, L MQTT bridges. The numbers are those of go-keba2mqtt.
 
 | # | Slice (event, process) | Files | Catalogue topics | Last audit |
 | --- | --- | --- | --- | --- |
-| 1 | Upgrade, downgrade or restore, with the files, options and retained topics of the older version | `internal/identity/`, `internal/trust/`, `internal/failsafe/`, `internal/limitlog/`, `internal/config/`, `internal/hass/`, `script/`, `addon/`, `Dockerfile` | A, B, J, L | |
-| 2 | The broker or Home Assistant goes and comes back, at start or while running | `cmd/eebus2mqtt/main.go`, `internal/coordinator/` | E, I, L | |
-| 3 | The control box goes and comes back, at start or while running, with limits in between | `internal/eebus/`, `internal/cs/`, `internal/trust/`, the forks | E, H, I | |
-| 4 | The bridge starts, stops, crashes or cannot write | `cmd/eebus2mqtt/main.go`, `internal/identity/`, `internal/trust/`, `internal/failsafe/`, `internal/limitlog/`, `internal/trace/`, `internal/diag/` | C, D, I, J | |
-| 5 | Months of running, with many messages and callbacks that wait | `internal/eebus/`, `internal/coordinator/`, `internal/limitlog/`, `internal/web/`, the forks | F, G, H | |
+| 1 | Upgrade, downgrade or restore, with the files, options and retained topics of the older version | `internal/identity/`, `internal/trust/`, `internal/failsafe/`, `internal/limitlog/`, `internal/config/`, `internal/hass/`, `script/`, `addon/`, `Dockerfile` | A, B, J, L | 2027-01-01, b162d44 |
+| 2 | The broker or Home Assistant goes and comes back, at start or while running | `cmd/eebus2mqtt/main.go`, `internal/coordinator/` | E, I, L | 2027-01-01, b162d44 |
+| 3 | The control box goes and comes back, at start or while running, with limits in between | `internal/eebus/`, `internal/cs/`, `internal/trust/`, the forks | E, H, I | 2027-01-01, b162d44 |
+| 4 | The bridge starts, stops, crashes or cannot write | `cmd/eebus2mqtt/main.go`, `internal/identity/`, `internal/trust/`, `internal/failsafe/`, `internal/limitlog/`, `internal/trace/`, `internal/diag/` | C, D, I, J | 2027-01-01, b162d44 |
+| 5 | Months of running, with many messages and callbacks that wait | `internal/eebus/`, `internal/coordinator/`, `internal/limitlog/`, `internal/web/`, the forks | F, G, H | 2027-01-01, b162d44 |
