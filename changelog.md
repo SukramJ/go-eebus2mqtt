@@ -15,6 +15,8 @@
 - **Home Assistant:** every device has a new item `online`. After the import of
   another certificate the old device turns unavailable. Entity ids and history
   stay. evcc needs the new topics then (`docs/evcc.md`).
+- Library updates: go-bridgeui v0.13.0, go-hamqtt v0.47.0,
+  go-mqtt v1.10.1, go-ha-catalog v0.6.3.
 
 ## Fixed
 
