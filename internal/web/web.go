@@ -57,13 +57,24 @@ type Trust interface {
 	Trusted() []trust.Trusted
 	Paired() bool
 	OnChange(func())
+	// Unsaved is why the trusted boxes are not stored as they are in force.
+	Unsaved() (since time.Time, err error)
+}
+
+// Broker is the state of the MQTT connection; *coordinator.Coordinator
+// satisfies it.
+type Broker interface {
+	BrokerConnected() bool
+	OnBrokerChange(func())
 }
 
 // Deps are the collaborators of the web server.
 type Deps struct {
-	Cfg      *config.Config
-	Source   Source
-	Trust    Trust
+	Cfg    *config.Config
+	Source Source
+	Trust  Trust
+	// Broker is the MQTT connection; nil shows no state of it.
+	Broker   Broker
 	Identity *identity.Identity
 	// QRText is the SHIP QR text (eebus.Service.QRCodeText).
 	QRText func() (string, error)
@@ -144,9 +155,11 @@ func New(d Deps) *Server {
 	p := &pairing{d: &d, access: guard}
 	c := &commissioning{d: &d, access: guard}
 	return bridgeui.New(bridgeui.Options{
-		Bind:     d.Cfg.WebBind,
-		User:     d.Cfg.WebUser,
-		Password: d.Cfg.WebPassword,
+		Bind: d.Cfg.WebBind,
+		// A port in use costs the page, not the bridge.
+		RetryBind: true,
+		User:      d.Cfg.WebUser,
+		Password:  d.Cfg.WebPassword,
 		// Who may open the page (go-bridgeui README).
 		AllowedHosts:   d.Cfg.WebAllowedHosts,
 		TrustedProxies: d.Cfg.TrustedProxies(),

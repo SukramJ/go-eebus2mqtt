@@ -86,6 +86,7 @@ func newBoxBridge(t *testing.T, limits LimitLog, trc TraceSwitch) *boxBridge {
 		}),
 		broker: broker, cfg: cfg,
 	}
+	f.c.PublishOnline(t.Context())
 	f.run(t)
 	return &boxBridge{fixture: f, svc: svc, ctl: ctl, time: clk}
 }
@@ -307,14 +308,15 @@ func TestRecords(t *testing.T) {
 		name, want string
 		got        limitlog.Record
 	}{
-		{"ack", verdictRow("lpc", "ack", "-5", "true", "1m0s", "", "mqtt"), verdictRecord(verdict(cs.LPC, true, limit))},
-		{"nack", verdictRow("lpp", "nack", "6000", "false", "", "why", ""), verdictRecord(verdict(cs.LPP, false, noDuration))},
-		{"config ack LPC", verdictRow("lpc", "config_ack", "3000", "", "2h0m0s", "", ""), verdictRecord(verdict(cs.LPC, true, config))},
-		{"config ack LPP", verdictRow("lpp", "config_ack", "2000", "", "2h0m0s", "", ""), verdictRecord(verdict(cs.LPP, true, config))},
-		{"config reset LPC", row(at, "lpc", "config_reset", "3000", "", "2h0m0s", "limited", "limited", "4200", "", "user", ""), verdictRecord(reset(cs.LPC))},
-		{"config reset LPP", row(at, "lpp", "config_reset", "2000", "", "2h0m0s", "limited", "limited", "4200", "", "user", ""), verdictRecord(reset(cs.LPP))},
-		{"config nack LPC", verdictRow("lpc", "config_nack", "3000", "", "2h0m0s", "why", ""), verdictRecord(verdict(cs.LPC, false, config))},
-		{"config nack LPP, duration only", verdictRow("lpp", "config_nack", "", "", "2h0m0s", "why", ""), verdictRecord(verdict(cs.LPP, false, durationOnly))},
+		{"ack", verdictRow("lpc", "ack", "-5", "true", "1m0s", "", "mqtt"), verdictRecord(verdict(cs.LPC, true, limit), true)},
+		{"ack without a broker", verdictRow("lpc", "ack", "-5", "true", "1m0s", "", "mqtt_unreachable"), verdictRecord(verdict(cs.LPC, true, limit), false)},
+		{"nack", verdictRow("lpp", "nack", "6000", "false", "", "why", ""), verdictRecord(verdict(cs.LPP, false, noDuration), true)},
+		{"config ack LPC", verdictRow("lpc", "config_ack", "3000", "", "2h0m0s", "", ""), verdictRecord(verdict(cs.LPC, true, config), true)},
+		{"config ack LPP", verdictRow("lpp", "config_ack", "2000", "", "2h0m0s", "", ""), verdictRecord(verdict(cs.LPP, true, config), true)},
+		{"config reset LPC", row(at, "lpc", "config_reset", "3000", "", "2h0m0s", "limited", "limited", "4200", "", "user", ""), verdictRecord(reset(cs.LPC), true)},
+		{"config reset LPP", row(at, "lpp", "config_reset", "2000", "", "2h0m0s", "limited", "limited", "4200", "", "user", ""), verdictRecord(reset(cs.LPP), true)},
+		{"config nack LPC", verdictRow("lpc", "config_nack", "3000", "", "2h0m0s", "why", ""), verdictRecord(verdict(cs.LPC, false, config), true)},
+		{"config nack LPP, duration only", verdictRow("lpp", "config_nack", "", "", "2h0m0s", "why", ""), verdictRecord(verdict(cs.LPP, false, durationOnly), true)},
 		{
 			"change with a stored limit",
 			row(at, "lpc", "release", "6000", "true", "1h0m0s", "limited", "unlimited_controlled", "4200", boxSKI, "T10", ""),

@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/SukramJ/go-eebus2mqtt/internal/atomicfile"
 	"github.com/SukramJ/go-eebus2mqtt/internal/eebus"
 )
 
@@ -67,11 +68,37 @@ type Identity struct {
 	ShipID      string
 	// Created is true on the one start that created the certificate.
 	Created bool
+	// TrustStore is true when this identity has had a trust store
+	// (RecordTrustStore): one that is missing now was lost.
+	TrustStore bool
+	// Notes say what the load repaired or could not complete, for the log.
+	Notes []string
 }
 
+// NotAfter is the end of the certificate's validity, zero when it does not
+// parse.
+func (id *Identity) NotAfter() time.Time {
+	if id == nil || len(id.Certificate.Certificate) == 0 {
+		return time.Time{}
+	}
+	leaf, err := x509.ParseCertificate(id.Certificate.Certificate[0])
+	if err != nil {
+		return time.Time{}
+	}
+	return leaf.NotAfter
+}
+
+// marker is the content of MarkerFile. Releases before 0.1.11 write and know
+// the first two fields only.
 type marker struct {
 	SKI     string    `json:"ski"`
 	Created time.Time `json:"created"`
+	// ShipID is the generated SHIP id, in case ShipIDFile is lost.
+	ShipID string `json:"ship_id,omitempty"`
+	// TrustStore records that the trust store was created.
+	TrustStore bool `json:"trust_store,omitempty"`
+	// Importing is the SKI of an import that is replacing the files.
+	Importing string `json:"importing,omitempty"`
 }
 
 // LoadOrCreate loads the identity, or creates it when the data directory has
@@ -82,6 +109,12 @@ func LoadOrCreate(opts Options) (*Identity, error) {
 	}
 	if err := os.MkdirAll(opts.DataDir, 0o700); err != nil {
 		return nil, fmt.Errorf("identity: data directory: %w", err)
+	}
+	for _, p := range []string{
+		opts.CertPath, opts.KeyPath, filepath.Join(opts.DataDir, MarkerFile),
+		filepath.Join(opts.DataDir, TrustStoreFile), filepath.Join(opts.DataDir, ShipIDFile),
+	} {
+		atomicfile.RemoveLeftovers(p)
 	}
 
 	certExists, err := exists(opts.CertPath)
@@ -94,11 +127,24 @@ func LoadOrCreate(opts Options) (*Identity, error) {
 	}
 
 	var id *Identity
+	var m *marker
 	switch {
 	case certExists && keyExists:
-		id, err = load(opts)
+		id, m, err = load(opts)
 	case certExists || keyExists:
-		return nil, fmt.Errorf("%w (cert present: %t, key present: %t)", ErrIdentityLost, certExists, keyExists)
+		lost, lerr := identityExisted(opts.DataDir)
+		if lerr != nil {
+			return nil, lerr
+		}
+		err = fmt.Errorf("%w (cert present: %t, key present: %t)", ErrIdentityLost, certExists, keyExists)
+		if !lost {
+			lone := opts.KeyPath
+			if certExists {
+				lone = opts.CertPath
+			}
+			err = fmt.Errorf("%w; no identity was recorded here: if this is not half a restored backup, "+
+				"the first start was cut off, then delete %s and start again", err, lone)
+		}
 	default:
 		if lost, lerr := identityExisted(opts.DataDir); lerr != nil {
 			return nil, lerr
@@ -110,38 +156,92 @@ func LoadOrCreate(opts Options) (*Identity, error) {
 	if err != nil {
 		return nil, err
 	}
-
-	if id.ShipID, err = shipID(opts); err != nil {
+	if err := id.complete(opts, m); err != nil {
 		return nil, err
 	}
 	return id, nil
 }
 
-func load(opts Options) (*Identity, error) {
-	c, err := tls.LoadX509KeyPair(opts.CertPath, opts.KeyPath)
+// complete reads or draws the SHIP id and brings the marker up to date. m is
+// the marker that was found, nil for none.
+func (id *Identity) complete(opts Options, m *marker) error {
+	want := marker{Created: time.Now().UTC()}
+	if m != nil {
+		want = *m
+	}
+	want.SKI, want.Importing = id.SKI, ""
+	id.TrustStore = want.TrustStore
+	var drawn bool
+	var err error
+	if id.ShipID, drawn, err = shipID(opts, want.ShipID); err != nil {
+		return err
+	}
+	if strings.TrimSpace(opts.ShipID) == "" {
+		switch {
+		case !drawn:
+		case id.ShipID == want.ShipID:
+			id.Notes = append(id.Notes, ShipIDFile+" was missing or empty; the SHIP id recorded in "+MarkerFile+" is used")
+		case !id.Created:
+			id.Notes = append(id.Notes, ShipIDFile+" was missing: the bridge has a new SHIP id; restore the file from a backup if the control box does not connect any more")
+		}
+		want.ShipID = id.ShipID
+	}
+	if m != nil && *m == want {
+		return nil
+	}
+	if err := writeMarker(opts.DataDir, want); err != nil {
+		if m == nil {
+			return err
+		}
+		id.Notes = append(id.Notes, "not recorded, tried again at the next start: "+err.Error())
+	}
+	return nil
+}
+
+func load(opts Options) (*Identity, *marker, error) {
+	m, err := readMarker(opts.DataDir)
 	if err != nil {
-		return nil, fmt.Errorf("identity: load certificate and key: %w", err)
+		return nil, nil, err
+	}
+	var notes []string
+	c, err := tls.LoadX509KeyPair(opts.CertPath, opts.KeyPath)
+	if err != nil && m != nil {
+		// Two files that do not belong together are an import that was cut
+		// off; its copies have what the marker names.
+		if from, uerr := undoImport(opts.CertPath, opts.KeyPath, m.SKI); uerr != nil {
+			return nil, nil, fmt.Errorf("identity: load certificate and key: %w; %w", err, uerr)
+		} else if from != "" {
+			notes = append(notes, "an import of a certificate was cut off; the certificate and key from before it are back, from "+from)
+			c, err = tls.LoadX509KeyPair(opts.CertPath, opts.KeyPath)
+		}
+	}
+	if err != nil {
+		return nil, nil, fmt.Errorf("identity: load certificate and key: %w", err)
 	}
 	ski, err := eebus.SKI(c)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	m, err := readMarker(opts.DataDir)
-	if err != nil {
-		return nil, err
-	}
-	switch {
-	case m == nil:
-		// An identity from before the marker, or restored from a backup
-		// without it: record it now.
-		if err := writeMarker(opts.DataDir, ski); err != nil {
-			return nil, err
-		}
-	case !strings.EqualFold(m.SKI, ski):
-		return nil, fmt.Errorf("identity: certificate SKI %s differs from the recorded SKI %s in %s; "+
+	// Without a marker this is an identity from before the marker, or one
+	// restored from a backup without it: complete records it.
+	if m != nil && !strings.EqualFold(m.SKI, ski) && !strings.EqualFold(m.Importing, ski) {
+		return nil, nil, fmt.Errorf("identity: certificate SKI %s differs from the recorded SKI %s in %s; "+
 			"the certificate was replaced — restore the original or delete %s deliberately", ski, m.SKI, MarkerFile, MarkerFile)
 	}
-	return &Identity{Certificate: c, SKI: ski}, nil
+	return &Identity{Certificate: c, SKI: ski, Notes: notes}, m, nil
+}
+
+// RecordTrustStore notes in the marker that this identity has a trust store.
+func RecordTrustStore(dataDir string) error {
+	m, err := readMarker(dataDir)
+	if err != nil {
+		return err
+	}
+	if m == nil || m.TrustStore {
+		return nil
+	}
+	m.TrustStore = true
+	return writeMarker(dataDir, *m)
 }
 
 func create(opts Options) (*Identity, error) {
@@ -163,9 +263,9 @@ func create(opts Options) (*Identity, error) {
 		return nil, err
 	}
 	if err := writeNew(opts.CertPath, certPEM, 0o644); err != nil {
-		return nil, err
-	}
-	if err := writeMarker(opts.DataDir, ski); err != nil {
+		// This call made the key a moment ago, and nobody knows it: alone it
+		// would only stop the next start.
+		_ = os.Remove(opts.KeyPath)
 		return nil, err
 	}
 	return &Identity{Certificate: c, SKI: ski, Created: true}, nil
@@ -216,39 +316,49 @@ func readMarker(dir string) (*marker, error) {
 	return &m, nil
 }
 
-func writeMarker(dir, ski string) error {
-	b, err := json.MarshalIndent(marker{SKI: ski, Created: time.Now().UTC()}, "", "  ")
+func writeMarker(dir string, m marker) error {
+	b, err := json.MarshalIndent(m, "", "  ")
 	if err != nil {
 		return err
 	}
-	return WriteFileAtomic(filepath.Join(dir, MarkerFile), append(b, '\n'), 0o600)
+	if err := atomicfile.Write(filepath.Join(dir, MarkerFile), append(b, '\n'), 0o600); err != nil {
+		return fmt.Errorf("identity: write %s: %w", MarkerFile, err)
+	}
+	return nil
 }
 
-func shipID(opts Options) (string, error) {
+// shipID is the configured SHIP id, else the one of ShipIDFile. When the file
+// is missing or empty it is written again, with the recorded id or, without
+// one, a new one; drawn reports that.
+func shipID(opts Options, recorded string) (id string, drawn bool, err error) {
 	if s := strings.TrimSpace(opts.ShipID); s != "" {
-		return s, nil
+		return s, false, nil
 	}
 	path := filepath.Join(opts.DataDir, ShipIDFile)
 	b, err := os.ReadFile(path) // #nosec G304 -- inside the operator-configured DATA_DIR
 	if err == nil {
 		if s := strings.TrimSpace(string(b)); s != "" {
-			return s, nil
+			return s, false, nil
 		}
-		return "", fmt.Errorf("identity: %s is empty", path)
+		if recorded == "" {
+			return "", false, fmt.Errorf("identity: %s is empty", path)
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return "", false, fmt.Errorf("identity: read %s: %w", path, err)
 	}
-	if !errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("identity: read %s: %w", path, err)
+	if id = recorded; id == "" {
+		r := make([]byte, 8)
+		if _, err := rand.Read(r); err != nil {
+			return "", false, err
+		}
+		// Shaped like evcc's "EVCC-<hex>" (evcc f8b532c8a: server/eebus/types.go:72-75).
+		id = "EEBUS2MQTT-" + hex.EncodeToString(r)
 	}
-	r := make([]byte, 8)
-	if _, err := rand.Read(r); err != nil {
-		return "", err
+	// A recorded id works without its file, which the next start writes again.
+	if err := atomicfile.Write(path, []byte(id+"\n"), 0o600); err != nil && recorded == "" {
+		return "", false, fmt.Errorf("identity: write %s: %w", path, err)
 	}
-	// Shaped like evcc's "EVCC-<hex>" (evcc f8b532c8a: server/eebus/types.go:72-75).
-	id := "EEBUS2MQTT-" + hex.EncodeToString(r)
-	if err := writeNew(path, []byte(id+"\n"), 0o600); err != nil {
-		return "", err
-	}
-	return id, nil
+	return id, true, nil
 }
 
 func exists(path string) (bool, error) {
@@ -263,52 +373,17 @@ func exists(path string) (bool, error) {
 	}
 }
 
-// writeNew creates path with data and refuses to replace an existing file.
+// writeNew creates path with data, whole or not at all, and refuses to
+// replace an existing file.
 func writeNew(path string, data []byte, perm os.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return fmt.Errorf("identity: %w", err)
+	switch there, err := exists(path); {
+	case err != nil:
+		return err
+	case there:
+		return fmt.Errorf("identity: create %s: %w", path, fs.ErrExist)
 	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm) // #nosec G304 -- operator-configured DATA_DIR / CERT_FILE / KEY_FILE
-	if err != nil {
+	if err := atomicfile.Write(path, data, perm); err != nil {
 		return fmt.Errorf("identity: create %s: %w", path, err)
 	}
-	if _, err := f.Write(data); err != nil {
-		_ = f.Close()
-		return fmt.Errorf("identity: write %s: %w", path, err)
-	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		return fmt.Errorf("identity: sync %s: %w", path, err)
-	}
-	return f.Close()
-}
-
-// WriteFileAtomic replaces path with data through a temporary file and a
-// rename, so a crash never leaves a half-written file behind.
-func WriteFileAtomic(path string, data []byte, perm os.FileMode) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*")
-	if err != nil {
-		return err
-	}
-	name := tmp.Name()
-	defer func() { _ = os.Remove(name) }()
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Chmod(name, perm); err != nil {
-		return err
-	}
-	return os.Rename(name, path)
+	return nil
 }

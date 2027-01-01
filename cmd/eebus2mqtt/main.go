@@ -47,7 +47,10 @@ import (
 const clientIDBase = "eebus2mqtt-"
 
 func main() {
-	if err := run(os.Args[1:], os.Stdout, os.Stderr); fatalErr(err) {
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	cancel()
+	if fatalErr(err) {
 		if errors.Is(err, flag.ErrHelp) {
 			return
 		}
@@ -62,8 +65,8 @@ func fatalErr(err error) bool {
 	return err != nil && !errors.Is(err, context.Canceled)
 }
 
-// run is main without the process exit, so tests can drive it.
-func run(args []string, stdout, stderr io.Writer) (err error) {
+// run is main without the process exit and the signals, so tests can drive it.
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) (err error) {
 	fs := flag.NewFlagSet("eebus2mqtt", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	showVersion := fs.Bool("version", false, "print the build banner and exit")
@@ -108,7 +111,7 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 		return err
 	}
 
-	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
 	step = startup.Step(diag.StepIdentity)
@@ -136,7 +139,7 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 	defer func() {
 		// Bounded, so a hung disk cannot block shutdown; after the eeBUS
 		// side, whose last changes belong in both.
-		stopCtx, stopCancel := context.WithTimeout(context.Background(), 3*time.Second)
+		stopCtx, stopCancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 		defer stopCancel()
 		if err := errors.Join(limits.Close(stopCtx), recorder.Close(stopCtx)); err != nil {
 			logger.Warn("eebus2mqtt.log_close", slog.String("err", err.Error()))
@@ -236,7 +239,9 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 		LimitLog:     limits,
 		Trace:        recorder,
 	}
-	guards := coordinator.NewGuards(ctx, coordinator.GuardConfig{
+	// The run's end must not end the guards: they hold evcc's failsafe values
+	// until the stop has published them (coordinator.Guards).
+	guards := coordinator.NewGuards(context.WithoutCancel(ctx), coordinator.GuardConfig{
 		Base:           base,
 		ClientIDPrefix: clientID + "-guard-",
 		// The broker published this guard's Will when its previous
@@ -251,6 +256,16 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 
 	// Registered before Start so the first connect announces too.
 	mqttLifecycle.OnConnect(c.PublishOnline)
+	mqttLifecycle.OnDisconnect(c.OnDisconnect)
+
+	// The broker connects beside everything else: without one the box is
+	// answered, the limitation log is written, and the page says what is
+	// missing.
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		defer stopMQTT(gctx, c, guards, mqttLifecycle, logger)
+		return c.Run(gctx)
+	})
 	// The first failure ends the start report, the retries go on: a broker
 	// that never answers leaves a report that says why.
 	step = startup.Step(diag.StepMQTT)
@@ -258,30 +273,24 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 		step.End(err)
 		startup.Finish(err)
 	}
-	err = startMQTT(ctx, mqttLifecycle, time.Second, 30*time.Second, logger, started)
-	started(err)
-	if err != nil {
-		return fmt.Errorf("eebus2mqtt: mqtt start: %w", err)
-	}
-	defer func() {
-		// Bounded, so a hung broker cannot block shutdown. The failsafe row
-		// and `connected` 0 first; then the guards and the main connection
-		// disconnect cleanly, which suppresses their Wills.
-		stopCtx, stopCancel := context.WithTimeout(context.Background(), 3*time.Second)
-		defer stopCancel()
-		c.PublishOffline(stopCtx)
-		guards.Stop(stopCtx)
-		_ = mqttLifecycle.Stop(stopCtx)
-	}()
-	go func() { _ = instance.RunStats(ctx) }()
+	g.Go(func() error {
+		err := startMQTT(gctx, mqttLifecycle, time.Second, 30*time.Second, logger, started)
+		started(err)
+		if err != nil {
+			return fmt.Errorf("eebus2mqtt: mqtt start: %w", err)
+		}
+		_ = instance.RunStats(gctx)
+		return nil
+	})
 
 	if !cfg.WebEnable {
-		return c.Run(ctx)
+		return g.Wait()
 	}
 	// --- web: dashboard and pairing page ---
 	webSrv := web.New(web.Deps{
 		Cfg:      cfg,
 		Source:   src,
+		Broker:   c,
 		Trust:    side.trust,
 		Identity: side.id,
 		QRText:   side.svc.QRCodeText,
@@ -303,7 +312,7 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 
 		Events:  capture.Records,
 		Reports: reports,
-		Report: func(w io.Writer) error {
+		Report: func(w io.Writer) error { //nolint:contextcheck // writes from memory and files, waits for nobody
 			return diag.WriteReport(w, diag.ReportOptions{
 				Inputs:    diag.Inputs{Source: src, LimitLog: limits, Trace: recorder, Written: src.FailsafeWritten},
 				Cfg:       cfg,
@@ -319,19 +328,35 @@ func run(args []string, stdout, stderr io.Writer) (err error) {
 			})
 		},
 	})
-	g, gctx := errgroup.WithContext(ctx)
-	g.Go(func() error { return c.Run(gctx) })
 	g.Go(func() error { return webSrv.Run(gctx) })
 	return g.Wait()
 }
 
-// startMQTT retries the first broker connect with bounded backoff.
+// stopMQTT ends the MQTT side: the failsafe row and `connected` 0 first; then
+// the guards and the main connection disconnect cleanly, which suppresses
+// their Wills. When the row did not go out nobody disconnects, and the broker
+// publishes the Wills once the process is gone. Bounded, so a hung broker
+// cannot block the stop.
+func stopMQTT(ctx context.Context, c *coordinator.Coordinator, guards *coordinator.Guards, lc *mqtt.Lifecycle, logger *slog.Logger) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	defer cancel()
+	if err := c.PublishOffline(ctx); err != nil {
+		logger.Warn("eebus2mqtt.offline_not_sent", slog.String("err", err.Error()),
+			slog.String("hint", "the broker publishes the failsafe values itself when it sees that the bridge is gone"))
+		return
+	}
+	guards.Stop(ctx)
+	_ = lc.Stop(ctx)
+}
+
+// startMQTT retries the first broker connect with bounded backoff, for as long
+// as it takes; only settings no retry can help end it.
 // firstFailure sees the first failed attempt.
 func startMQTT(ctx context.Context, lc interface{ Start(context.Context) error }, backoff, maxBackoff time.Duration, logger *slog.Logger, firstFailure func(error)) error {
 	for {
 		err := lc.Start(ctx)
-		if err == nil {
-			return nil
+		if err == nil || errors.Is(err, mqtt.ErrBadBrokerURL) || errors.Is(err, mqtt.ErrInvalidConfig) {
+			return err
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -371,6 +396,10 @@ func loadConfig(explicit string, logger *slog.Logger) (*config.Config, error) {
 		return cfg, nil
 	}
 	logger.Info("eebus2mqtt.config_loaded", slog.String("path", path))
+	if keys := config.UnknownKeys(path); len(keys) > 0 {
+		logger.Warn("eebus2mqtt.config_unknown_keys", slog.String("keys", strings.Join(keys, ", ")),
+			slog.String("hint", "misspelled, or of another release; they have no effect"))
+	}
 	return config.LoadFile(path, env)
 }
 

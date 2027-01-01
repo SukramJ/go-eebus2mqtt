@@ -36,8 +36,8 @@ host_network: true
 # On the host's network the web UI listens on the host as well. script/run.sh
 # binds it to 172.30.32.1, the address at which the Supervisor's Ingress proxy
 # looks for a host-network add-on, and the LAN does not reach
-# (notes/lpc-lpp-facts.md §8). The port is fixed; if another program of the
-# host has it, the add-on stops with an error that names it.
+# (notes/lpc-lpp-facts.md §8). The port is fixed; while another program of the
+# host has it, the page is missing and the daemon logs it and tries again.
 ingress: true
 ingress_port: 8471
 # The pages show the pairing secret and export the private key.
@@ -45,13 +45,13 @@ panel_admin: true
 panel_icon: mdi:transmission-tower
 panel_title: eeBUS
 
-# No `watchdog:` address: the web server starts after the first connection to
-# the broker, so the Supervisor would restart the add-on again and again while
-# the broker is down. An add-on that ended is restarted without it, if the user
-# switched the watchdog on.
+# No `watchdog:` address: while another program has the page's port, the
+# Supervisor would restart an add-on that works. An add-on that ended is
+# restarted without it, if the user switched the watchdog on.
 
 # From SIGTERM to SIGKILL (default 10 s). The daemon gives the broker 3 s to
-# take the failsafe values for evcc and its log files 3 s to close.
+# take the failsafe values for evcc (open page requests have 5 s beside that),
+# then the eeBUS side and its log files 3 s each.
 timeout: 20
 
 # /ssl and /share, read-only, so mqtt_tls_ca can point at a CA bundle the user

@@ -129,6 +129,32 @@ func LoadFile(path string, env Env) (*Config, error) {
 	return Load(f, env)
 }
 
+// UnknownKeys lists the keys of the file at path that no setting has. They
+// have no effect, and no start fails on them: an older release must start with
+// the file of a newer one.
+func UnknownKeys(path string) []string {
+	b, err := os.ReadFile(path) //nolint:gosec // operator-supplied config path
+	if err != nil {
+		return nil
+	}
+	var raw map[string]any
+	if yaml.Unmarshal(b, &raw) != nil {
+		return nil // LoadFile reports it
+	}
+	known := map[string]bool{}
+	for f := range reflect.TypeFor[Config]().Fields() {
+		known[f.Tag.Get("yaml")] = true
+	}
+	var out []string
+	for k := range raw {
+		if !known[strings.ToUpper(k)] {
+			out = append(out, k)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // Locate walks the standard search order (CWD → XDG_CONFIG_HOME or
 // APPDATA → ~/.config, the latter two under [AppDirName]) and returns
 // the first config.yaml that exists. Returns (path, true) on hit,

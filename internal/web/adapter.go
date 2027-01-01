@@ -49,6 +49,9 @@ func newAdapter(d *Deps) *adapter {
 	if d.LimitLog != nil {
 		d.LimitLog.OnHealth(a.notifier.Notify)
 	}
+	if d.Broker != nil {
+		d.Broker.OnBrokerChange(a.notifier.Notify)
+	}
 	return a
 }
 
@@ -177,7 +180,17 @@ func (a *adapter) Health() bridgeui.Health {
 	hb := a.d.Source.Status(cs.LPC).Heartbeat
 	hbOK := !hb.IsZero() && now.Sub(hb) < cs.HeartbeatTimeout
 	status := "degraded"
-	if box.Connected && hbOK {
+	mqttTile := bridgeui.Tile{Label: "health.mqtt", Value: firstNonEmpty(a.d.Cfg.MQTTServer, "—"), Sub: a.d.Cfg.MQTTTopic}
+	broker := true
+	if a.d.Broker != nil {
+		broker = a.d.Broker.BrokerConnected()
+		mqttTile.Sub = firstNonEmpty(a.d.Cfg.MQTTServer, "—") + " · " + a.d.Cfg.MQTTTopic
+		mqttTile.Value, mqttTile.Text, mqttTile.Tone = nil, "val.disconnected", "err"
+		if broker {
+			mqttTile.Text, mqttTile.Tone = "val.connected", "ok"
+		}
+	}
+	if box.Connected && hbOK && broker {
 		status = "ok"
 	}
 	boxTile := bridgeui.Tile{Label: "health.box", Text: "val.disconnected", Tone: "err"}
@@ -204,21 +217,30 @@ func (a *adapter) Health() bridgeui.Health {
 			boxTile, hbTile, paired,
 			{Label: "health.lpc", Text: stateText(a.d.Source.Status(cs.LPC).State), Tone: stateTone(a.d.Source.Status(cs.LPC).State)},
 			{Label: "health.lpp", Text: stateText(a.d.Source.Status(cs.LPP).State), Tone: stateTone(a.d.Source.Status(cs.LPP).State)},
-			{Label: "health.mqtt", Value: firstNonEmpty(a.d.Cfg.MQTTServer, "—"), Sub: a.d.Cfg.MQTTTopic},
-			hassTile,
+			mqttTile, hassTile,
 		},
 		Problems: a.problems(),
 	}
 }
 
-// problems reports a limitation log that cannot be written: it is the
-// evidence of every limitation.
+// certificateWarning is how long before its end the certificate is a problem.
+const certificateWarning = 90 * 24 * time.Hour
+
+// problems reports a limitation log that cannot be written (it is the
+// evidence of every limitation), trusted boxes that are not stored, and a
+// certificate near its end.
 func (a *adapter) problems() []bridgeui.Problem {
 	out := []bridgeui.Problem{}
 	if a.d.LimitLog != nil {
 		if h := a.d.LimitLog.Health(); !h.OK {
 			out = append(out, bridgeui.Problem{At: h.Since, Event: "problem.limit_log", Detail: h.Error})
 		}
+	}
+	if since, err := a.d.Trust.Unsaved(); err != nil {
+		out = append(out, bridgeui.Problem{At: since, Event: "problem.trust_store", Detail: err.Error()})
+	}
+	if end := a.d.Identity.NotAfter(); !end.IsZero() && a.d.Now().After(end.Add(-certificateWarning)) {
+		out = append(out, bridgeui.Problem{At: end.Add(-certificateWarning), Event: "problem.certificate", Detail: end.Format(time.DateOnly)})
 	}
 	return out
 }

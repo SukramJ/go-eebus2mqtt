@@ -128,6 +128,7 @@ internal/trace/        trace file (JSON Lines) of everything the libraries log
 internal/diag/         commissioning view, ZIP report, stored reports (start, connection)
 internal/conformance/  test ids of the EEBus test specifications and the gate that binds them to tests
 internal/config/, identity/, trust/, failsafe/   configuration; certificate and SHIP id; trusted boxes; stored failsafe values
+internal/atomicfile/   replaces files so that a crash leaves the old or the new one
 internal/version/      build-info package (Version/Commit/BuildDate, set via ldflags)
 test/e2e/              the whole chain in containers: controlbox simulator, bridge, mosquitto, evcc; the add-on's image (addon.yaml)
 addon/                 Home Assistant add-on packaging (Dockerfile, config.yaml, DOCS.md, CHANGELOG.md)

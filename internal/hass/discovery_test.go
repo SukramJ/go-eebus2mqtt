@@ -207,39 +207,44 @@ func TestIdentityStrings(t *testing.T) {
 }
 
 // TestBundleAvailabilityIsPublished: rendering refuses an entity whose
-// availability names a topic other than `<name>/connected`
+// availability names a topic the daemon does not write
 // (go-hamqtt v0.45.0: discovery/availability_check.go:126).
 func TestBundleAvailabilityIsPublished(t *testing.T) {
 	t.Parallel()
 	bundles(t, "en") // every shipped entity passes
-	// The check is what refuses the zero Availability: it names the
-	// device's `online` topic, which this daemon never writes.
-	e := BoxEntities(testBox, nil)[0].(*Entity)
-	e.Description.Availability = hamodel.Availability{}
+	// The box's entity in a document rendered for another device names an
+	// `online` topic that is not this device's.
+	e := BoxEntities("ffffffffffffffffffffffffffffffffffffffff", nil)[0].(*Entity)
 	_, err := render("eebus", newRenderContext("eebus", "en", testBox, boxSlug),
 		BoxDevice(BridgeDevice(testBridge), testBoxInfo), []hamodel.Entity{e}, Origin("test"))
 	if !errors.Is(err, discovery.ErrAvailabilityUnpublished) {
-		t.Errorf("zero availability rendered: err = %v", err)
+		t.Errorf("a foreign availability rendered: err = %v", err)
 	}
 }
 
-// TestAvailableWithoutBox: every component of both documents has exactly one
-// availability entry, `<name>/connected` from 1 (go-hamqtt v0.45.0:
-// discovery/context.go:392-415).
+// TestAvailableWithoutBox: every component of both documents is available
+// with `<name>/connected` from 1 (go-hamqtt v0.45.0:
+// discovery/context.go:392-415) and its device's `online`.
 func TestAvailableWithoutBox(t *testing.T) {
 	t.Parallel()
 	bridge, box := bundles(t, "en")
-	for _, b := range []*discovery.Bundle{bridge, box} {
+	for ski, b := range map[string]*discovery.Bundle{testBridge.SKI: bridge, testBox: box} {
 		for key, c := range decode(t, b).Components {
+			if c["availability_mode"] != "all" {
+				t.Errorf("%s: mode %v", key, c["availability_mode"])
+			}
 			av, _ := c["availability"].([]any)
-			if len(av) != 1 {
-				t.Errorf("%s: %d availability entries, want 1: %v", key, len(av), c["availability"])
+			if len(av) != 2 {
+				t.Errorf("%s: %d availability entries, want 2: %v", key, len(av), c["availability"])
 				continue
 			}
 			entry, _ := av[0].(map[string]any)
 			if entry["topic"] != ConnectedTopic("eebus") ||
 				entry["value_template"] != discovery.ConnectedTemplate(discovery.ConnectedBroker) {
 				t.Errorf("%s availability %v", key, entry)
+			}
+			if device, _ := av[1].(map[string]any); device["topic"] != OnlineTopic("eebus", ski) {
+				t.Errorf("%s availability %v, want the device's", key, device)
 			}
 		}
 	}
@@ -408,8 +413,8 @@ func str(v any) string {
 func availability(t *testing.T, c map[string]any) string {
 	t.Helper()
 	av, _ := c["availability"].([]any)
-	if len(av) != 1 {
-		t.Fatalf("%d availability entries, want 1: %v", len(av), c["availability"])
+	if len(av) != 2 {
+		t.Fatalf("%d availability entries, want 2: %v", len(av), c["availability"])
 	}
 	entry, _ := av[0].(map[string]any)
 	if entry["topic"] != ConnectedTopic("eebus") {

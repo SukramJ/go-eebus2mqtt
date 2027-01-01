@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/SukramJ/go-eebus2mqtt/internal/atomicfile"
 )
 
 // stateFile keeps the switch across a restart, inside the trace directory.
@@ -47,38 +49,8 @@ func saveState(dir string, s savedState) error {
 	if err != nil {
 		return fmt.Errorf("trace: encode state: %w", err)
 	}
-	if err := writeFileAtomic(filepath.Join(dir, stateFile), append(b, '\n'), 0o600); err != nil {
+	if err := atomicfile.Write(filepath.Join(dir, stateFile), append(b, '\n'), 0o600); err != nil {
 		return fmt.Errorf("trace: write state: %w", err)
 	}
 	return nil
-}
-
-// writeFileAtomic is the copy of failsafe's function of that name: a crash
-// leaves the old or the new file, never a torn one.
-func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, "."+filepath.Base(path)+".*")
-	if err != nil {
-		return err
-	}
-	name := tmp.Name()
-	defer func() { _ = os.Remove(name) }()
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Chmod(name, perm); err != nil {
-		return err
-	}
-	return os.Rename(name, path)
 }

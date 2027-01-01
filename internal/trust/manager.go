@@ -48,22 +48,29 @@ type Pending struct {
 var ErrUnknown = errors.New("trust: unknown identity")
 
 // Manager keeps the trust store and the running service in step and is the
-// eeBUS service reader. Every action persists first and then acts; a failed
-// save fails the action. No pending request is ever trusted without Accept.
+// eeBUS service reader. Every action of a user persists first and then acts; a
+// failed save fails the action. What the library has already done stays in
+// force and is saved again (saveFailed). No pending request is ever trusted without Accept.
 type Manager struct {
-	store        *Store
-	configured   shipapi.ServiceIdentity // REMOTE_SKI; SKI "" when unset
-	log          *slog.Logger
-	now          func() time.Time
-	mu           sync.Mutex
-	svc          Service
-	pending      map[string]Pending
-	mdns         map[string]shipapi.RemoteMdnsService // by SKI
-	onChange     []func()
-	saveProblems int
+	store      *Store
+	configured shipapi.ServiceIdentity // REMOTE_SKI; SKI "" when unset
+	log        *slog.Logger
+	now        func() time.Time
+	mu         sync.Mutex
+	svc        Service
+	pending    map[string]Pending
+	mdns       map[string]shipapi.RemoteMdnsService // by SKI
+	onChange   []func()
+	retry      *time.Timer // the next attempt to save, nil when none is due
+	retryEvery time.Duration
+	unsaved    time.Time // since when a save is owed
 }
 
 var _ eebusapi.ServiceReaderInterface = (*Manager)(nil)
+
+// saveRetry is the pause between two attempts to save what the library has
+// already done, as the failsafe values' saver keeps.
+const saveRetry = 30 * time.Second
 
 // NewManager builds the manager over an opened store. remoteSKI/remoteIP
 // are REMOTE_SKI/REMOTE_IP: trusted by configuration, never stored.
@@ -71,7 +78,7 @@ func NewManager(store *Store, remoteSKI, remoteIP string, log *slog.Logger) *Man
 	if log == nil {
 		log = slog.Default()
 	}
-	m := &Manager{store: store, log: log, now: time.Now, pending: map[string]Pending{}, mdns: map[string]shipapi.RemoteMdnsService{}}
+	m := &Manager{store: store, log: log, now: time.Now, retryEvery: saveRetry, pending: map[string]Pending{}, mdns: map[string]shipapi.RemoteMdnsService{}}
 	if remoteSKI != "" {
 		m.configured = shipapi.ServiceIdentity{SKI: strings.ToLower(remoteSKI), IPv4: remoteIP}
 	}
@@ -271,10 +278,57 @@ func (m *Manager) RemoteServiceConnected(_ eebusapi.ServiceInterface, id shipapi
 func (m *Manager) learn(id shipapi.ServiceIdentity) {
 	changed, err := m.store.Learn(id)
 	if err != nil {
-		m.log.Error("trust.save_failed", slog.String("err", err.Error()))
+		m.saveFailed(err)
 	}
 	if changed {
 		m.changed()
+	}
+}
+
+// saveFailed reports the failed save of a change that is in force and has it
+// tried again.
+func (m *Manager) saveFailed(err error) {
+	m.log.Error("trust.save_failed", slog.String("err", err.Error()),
+		slog.String("hint", "the change is in force and is saved as soon as the disk takes it; a restart before that loses it"))
+	m.scheduleRetry()
+}
+
+func (m *Manager) scheduleRetry() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.unsaved.IsZero() {
+		m.unsaved = m.now()
+	}
+	if m.retry == nil {
+		m.retry = time.AfterFunc(m.retryEvery, m.retrySave)
+	}
+}
+
+func (m *Manager) retrySave() {
+	m.mu.Lock()
+	m.retry = nil
+	m.mu.Unlock()
+	if m.store.Flush() != nil {
+		m.scheduleRetry()
+		return
+	}
+	m.mu.Lock()
+	m.unsaved = time.Time{}
+	m.mu.Unlock()
+	m.log.Info("trust.saved")
+	m.changed()
+}
+
+// Close makes the last attempt to save.
+func (m *Manager) Close() {
+	m.mu.Lock()
+	if m.retry != nil {
+		m.retry.Stop()
+	}
+	m.mu.Unlock()
+	if err := m.store.Flush(); err != nil {
+		m.log.Error("trust.save_failed", slog.String("err", err.Error()),
+			slog.String("hint", "the control box may have to be paired again after the next start"))
 	}
 }
 
@@ -369,12 +423,8 @@ func (m *Manager) ServicePairingDetailUpdate(id shipapi.ServiceIdentity, detail 
 // trusted a box (the library trusts before calling, ship-go:
 // hub/hub_pairing.go:584-608); store it (evcc: eebus.go:701-722).
 func (m *Manager) ServiceAutoTrusted(_ eebusapi.ServiceInterface, id shipapi.ServiceIdentity) {
-	if err := m.store.Upsert(Entry{ServiceIdentity: id, Source: SourcePairingService, Added: m.now()}); err != nil {
-		m.mu.Lock()
-		m.saveProblems++
-		m.mu.Unlock()
-		m.log.Error("trust.save_failed", slog.String("ski", id.SKI), slog.String("err", err.Error()))
-		return
+	if err := m.store.upsert(Entry{ServiceIdentity: id, Source: SourcePairingService, Added: m.now()}, true); err != nil {
+		m.saveFailed(err)
 	}
 	m.dropPending(id.SKI)
 	m.log.Info("eebus.auto_trusted", slog.String("ski", id.SKI), slog.String("ship_id", id.ShipID))
@@ -388,18 +438,20 @@ func (m *Manager) ServiceAutoTrustFailed(_ eebusapi.ServiceInterface, id shipapi
 
 // ServiceAutoTrustRemoved implements the service reader (evcc: eebus.go:728-738).
 func (m *Manager) ServiceAutoTrustRemoved(_ eebusapi.ServiceInterface, id shipapi.ServiceIdentity, reason string) {
-	if removed, err := m.store.Remove(id); err != nil {
-		m.log.Error("trust.save_failed", slog.String("err", err.Error()))
-	} else if len(removed) > 0 {
+	removed, err := m.store.remove(id, true)
+	if err != nil {
+		m.saveFailed(err)
+	}
+	if len(removed) > 0 {
 		m.changed()
 	}
 	m.log.Info("eebus.auto_trust_removed", slog.String("ski", id.SKI), slog.String("reason", reason))
 }
 
-// SaveProblems counts trust saves that failed after the library had
-// already trusted (a health problem for the diagnostic page).
-func (m *Manager) SaveProblems() int {
+// Unsaved is why the trusted boxes are not stored as they are in force, nil
+// when they are, and since when.
+func (m *Manager) Unsaved() (since time.Time, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.saveProblems
+	return m.unsaved, m.store.Unsaved()
 }

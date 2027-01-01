@@ -37,7 +37,7 @@ What to check on the day the installer comes is in [commissioning.md](https://gi
 | The box is silent for 120 seconds | the failsafe limit |
 | The add-on stops or crashes | the failsafe limit |
 | The add-on starts | the failsafe limit until the box sends its limit; without one for 120 seconds, or without a box, there is no limit |
-| The MQTT broker is down | evcc keeps the last limit it received |
+| The MQTT broker is down | evcc keeps the last limit it received. The add-on goes on answering the box, its page says that the broker is missing, and everything is sent when the broker is back |
 
 ## Options
 
@@ -85,8 +85,12 @@ What to check on the day the installer comes is in [commissioning.md](https://gi
 
 ## Access to the web page
 
-The page opens only through Home Assistant and only for administrators, because it shows the pairing secret and can export the private key. It cannot be reached from your network directly, and it answers no other add-on and no other program of the Home Assistant computer. It uses port 8471 inside the Home Assistant computer; if another program has that port, the add-on stops and says so in its log.
+The page opens only through Home Assistant and only for administrators, because it shows the pairing secret and can export the private key. It cannot be reached from your network directly, and it answers no other add-on and no other program of the Home Assistant computer. It uses port 8471 inside the Home Assistant computer; if another program has that port, the page is missing until the port is free. The add-on says so in its log and goes on working.
 
 ## Data and backup
 
 The add-on's part of a Home Assistant backup holds its certificate and private key, the trusted boxes, the failsafe values the box wrote, the limitation log and the stored reports. Whoever has the key can pose as your home towards the box, so protect the backup with a password. Recorded traffic (the trace) is not included; download it on the commissioning page.
+
+Make a backup before you update. To go back to an older version, restore the backup made with that version. After you restore an old backup, look at the trusted boxes on the pairing page: one you removed since then is trusted again.
+
+If you import another certificate, the SKI changes, and with it all MQTT topics: enter the new topics in evcc, and expect a new device in Home Assistant. The old one turns unavailable if this version or a later one has run with the old SKI.

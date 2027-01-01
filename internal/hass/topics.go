@@ -10,6 +10,7 @@
 // go-keba2mqtt's internal/hass:
 //
 //	<name>/status/<ski>/<group…>/<key>   value, a {"val","ts","lc"} object
+//	<name>/status/<ski>/online           the bridge publishes this device
 //	<name>/set/<ski>/<group>/<key>       command
 //	<name>/connected                     bridge: 0 (Will) / 1 / 2
 //
@@ -18,6 +19,8 @@
 package hass
 
 import (
+	"strings"
+
 	hamodel "sukramj.dev/go-hamqtt/model"
 	"sukramj.dev/go-hamqtt/topic"
 )
@@ -80,6 +83,24 @@ func CommandFilter(root string) string {
 // graceful stop, 1 while the broker is reachable and no box is
 // connected, 2 while a box is.
 func ConnectedTopic(root string) string { return NewLayout(root).Connected() }
+
+// OnlineTopic is "<name>/status/<ski>/online".
+func OnlineTopic(root, ski string) string { return StateTopic(root, ski, nil, KeyOnline) }
+
+// OnlineFilter is OnlineTopic of every SKI.
+func OnlineFilter(root string) string {
+	return NewLayout(root).Name() + "/" + topic.FunctionStatus + "/+/" + KeyOnline
+}
+
+// OnlineSKI is the SKI of an OnlineTopic.
+func OnlineSKI(root, t string) (string, bool) {
+	rest, ok := strings.CutPrefix(t, NewLayout(root).Name()+"/"+topic.FunctionStatus+"/")
+	if !ok {
+		return "", false
+	}
+	ski, ok := strings.CutSuffix(rest, "/"+KeyOnline)
+	return ski, ok && ski != "" && !strings.Contains(ski, "/")
+}
 
 // StatusPrefix is "<name>/status/<ski>", the root of every status item of
 // one device, for StatePublisher.EvictPrefix when a box's document is

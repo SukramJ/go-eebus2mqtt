@@ -51,7 +51,8 @@ docker run -d --name eebus2mqtt --network host --restart unless-stopped \
 Replace the three values with your own; every setting is described in
 [config-template.yaml](config-template.yaml). `/data` holds the certificate
 the control box knows the bridge by: back it up, or you have to pair again. A
-folder in place of the volume must belong to user 65532. A firewall on the
+folder in place of the volume must belong to user 65532. See
+[Backup, update and way back](#backup-update-and-way-back). A firewall on the
 host must let in TCP port 4712 and UDP port 5353. The web page is off until
 you set `EEBUS_WEB_ENABLE=true`; it then listens on this computer only
 (`EEBUS_WEB_BIND`).
@@ -80,6 +81,46 @@ only where something starts it again. A container counts as such; without a
 restart policy set `EEBUS_SUPERVISED=0`. A systemd unit needs both
 `Restart=always` and `Environment=EEBUS_SUPERVISED=1`. The add-on refuses the
 command.
+
+## When something is missing
+
+The bridge waits for the MQTT broker without end and answers the control box
+meanwhile. The web page says what is missing; `/api/health` stays at `200`,
+because a restart would not bring the broker back. A taken web port costs the
+page alone: the bridge logs it and tries again. A taken `SHIP_PORT` ends the
+start.
+
+When the bridge stops while the broker is not reachable, the broker publishes
+the failsafe values for evcc itself as soon as it notices.
+
+## Backup, update and way back
+
+Everything worth keeping is in `DATA_DIR` (`/data`), and it belongs together:
+
+| File | Without it |
+| --- | --- |
+| `cert.pem`, `key.pem` | the start is refused; a new pair would be a new SKI |
+| `trust.json` | the start is refused, if this version or a later one has run with it. Restore it, or delete `identity.json` to start without trusted boxes; certificate and SKI stay |
+| `identity.json` | it is made again; a lost `trust.json` is then no longer noticed, and a lost `ship-id` cannot be restored |
+| `ship-id` | it is restored from `identity.json`; without that the bridge gets a new SHIP id and says so |
+| `failsafe.json` | the configured failsafe values apply |
+| `limitlog/` | the rows are gone |
+
+- Stop the bridge before you copy or restore the folder.
+- After you restore an old backup, look at the trusted boxes on the pairing page:
+  one you removed since then is trusted again.
+- The import of a certificate keeps the old pair beside the new one
+  (`*.bak-<time>`), private key included. Delete the copies once the new
+  certificate works.
+- A certificate the bridge made is valid for ten years. In the last 90 days the
+  page says so, and the log at every start.
+
+You can update from any version and skip versions. Copy `DATA_DIR` before; to go
+back, stop the bridge, restore the copy and start the old version. With
+`HASS_ENABLE` switched off the entities stay in Home Assistant, as their
+documents stay on the broker (`homeassistant/device/…/config`); delete those
+with an MQTT program if you do not want them any more. A changed `MQTT_TOPIC`
+leaves the topics under the old name in the same way.
 
 ## Reporting issues
 

@@ -46,9 +46,9 @@ least 2).
 | `effective_w` | the limit in force afterwards, empty for none |
 | `box_ski` | the control box; empty with `config_reset` |
 | `reason` | why a write was refused, or the rule that made the change ([state-machine.md](state-machine.md)); `user` with `config_reset` |
-| `basis` | `mqtt`: the limit was accepted because it is published on MQTT. The log does not show that a device obeyed it |
+| `basis` | `mqtt`: the limit was accepted because it is published on MQTT; a lost connection the bridge had not noticed yet, which can take about a minute, does not show. `mqtt_unreachable`: the MQTT broker was not connected; the limit is in force in the bridge and is published as soon as the broker is back. The log does not show that a device obeyed a limit |
 
-If the log cannot be written, limiting goes on. The dashboard and the page
+Neither the web page nor the log waits for the MQTT broker. If the log cannot be written, limiting goes on. The dashboard and the page
 show the error, and `cs/limit_log_ok` goes to `false` on MQTT and in Home
 Assistant.
 

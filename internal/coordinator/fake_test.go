@@ -43,6 +43,8 @@ type stubMQTT struct {
 	log      []string
 	handlers map[string]mqtt.MessageHandler
 	subs     []string // every Subscribe call, in order
+	// refuse says why the broker does not take a publish or a subscription.
+	refuse func(topic string) error
 }
 
 func newStubMQTT() *stubMQTT {
@@ -52,6 +54,11 @@ func newStubMQTT() *stubMQTT {
 func (s *stubMQTT) Publish(_ context.Context, topic string, payload []byte, qos mqtt.QoS, retain bool, _ ...mqtt.PublishOption) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuse != nil {
+		if err := s.refuse(topic); err != nil {
+			return err
+		}
+	}
 	s.log = append(s.log, fmt.Sprintf("%s q%d r=%t %s", topic, qos, retain, payload))
 	if retain {
 		if len(payload) == 0 {
@@ -66,6 +73,11 @@ func (s *stubMQTT) Publish(_ context.Context, topic string, payload []byte, qos 
 func (s *stubMQTT) Subscribe(_ context.Context, filter string, _ mqtt.QoS, h mqtt.MessageHandler, _ ...mqtt.SubscribeOption) (mqtt.SubscribeResult, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.refuse != nil {
+		if err := s.refuse(filter); err != nil {
+			return mqtt.SubscribeResult{}, err
+		}
+	}
 	s.handlers[filter] = h
 	s.subs = append(s.subs, filter)
 	return mqtt.SubscribeResult{}, nil
@@ -76,6 +88,13 @@ func (s *stubMQTT) Unsubscribe(_ context.Context, filter string) error {
 	defer s.mu.Unlock()
 	delete(s.handlers, filter)
 	return nil
+}
+
+// setRefuse replaces refuse, nil for a broker that takes everything.
+func (s *stubMQTT) setRefuse(f func(topic string) error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refuse = f
 }
 
 func (s *stubMQTT) deliver(topic, payload string) { s.deliverMsg(topic, payload, false) }

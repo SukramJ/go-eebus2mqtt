@@ -35,15 +35,20 @@ func (c *Coordinator) publishAll(ctx context.Context) {
 		level = discovery.ConnectedOperational
 	}
 	if _, err := c.ha().SetConnected(ctx, level); err != nil {
-		c.log.Warn("coordinator.connected_failed", slog.Int("level", level), slog.String("err", err.Error()))
+		c.log.Log(ctx, c.sendLevel(), "coordinator.connected_failed", slog.Int("level", level), slog.String("err", err.Error()))
 	}
 
 	paired := box.SKI != ""
 	if c.deps.Paired != nil {
 		paired = c.deps.Paired()
 	}
+	_ = c.status(ctx, now, hass.OnlineTopic(c.root, c.own), true)
+	if ski := c.shownBox(box.SKI); ski != "" {
+		_ = c.status(ctx, now, hass.OnlineTopic(c.root, ski), true)
+	}
+	c.publishForeign(ctx, now)
 	for _, it := range c.csItems(now, lpc, lpp, paired) {
-		c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupCS, it.key), it.val)
+		_ = c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupCS, it.key), it.val)
 	}
 	for _, st := range []*cs.Status{&lpc, &lpp} {
 		group := hass.GroupLPC
@@ -51,7 +56,7 @@ func (c *Coordinator) publishAll(ctx context.Context) {
 			group = hass.GroupLPP
 		}
 		for _, it := range c.useCaseItems(st, &lpc, &lpp) {
-			c.status(ctx, now, hass.StateTopic(c.root, c.own, group, it.key), it.val)
+			_ = c.status(ctx, now, hass.StateTopic(c.root, c.own, group, it.key), it.val)
 		}
 	}
 	if box.SKI != "" {
@@ -67,19 +72,19 @@ func (c *Coordinator) publishAll(ctx context.Context) {
 			if s, ok := it.val.(string); ok && s == "" {
 				continue
 			}
-			c.status(ctx, now, hass.StateTopic(c.root, box.SKI, hass.GroupDevice, it.key), it.val)
+			_ = c.status(ctx, now, hass.StateTopic(c.root, box.SKI, hass.GroupDevice, it.key), it.val)
 		}
 	}
 	c.publishGrid(ctx, now, box, src.Grid())
 	if c.deps.Cfg.GridServing() {
 		s := src.GridServe()
-		c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupGCP, hass.KeyState), string(s.State))
-		c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupGCP, hass.KeyReader), s.Reader)
+		_ = c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupGCP, hass.KeyState), string(s.State))
+		_ = c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupGCP, hass.KeyReader), s.Reader)
 	}
 	// The evcc profile is always on: its topics exist from the first start.
 	row := evcc.Derive(lpc.Effective, lpp.Effective, c.deps.Cfg.ProductionNominalMax)
 	for _, k := range hemsOrder(row) {
-		c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupEVCCHEMS, k), row[k])
+		_ = c.status(ctx, now, hass.StateTopic(c.root, c.own, hass.GroupEVCCHEMS, k), row[k])
 	}
 	if c.deps.Guards != nil {
 		fs := c.failsafeRow(lpc, lpp)
@@ -186,10 +191,12 @@ func hemsOrder(row map[string]any) []string {
 
 // status publishes one item; failures are logged and the next snapshot
 // or republish sends it again.
-func (c *Coordinator) status(ctx context.Context, now time.Time, topic string, val any) {
-	if _, err := c.deps.StatePlane.PublishStatus(ctx, topic, publisher.Observation{Value: val, At: now}); err != nil {
-		c.log.Warn("coordinator.publish_failed", slog.String("topic", topic), slog.String("err", err.Error()))
+func (c *Coordinator) status(ctx context.Context, now time.Time, topic string, val any) error {
+	_, err := c.deps.StatePlane.PublishStatus(ctx, topic, publisher.Observation{Value: val, At: now})
+	if err != nil {
+		c.log.Log(ctx, c.sendLevel(), "coordinator.publish_failed", slog.String("topic", topic), slog.String("err", err.Error()))
 	}
+	return err
 }
 
 // timestamp renders an instant as RFC 3339 in UTC, the zero time as "".
@@ -204,6 +211,7 @@ func timestamp(t time.Time) string {
 // daemon can publish, for the command-overlap check.
 func (c *Coordinator) ownTopics() []string {
 	out := make([]string, 0, 32)
+	out = append(out, hass.OnlineTopic(c.root, c.own))
 	for _, k := range []string{
 		hass.KeyPaired, hass.KeyHeartbeatOK, hass.KeyHeartbeatLast,
 		hass.KeyFailsafeDurationMinimum, hass.KeyTestLimitActive,

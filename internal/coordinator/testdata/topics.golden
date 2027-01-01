@@ -1,5 +1,6 @@
 == init
 eebus/connected q0 r=true 1
+eebus/status/0123456789abcdef0123456789abcdef01234567/online q0 r=true {"val":true,"ts":1797847200000,"lc":1797847200000}
 eebus/status/0123456789abcdef0123456789abcdef01234567/cs/paired q0 r=true {"val":false,"ts":1797847200000,"lc":1797847200000}
 eebus/status/0123456789abcdef0123456789abcdef01234567/cs/heartbeat_ok q0 r=true {"val":false,"ts":1797847200000,"lc":1797847200000}
 eebus/status/0123456789abcdef0123456789abcdef01234567/cs/heartbeat_last q0 r=true {"val":"","ts":1797847200000,"lc":1797847200000}
@@ -29,6 +30,7 @@ eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/hems/curtailedpercent
 eebus/status/0123456789abcdef0123456789abcdef01234567/evcc/hems/limit q0 r=true {"val":true,"ts":1797847200000,"lc":1797847200000}
 == limited
 eebus/connected q0 r=true 2
+eebus/status/fedcba9876543210fedcba9876543210fedcba98/online q0 r=true {"val":true,"ts":1797847211000,"lc":1797847211000}
 eebus/status/0123456789abcdef0123456789abcdef01234567/cs/paired q0 r=true {"val":true,"ts":1797847211000,"lc":1797847211000}
 eebus/status/0123456789abcdef0123456789abcdef01234567/cs/heartbeat_ok q0 r=true {"val":true,"ts":1797847211000,"lc":1797847211000}
 eebus/status/0123456789abcdef0123456789abcdef01234567/cs/heartbeat_last q0 r=true {"val":"2026-12-21T10:00:10Z","ts":1797847211000,"lc":1797847211000}

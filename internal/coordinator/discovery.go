@@ -79,14 +79,21 @@ func (c *Coordinator) wantBox() hass.BoxInfo {
 		slices.Sort(offered)
 		return hass.BoxInfo{SKI: box.SKI, Brand: box.Brand, Model: box.Model, Serial: box.Serial, Grid: strings.Join(offered, ",")}
 	}
-	if c.deps.TrustedBoxes != nil {
-		for _, ski := range c.deps.TrustedBoxes() {
-			if ski != "" {
-				return hass.BoxInfo{SKI: ski}
-			}
+	return hass.BoxInfo{SKI: c.shownBox("")}
+}
+
+// shownBox is the SKI of the box the topics and the document are about: the
+// linked one, else the first trusted one, "" without any.
+func (c *Coordinator) shownBox(linked string) string {
+	if linked != "" || c.deps.TrustedBoxes == nil {
+		return linked
+	}
+	for _, ski := range c.deps.TrustedBoxes() {
+		if ski != "" {
+			return ski
 		}
 	}
-	return hass.BoxInfo{}
+	return ""
 }
 
 // discoveryLoop waits HASS_BIRTH_GRACETIME so a Home Assistant starting
@@ -110,7 +117,7 @@ func (c *Coordinator) discoveryLoop(ctx context.Context) error {
 			// document keeps closed (go-hamqtt v0.45.0:
 			// publisher/publisher.go:874-883, :1833-1845 at v0.45.0).
 			if n, err := c.ha().Republish(ctx); err != nil {
-				c.log.Warn("coordinator.discovery_republish", slog.Int("sent", n), slog.String("err", err.Error()))
+				c.log.Log(ctx, c.sendLevel(), "coordinator.discovery_republish", slog.Int("sent", n), slog.String("err", err.Error()))
 			}
 		}
 		if !c.discoverySent.Load() {
@@ -174,11 +181,14 @@ func (c *Coordinator) contained(b *discovery.Bundle) bool {
 // goes false.
 func (c *Coordinator) syncBox(ctx context.Context) {
 	want := c.wantBox()
+	if c.box != nil && c.box.info.SKI != want.SKI {
+		c.retracting[c.box.info.SKI] = c.box.topic
+		c.box = nil
+	}
+	delete(c.retracting, want.SKI) // it is back, and is published again below
+	c.retractBoxes(ctx)
 	if c.box != nil && c.box.info == want {
 		return
-	}
-	if c.box != nil && c.box.info.SKI != want.SKI {
-		c.retractBox(ctx)
 	}
 	if want.SKI == "" {
 		return
@@ -198,17 +208,25 @@ func (c *Coordinator) syncBox(ctx context.Context) {
 	c.log.Info("coordinator.discovery_bundle_built", slog.String("topic", topic), slog.Int("components", len(b.Components)))
 }
 
-func (c *Coordinator) retractBox(ctx context.Context) {
-	old := c.box
-	c.box = nil
-	if err := c.ha().Retract(ctx, old.topic); err != nil {
-		c.log.Warn("coordinator.discovery_retract", slog.String("topic", old.topic), slog.String("err", err.Error()))
+// retractBoxes clears the document and the topics of the boxes that are gone.
+// What the broker does not take is tried again on every round.
+func (c *Coordinator) retractBoxes(ctx context.Context) {
+	for _, ski := range slices.Sorted(maps.Keys(c.retracting)) {
+		topic, prefix := c.retracting[ski], hass.StatusPrefix(c.root, ski)
+		n, err := c.deps.StatePlane.EvictPrefix(ctx, prefix)
+		if err != nil {
+			c.log.Log(ctx, c.sendLevel(), "coordinator.state_evict", slog.String("prefix", prefix), slog.Int("cleared", n), slog.String("err", err.Error()))
+		}
+		if rerr := c.ha().Retract(ctx, topic); rerr != nil {
+			c.log.Log(ctx, c.sendLevel(), "coordinator.discovery_retract", slog.String("topic", topic), slog.String("err", rerr.Error()))
+			continue
+		}
+		if err != nil {
+			continue
+		}
+		delete(c.retracting, ski)
+		c.log.Info("coordinator.discovery_box_retracted", slog.String("ski", ski))
 	}
-	prefix := hass.StatusPrefix(c.root, old.info.SKI)
-	if n, err := c.deps.StatePlane.EvictPrefix(ctx, prefix); err != nil {
-		c.log.Warn("coordinator.state_evict", slog.String("prefix", prefix), slog.Int("cleared", n), slog.String("err", err.Error()))
-	}
-	c.log.Info("coordinator.discovery_box_retracted", slog.String("ski", old.info.SKI))
 }
 
 // publishDiscovery writes the retained documents. A birth or reconnect
@@ -223,7 +241,7 @@ func (c *Coordinator) publishDiscovery(ctx context.Context) {
 		}
 		written, err := c.ha().PublishBundle(ctx, b)
 		if err != nil {
-			c.log.Warn("coordinator.discovery_publish", slog.String("node", b.NodeID), slog.String("err", err.Error()))
+			c.log.Log(ctx, c.sendLevel(), "coordinator.discovery_publish", slog.String("node", b.NodeID), slog.String("err", err.Error()))
 			ok = false
 			continue
 		}

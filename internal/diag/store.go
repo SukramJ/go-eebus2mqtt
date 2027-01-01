@@ -49,14 +49,10 @@ func OpenStore(cfg *config.Config, capture *diagreport.Capture, log *slog.Logger
 		Environment: func() []diagreport.Attr { return slices.Clone(env) },
 		Logger:      log,
 	}
+	// Open keeps the reports in memory when the directory does not work, and
+	// returns no error.
 	s, err := diagreport.Open(opts)
-	if err == nil {
-		return s
-	}
-	log.Warn("diag.reports_in_memory", slog.String("err", err.Error()))
-	opts.Dir = ""
-	if s, err = diagreport.Open(opts); err != nil {
-		// Open fails on its directory only; there is none.
+	if err != nil {
 		panic("diag: " + err.Error())
 	}
 	return s

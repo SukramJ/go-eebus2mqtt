@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log/slog"
+	"time"
 
 	shipapi "github.com/enbility/ship-go/api"
 	"github.com/enbility/ship-go/mdns"
@@ -74,11 +75,33 @@ func openIdentity(cfg *config.Config, logger *slog.Logger) (*identityBase, error
 			slog.String("hint", "give this SKI to the grid operator; it must never change"))
 	}
 
+	if end := id.NotAfter(); time.Until(end) < 90*24*time.Hour {
+		logger.Warn("eebus2mqtt.certificate_ends", slog.Time("not_after", end))
+	}
+	for _, n := range id.Notes {
+		logger.Warn("eebus2mqtt.identity", slog.String("note", n))
+	}
+
 	// The trust store only after the identity exists: trust.json without
 	// the key is ErrIdentityLost on the next start (internal/identity).
+	if lost := trust.CheckPresent(cfg.DataDir); lost != nil {
+		if id.TrustStore {
+			return nil, lost
+		}
+		if !id.Created {
+			// A release before 0.1.11 has not recorded whether there was one.
+			logger.Warn("eebus2mqtt.trust_store_missing", slog.String("hint", "a new one is created and no control box is trusted; "+
+				"if one was paired before, stop the bridge and restore "+identity.TrustStoreFile+" from a backup"))
+		}
+	}
 	store, err := trust.Open(cfg.DataDir)
 	if err != nil {
 		return nil, err
+	}
+	if !id.TrustStore {
+		if err := identity.RecordTrustStore(cfg.DataDir); err != nil {
+			logger.Warn("eebus2mqtt.identity", slog.String("note", "not recorded, tried again at the next start: "+err.Error()))
+		}
 	}
 	return &identityBase{id: id, store: store}, nil
 }
@@ -139,6 +162,9 @@ func newEEBus(cfg *config.Config, base *identityBase, logger *slog.Logger) (*eeb
 		svc.Shutdown()
 		return nil, err
 	}
+	if w, err := ctrl.FailsafeWritten(); err == nil && w.ConsumptionLimit == nil && w.ProductionLimit == nil && w.DurationMinimum == nil {
+		logger.Info("eebus2mqtt.failsafe_configured", slog.String("hint", "the control box has written no failsafe values; the configured ones are in force"))
+	}
 	// Every trusted box — REMOTE_SKI and the stored ones — before Start.
 	mgr.Attach(svc)
 	if !mgr.Paired() {
@@ -150,11 +176,27 @@ func newEEBus(cfg *config.Config, base *identityBase, logger *slog.Logger) (*eeb
 		return nil, fmt.Errorf("eebus2mqtt: start eeBUS service: %w", err)
 	}
 	stop := func() {
-		ctrl.Close()
-		svc.Shutdown()
+		// Bounded: a hung disk or a library that waits must not keep the
+		// process from ending.
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			mgr.Close() // before what may hang, and again for what it still says
+			ctrl.Close()
+			svc.Shutdown()
+			mgr.Close()
+		}()
+		select {
+		case <-done:
+		case <-time.After(stopTime):
+			logger.Warn("eebus2mqtt.eebus_stop", slog.String("err", "not finished in time"))
+		}
 	}
 	return &eebusSide{ctrl: ctrl, trust: mgr, svc: svc, shipID: id.ShipID, id: id, store: store, stop: stop}, nil
 }
+
+// stopTime bounds the end of the eeBUS side.
+const stopTime = 3 * time.Second
 
 // gridServe is what the bridge serves to the box as its grid connection
 // point; nil while GRID_POWER_TOPIC is empty.

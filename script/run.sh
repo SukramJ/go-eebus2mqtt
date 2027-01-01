@@ -21,25 +21,30 @@ bashio::log.info "Starting go-eebus2mqtt add-on..."
 # --- MQTT ---
 # Zero-config: when mqtt_server is left empty, borrow the broker the
 # Supervisor already knows about (the HA MQTT integration / core-mosquitto
-# add-on) via the mqtt service. An explicit mqtt_server always wins; if
-# nothing is set and no service is offered, fall back to core-mosquitto:1883.
+# add-on) via the mqtt service. An explicit mqtt_server always wins.
+# Until the service is offered the add-on waits.
 if bashio::config.has_value 'mqtt_server'; then
   EEBUS_MQTT_SERVER="$(bashio::config 'mqtt_server')"
   EEBUS_MQTT_PORT="$(bashio::config 'mqtt_port')"
   EEBUS_MQTT_LOGIN="$(bashio::config 'mqtt_login')"
   EEBUS_MQTT_PASSWORD="$(bashio::config 'mqtt_password')"
   export EEBUS_MQTT_SERVER EEBUS_MQTT_PORT EEBUS_MQTT_LOGIN EEBUS_MQTT_PASSWORD
-elif bashio::services.available 'mqtt'; then
+else
+  # After a power cut this add-on can start before the broker's.
+  waited=0
+  until bashio::services.available 'mqtt'; do
+    if [ $((waited % 60)) -eq 0 ]; then
+      bashio::log.warning "mqtt_server is empty and Home Assistant offers no MQTT service yet; waiting for it. For a broker of your own set mqtt_server."
+    fi
+    waited=$((waited + 5))
+    sleep 5
+  done
   bashio::log.info "mqtt_server empty; using the Home Assistant MQTT service."
   EEBUS_MQTT_SERVER="$(bashio::services 'mqtt' 'host')"
   EEBUS_MQTT_PORT="$(bashio::services 'mqtt' 'port')"
   EEBUS_MQTT_LOGIN="$(bashio::services 'mqtt' 'username')"
   EEBUS_MQTT_PASSWORD="$(bashio::services 'mqtt' 'password')"
   export EEBUS_MQTT_SERVER EEBUS_MQTT_PORT EEBUS_MQTT_LOGIN EEBUS_MQTT_PASSWORD
-else
-  bashio::log.warning "mqtt_server empty and no MQTT service offered; falling back to core-mosquitto:1883."
-  export EEBUS_MQTT_SERVER="core-mosquitto"
-  export EEBUS_MQTT_PORT="1883"
 fi
 
 # --- MQTT TLS ---

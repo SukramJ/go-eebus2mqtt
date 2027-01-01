@@ -44,7 +44,7 @@ func TestLoggerRedacts(t *testing.T) {
 				t.Fatal(err)
 			}
 			var stdout, stderr bytes.Buffer
-			err := run([]string{"--config", path}, &stdout, &stderr)
+			err := run(t.Context(), []string{"--config", path}, &stdout, &stderr)
 			return stderr.String(), err
 		}
 		if _, err := start(); err == nil {
